@@ -1,0 +1,368 @@
+import type { Category } from "./types";
+
+export interface PageSignals {
+  host: string;
+  path: string;
+  title: string;
+  description: string | null;
+  site: string | null;
+  ogType: string | null;
+  ldTypes: string[];
+  breadcrumbs: string[];
+  keywords: string | null;
+  ldLocation: string | null;
+  person: string | null;
+}
+
+interface Result {
+  category: Category;
+  kind: string | null;
+  brand: string | null;
+  location: string | null;
+}
+
+/** Sites that are (almost) always about one thing. Matched against the end of the hostname. */
+const DOMAINS: Record<Exclude<Category, "Other">, string[]> = {
+  Music: ["spotify.com", "music.apple.com", "soundcloud.com", "bandcamp.com", "tidal.com", "deezer.com", "genius.com", "last.fm", "discogs.com", "music.youtube.com", "pitchfork.com", "roughtrade.com"],
+  "Film & TV": ["imdb.com", "letterboxd.com", "boxd.it", "netflix.com", "rottentomatoes.com", "themoviedb.org", "mubi.com", "primevideo.com", "disneyplus.com", "max.com", "hbo.com", "tv.apple.com", "hulu.com", "criterion.com", "justwatch.com", "a24films.com"],
+  Books: ["goodreads.com", "thestorygraph.com", "app.thestorygraph.com", "bookshop.org", "uk.bookshop.org", "waterstones.com", "penguinrandomhouse.com", "penguin.co.uk", "barnesandnoble.com", "books.google.com", "blackwells.co.uk", "faber.co.uk", "harpercollins.com", "simonandschuster.com", "audible.com", "audible.co.uk"],
+  Hotels: ["booking.com", "hotels.com", "mrandmrssmith.com", "tablethotels.com", "expedia.com", "expedia.co.uk", "marriott.com", "hilton.com", "hyatt.com", "fourseasons.com", "aman.com", "rosewoodhotels.com", "ihg.com", "all.accor.com", "belmond.com", "designhotels.com", "slh.com", "relaischateaux.com", "aubergeresorts.com", "sixsenses.com", "mandarinoriental.com", "peninsula.com", "edition-hotels.com", "thehoxton.com", "acehotel.com", "airbnb.com", "airbnb.co.uk", "vrbo.com", "plumguide.com", "theaces.com", "kayak.com"],
+  Restaurants: ["opentable.com", "opentable.co.uk", "resy.com", "thefork.com", "thefork.co.uk", "sevenrooms.com", "exploretock.com", "theinfatuation.com", "eater.com", "yelp.com", "quandoo.com", "designmynight.com"],
+  Places: ["atlasobscura.com", "maps.google.com", "goo.gl", "maps.app.goo.gl", "maps.apple.com", "tripadvisor.com", "tripadvisor.co.uk", "timeout.com", "visitlondon.com"],
+  Beauty: ["sephora.com", "sephora.co.uk", "ulta.com", "cultbeauty.co.uk", "cultbeauty.com", "spacenk.com", "lookfantastic.com", "glossier.com", "charlottetilbury.com", "fentybeauty.com", "rarebeauty.com", "rhodeskin.com", "theordinary.com", "deciem.com", "aesop.com", "drunkelephant.com", "laneige.com", "kiehls.com", "lancome.com", "narscosmetics.com", "maccosmetics.com", "esteelauder.com", "clinique.com", "tatcha.com", "summerfridays.com", "olaplex.com", "dyson.com", "victoriabeckhambeauty.com", "patmcgrath.com", "hourglasscosmetics.com", "ilia.com", "merit.com", "westman-atelier.com", "beautypie.com", "boots.com", "feelunique.com", "dermstore.com", "glowrecipe.com", "lagunabeauty.com", "augustinusbader.com"],
+  Perfume: ["fragrantica.com", "byredo.com", "diptyqueparis.com", "lelabofragrances.com", "jomalone.com", "jomalone.co.uk", "creedfragrances.com", "creedboutique.com", "parfums-de-marly.com", "bykilian.com", "fredericmalle.com", "franciskurkdjian.com", "essentialparfums.com", "maisonmargiela-fragrances.com", "penhaligons.com", "floraperfumes.com", "ormondejayne.com", "perfumesociety.org", "basenotes.com", "theperfumeshop.com", "xerjoff.com", "initio-parfums.com", "phlur.com", "dsandDurga.com", "dsanddurga.com", "goldfieldandbanks.com", "abelodor.com", "glossierfragrance.com", "escentric.com"],
+  Jewelry: ["tiffany.com", "tiffany.co.uk", "cartier.com", "vancleefarpels.com", "bulgari.com", "mejuri.com", "monicavinader.com", "catbirdnyc.com", "missoma.com", "astleyclarke.com", "pandora.net", "swarovski.com", "messika.com", "chopard.com", "graff.com", "sophiebuhai.com", "anitako.com", "jennifermeyer.com", "aurate.com", "ana-luisa.com", "laurenrubinski.com", "boodles.com", "davidyurman.com", "alighieri.co.uk", "completedworks.com", "rolex.com", "omegawatches.com"],
+  Fashion: ["net-a-porter.com", "mytheresa.com", "farfetch.com", "ssense.com", "matchesfashion.com", "matches.com", "zara.com", "hm.com", "cos.com", "arket.com", "mango.com", "thereformation.com", "everlane.com", "toteme-studio.com", "theory.com", "aritzia.com", "revolve.com", "fwrd.com", "shopbop.com", "nordstrom.com", "saksfifthavenue.com", "bergdorfgoodman.com", "selfridges.com", "harveynichols.com", "uniqlo.com", "nike.com", "adidas.com", "adidas.co.uk", "newbalance.com", "newbalance.co.uk", "gucci.com", "prada.com", "miumiu.com", "louisvuitton.com", "hermes.com", "celine.com", "bottegaveneta.com", "ysl.com", "loewe.com", "khaite.com", "jacquemus.com", "ganni.com", "sezane.com", "rouje.com", "shopdoen.com", "lululemon.com", "aloyoga.com", "skims.com", "vinted.com", "vinted.co.uk", "depop.com", "therealreal.com", "vestiairecollective.com", "poshmark.com", "asos.com", "zalando.co.uk", "endclothing.com", "mrporter.com", "theoutnet.com", "jcrew.com", "madewell.com", "stories.com", "massimodutti.com", "reiss.com", "allsaints.com", "acnestudios.com", "thefrankieshop.com", "agolde.com", "levi.com", "converse.com", "vans.com", "drmartens.com", "manoloblahnik.com", "jimmychoo.com", "aquazzura.com", "gianvitorossi.com", "therow.com", "staud.clothing", "faithfullthebrand.com", "realisationpar.com", "maje.com", "sandro-paris.com", "balenciaga.com", "valentino.com", "versace.com", "fendi.com", "dior.com", "chanel.com", "burberry.com", "ralphlauren.com", "polene-paris.com", "aspinaloflondon.com", "freepeople.com", "urbanoutfitters.com", "hollandcooper.com", "boden.com", "jigsaw-online.com", "me-and-em.com", "whistles.com", "kitri.co"],
+  Home: ["ikea.com", "westelm.com", "westelm.co.uk", "potterybarn.com", "cb2.com", "crateandbarrel.com", "rh.com", "conranshop.co.uk", "hay.com", "hay.dk", "fermliving.com", "audocph.com", "muuto.com", "vitra.com", "soho-home.com", "sohohome.com", "loafsofa.com", "loaf.com", "habitat.co.uk", "johnlewis.com", "zarahome.com", "hm.com/home", "hayneedle.com", "jonathanadler.com", "anthropologie.com", "heals.com", "made.com", "maisonsdumonde.com", "skandium.com", "matilda-goad.com", "matildagoad.com", "lagervelt.com", "astier-de-villatte.com"],
+};
+
+const LD_TYPES: Record<string, Category> = {
+  Hotel: "Hotels",
+  LodgingBusiness: "Hotels",
+  Resort: "Hotels",
+  BedAndBreakfast: "Hotels",
+  Hostel: "Hotels",
+  VacationRental: "Hotels",
+  Motel: "Hotels",
+  Restaurant: "Restaurants",
+  FoodEstablishment: "Restaurants",
+  CafeOrCoffeeShop: "Restaurants",
+  BarOrPub: "Restaurants",
+  Bakery: "Restaurants",
+  Winery: "Restaurants",
+  Movie: "Film & TV",
+  TVSeries: "Film & TV",
+  TVSeason: "Film & TV",
+  TVEpisode: "Film & TV",
+  Book: "Books",
+  MusicRecording: "Music",
+  MusicAlbum: "Music",
+  MusicGroup: "Music",
+  MusicPlaylist: "Music",
+  TouristAttraction: "Places",
+  Museum: "Places",
+  LandmarksOrHistoricalBuildings: "Places",
+  Park: "Places",
+  Beach: "Places",
+  ArtGallery: "Places",
+};
+
+const OG_TYPES: [RegExp, Category, string | null][] = [
+  [/^music\.song/, "Music", "Song"],
+  [/^music\.album/, "Music", "Album"],
+  [/^music\.playlist/, "Music", "Playlist"],
+  [/^music\.(musician|radio)/, "Music", "Artist"],
+  [/^video\.movie/, "Film & TV", "Film"],
+  [/^video\.(tv_show|episode)/, "Film & TV", "Series"],
+  [/^books?\b/, "Books", "Book"],
+  [/^restaurant/, "Restaurants", "Restaurant"],
+  [/hotel/, "Hotels", "Hotel"],
+];
+
+/**
+ * What the thing is, per category. The first entry of each pair is what we display;
+ * the rest are words that suggest it. Earlier entries win when several match.
+ */
+const KINDS: Partial<Record<Category, [string, string[]][]>> = {
+  Fashion: [
+    ["Shoes", ["shoe", "sneaker", "trainer", "boot", "ankle boot", "heel", "pump", "loafer", "sandal", "mule", "slingback", "ballet flat", "ballerina", "flats", "espadrille", "slipper", "clog", "platform", "derby", "oxford shoe", "kitten heel", "stiletto", "footwear"]],
+    ["Bag", ["bag", "tote", "clutch", "handbag", "crossbody", "cross-body", "purse", "shoulder bag", "backpack", "hobo", "pouch", "satchel", "wallet"]],
+    ["Sunglasses", ["sunglasses", "eyewear"]],
+    ["Dress", ["dress", "gown", "midi dress", "maxi dress", "slip dress"]],
+    ["Jeans", ["jeans", "denim"]],
+    ["Coat", ["coat", "trench", "overcoat", "parka", "puffer"]],
+    ["Jacket", ["jacket", "blazer", "bomber", "gilet"]],
+    ["Knitwear", ["sweater", "jumper", "cardigan", "knit", "knitwear", "turtleneck", "cashmere"]],
+    ["Skirt", ["skirt", "miniskirt"]],
+    ["Trousers", ["trousers", "pants", "trouser", "leggings", "joggers"]],
+    ["Shorts", ["shorts"]],
+    ["Top", ["top", "blouse", "shirt", "tee", "t-shirt", "camisole", "cami", "tank", "bodysuit", "polo", "sweatshirt", "hoodie", "corset"]],
+    ["Swimwear", ["bikini", "swimsuit", "swimwear", "one-piece"]],
+    ["Lingerie", ["bra", "lingerie", "briefs", "underwear", "pyjama", "pajama", "nightdress"]],
+    ["Suit", ["suit", "tuxedo"]],
+    ["Hat", ["hat", "cap", "beanie", "beret"]],
+    ["Scarf", ["scarf", "shawl"]],
+    ["Belt", ["belt"]],
+    ["Gloves", ["gloves"]],
+  ],
+  Beauty: [
+    ["Lipstick", ["lipstick", "lip colour", "lip color"]],
+    ["Lip", ["lip gloss", "lip balm", "lip oil", "lip liner", "lip tint", "lip treatment", "lip mask", "lip"]],
+    ["Mascara", ["mascara"]],
+    ["Eyeliner", ["eyeliner", "eye liner", "kohl"]],
+    ["Eyeshadow", ["eyeshadow", "eye shadow", "eye palette"]],
+    ["Brows", ["brow"]],
+    ["Foundation", ["foundation", "skin tint", "tinted moisturiser", "tinted moisturizer", "bb cream", "cc cream"]],
+    ["Concealer", ["concealer"]],
+    ["Blush", ["blush", "blusher"]],
+    ["Bronzer", ["bronzer", "contour"]],
+    ["Highlighter", ["highlighter", "illuminator"]],
+    ["Powder", ["powder", "setting spray"]],
+    ["Sunscreen", ["sunscreen", "spf", "sun cream"]],
+    ["Serum", ["serum", "essence", "ampoule", "retinol", "vitamin c"]],
+    ["Cleanser", ["cleanser", "cleansing", "face wash", "micellar"]],
+    ["Toner", ["toner", "exfoliant", "peel"]],
+    ["Face mask", ["face mask", "sheet mask", "mask"]],
+    ["Eye cream", ["eye cream"]],
+    ["Moisturiser", ["moisturiser", "moisturizer", "cream", "face oil", "night cream", "day cream"]],
+    ["Hair", ["shampoo", "conditioner", "hair oil", "hair mask", "hair", "styler", "dryer", "airwrap", "straightener"]],
+    ["Nails", ["nail polish", "nail", "manicure"]],
+    ["Body", ["body lotion", "body oil", "body wash", "shower gel", "body cream", "hand cream", "deodorant", "scrub"]],
+    ["Brushes", ["brush", "sponge"]],
+  ],
+  Perfume: [
+    ["Candle", ["candle"]],
+    ["Eau de Parfum", ["eau de parfum", "edp"]],
+    ["Eau de Toilette", ["eau de toilette", "edt"]],
+    ["Extrait", ["extrait"]],
+    ["Cologne", ["cologne"]],
+    ["Body mist", ["body mist", "hair mist"]],
+    ["Perfume", ["perfume", "parfum", "fragrance", "scent"]],
+  ],
+  Jewelry: [
+    ["Earrings", ["earring", "earrings", "hoops", "hoop", "studs", "stud", "ear cuff", "huggie", "huggies"]],
+    ["Necklace", ["necklace", "chain", "choker", "pendant", "locket", "lariat"]],
+    ["Bracelet", ["bracelet", "bangle", "cuff"]],
+    ["Ring", ["ring", "signet", "band", "solitaire"]],
+    ["Watch", ["watch", "timepiece", "chronograph"]],
+    ["Brooch", ["brooch", "pin"]],
+    ["Anklet", ["anklet"]],
+  ],
+  Home: [
+    ["Candle", ["candle"]],
+    ["Sofa", ["sofa", "couch", "sectional", "loveseat"]],
+    ["Chair", ["chair", "armchair", "stool", "bench"]],
+    ["Table", ["table", "desk", "sideboard", "console"]],
+    ["Bed", ["bed", "headboard"]],
+    ["Lighting", ["lamp", "light", "pendant", "chandelier", "sconce", "lighting"]],
+    ["Vase", ["vase", "planter", "pot"]],
+    ["Rug", ["rug", "carpet"]],
+    ["Bedding", ["bedding", "duvet", "sheet", "pillowcase", "linen", "throw", "blanket"]],
+    ["Cushion", ["cushion", "pillow"]],
+    ["Mirror", ["mirror"]],
+    ["Tableware", ["plate", "bowl", "glass", "glassware", "tableware", "mug", "cup", "carafe", "cutlery", "dinnerware", "ceramic"]],
+    ["Art", ["print", "poster", "artwork", "painting"]],
+    ["Storage", ["shelf", "shelving", "bookcase", "cabinet", "basket"]],
+  ],
+  Music: [
+    ["Playlist", ["playlist"]],
+    ["Album", ["album", "lp", "ep"]],
+    ["Podcast", ["podcast", "episode"]],
+    ["Song", ["song", "single", "track"]],
+    ["Artist", ["artist", "band"]],
+    ["Vinyl", ["vinyl"]],
+  ],
+  "Film & TV": [
+    ["Series", ["tv series", "series", "season", "miniseries", "tv show", "episode"]],
+    ["Documentary", ["documentary"]],
+    ["Film", ["film", "movie"]],
+  ],
+  Books: [
+    ["Audiobook", ["audiobook"]],
+    ["Book", ["book", "novel", "paperback", "hardcover", "hardback", "memoir", "poetry"]],
+  ],
+  Hotels: [
+    ["Resort", ["resort"]],
+    ["Villa", ["villa"]],
+    ["Apartment", ["apartment", "flat", "loft"]],
+    ["Cabin", ["cabin", "cottage", "chalet"]],
+    ["B&B", ["b&b", "bed and breakfast", "guesthouse", "guest house"]],
+    ["Hotel", ["hotel", "suites", "inn", "lodge", "stay"]],
+  ],
+  Restaurants: [
+    ["Café", ["café", "cafe", "coffee"]],
+    ["Bakery", ["bakery", "boulangerie", "patisserie", "pâtisserie"]],
+    ["Bar", ["cocktail bar", "wine bar", "bar", "pub"]],
+    ["Restaurant", ["restaurant", "bistro", "brasserie", "trattoria", "osteria", "dining", "kitchen", "eatery", "tasting menu"]],
+  ],
+  Places: [
+    ["Museum", ["museum"]],
+    ["Gallery", ["gallery"]],
+    ["Beach", ["beach"]],
+    ["Park", ["park", "garden", "gardens"]],
+    ["Shop", ["shop", "store", "boutique"]],
+    ["Spa", ["spa", "bathhouse", "hammam"]],
+  ],
+};
+
+/** Extra words that hint at a category without naming a specific kind. */
+const HINTS: Partial<Record<Category, string[]>> = {
+  Fashion: ["clothing", "womenswear", "menswear", "ready-to-wear", "outfit", "apparel", "fashion", "accessories", "designer"],
+  Beauty: ["skincare", "skin care", "makeup", "make-up", "cosmetics", "beauty", "complexion", "haircare"],
+  Perfume: ["notes of", "top notes", "base notes", "heart notes", "eau de", "fragrances", "perfumery", "parfums"],
+  Jewelry: ["jewelry", "jewellery", "fine jewelry", "fine jewellery", "diamond", "18k", "14k", "gold vermeil", "sterling silver", "carat", "pearl", "sapphire", "emerald"],
+  Home: ["furniture", "homeware", "homewares", "interiors", "home decor", "home décor", "living room", "bedroom", "kitchen"],
+  Music: ["listen", "lyrics", "spotify", "streaming", "vinyl", "discography"],
+  "Film & TV": ["trailer", "directed by", "starring", "cast", "streaming", "watch now", "cinema"],
+  Books: ["author", "isbn", "publisher", "pages", "read", "chapter", "fiction", "non-fiction"],
+  Hotels: ["rooms", "suites", "check-in", "check in", "book direct", "nightly", "per night", "accommodation", "boutique hotel", "spa", "guests"],
+  Restaurants: ["menu", "reservations", "book a table", "chef", "michelin", "cuisine", "brunch", "lunch", "dinner", "wine list", "small plates"],
+  Places: ["opening hours", "admission", "tickets", "visit", "exhibition", "landmark"],
+};
+
+const CITIES = [
+  "London", "Paris", "New York", "Los Angeles", "Milan", "Rome", "Florence", "Venice", "Naples", "Amalfi", "Positano", "Capri", "Lake Como", "Sicily", "Puglia", "Tuscany", "Madrid", "Barcelona", "Ibiza", "Mallorca", "Lisbon", "Porto", "Comporta", "Copenhagen", "Stockholm", "Oslo", "Amsterdam", "Berlin", "Munich", "Vienna", "Prague", "Zurich", "Geneva", "St. Moritz", "Gstaad", "Athens", "Mykonos", "Santorini", "Crete", "Istanbul", "Dubai", "Marrakech", "Cape Town", "Tokyo", "Kyoto", "Osaka", "Seoul", "Hong Kong", "Singapore", "Bangkok", "Bali", "Sydney", "Melbourne", "Mexico City", "Tulum", "Miami", "San Francisco", "Chicago", "Austin", "Nashville", "Hamptons", "Aspen", "Napa", "Big Sur", "Palm Springs", "Toronto", "Montreal", "Buenos Aires", "Rio de Janeiro", "São Paulo", "Edinburgh", "Dublin", "Cotswolds", "Bath", "Oxford", "Cornwall", "Brighton", "Manchester", "Nice", "Cannes", "Saint-Tropez", "St Tropez", "Provence", "Monaco", "Bordeaux", "Biarritz", "Antibes", "Maldives", "Mauritius", "Seychelles", "Tulum", "Cabo", "Hawaii", "Maui", "St Barts", "St. Barths", "Barbados", "Jamaica", "Bahamas",
+];
+
+const HOST_WORDS: [RegExp, Category][] = [
+  [/hotel|resort/, "Hotels"],
+  [/restaurant|bistro|trattoria|brasserie|cafe/, "Restaurants"],
+  [/parfum|perfume|fragrance/, "Perfume"],
+  [/jewel/, "Jewelry"],
+  [/beauty|cosmetic|skincare/, "Beauty"],
+  [/books/, "Books"],
+];
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const wordRe = (w: string) => new RegExp(`(^|[^\\p{L}])${escape(w)}(e?s)?(?=$|[^\\p{L}])`, "iu");
+const safeDecode = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+const has = (text: string, w: string) => wordRe(w).test(text);
+
+function hostMatches(host: string, path: string, domain: string): boolean {
+  const [d, ...rest] = domain.toLowerCase().split("/");
+  const hostOk = host === d || host.endsWith(`.${d}`);
+  return hostOk && (rest.length === 0 || path.toLowerCase().startsWith(`/${rest.join("/")}`));
+}
+
+export function categorize(s: PageSignals): Result {
+  const host = s.host.toLowerCase();
+  const title = s.title;
+  const crumbs = s.breadcrumbs.join(" · ");
+  const path = safeDecode(s.path).replace(/[-_/+]/g, " ");
+  const desc = s.description ?? "";
+  const body = [desc, s.keywords, crumbs, path].filter(Boolean).join(" \n ");
+
+  const score = new Map<Category, number>();
+  const add = (c: Category, n: number) => score.set(c, (score.get(c) ?? 0) + n);
+  let forcedKind: string | null = null;
+
+  for (const [cat, domains] of Object.entries(DOMAINS) as [Category, string[]][]) {
+    if (domains.some((d) => hostMatches(host, s.path, d))) add(cat, 12);
+  }
+  for (const t of s.ldTypes) {
+    const cat = LD_TYPES[t];
+    if (cat) add(cat, 15);
+  }
+  if (s.ogType) {
+    for (const [re, cat, kind] of OG_TYPES) {
+      if (re.test(s.ogType)) {
+        add(cat, 15);
+        forcedKind ??= kind;
+      }
+    }
+  }
+  // "bratrestaurant.com", "hotelilpellicano.com", "maisonparfum.fr"
+  for (const [re, cat] of HOST_WORDS) if (re.test(host)) add(cat, 4);
+
+  const isProduct = s.ldTypes.includes("Product") || s.ogType === "product" || s.ogType === "og:product";
+
+  for (const [cat, kinds] of Object.entries(KINDS) as [Category, [string, string[]][]][]) {
+    for (const [, words] of kinds) {
+      for (const w of words) {
+        if (has(title, w)) add(cat, 4);
+        if (crumbs && has(crumbs, w)) add(cat, 3);
+        else if (has(desc, w)) add(cat, 2);
+        else if (has(body, w)) add(cat, 1);
+      }
+    }
+  }
+  for (const [cat, words] of Object.entries(HINTS) as [Category, string[]][]) {
+    for (const w of words) {
+      if (has(title, w)) add(cat, 3);
+      else if (has(body, w)) add(cat, 1);
+    }
+  }
+  // Physical products belong to shopping categories; places and media are not "products".
+  if (isProduct) {
+    for (const c of ["Fashion", "Beauty", "Perfume", "Jewelry", "Home"] as Category[]) {
+      if (score.has(c)) add(c, 2);
+    }
+  }
+  // Perfume pages mention "notes" and beauty words; a clear fragrance word should win.
+  if (/\beau de (parfum|toilette)\b|\bparfum\b|\bfragrance\b|\bperfume\b/i.test(title)) add("Perfume", 6);
+
+  let category: Category = "Other";
+  let best = 2; // need a little evidence before we commit
+  for (const [c, n] of score) {
+    if (n > best) {
+      best = n;
+      category = c;
+    }
+  }
+
+  const kind = forcedKind && OG_TYPES.some(([, c, k]) => k === forcedKind && c === category) ? forcedKind : findKind(category, title, crumbs, body);
+
+  return {
+    category,
+    kind,
+    brand: findBrand(category, s),
+    location: ["Hotels", "Restaurants", "Places"].includes(category) ? findLocation(s) : null,
+  };
+}
+
+function findKind(category: Category, title: string, crumbs: string, body: string): string | null {
+  const kinds = KINDS[category];
+  if (!kinds) return null;
+  for (const text of [title, crumbs, body]) {
+    if (!text) continue;
+    for (const [label, words] of kinds) {
+      if (words.some((w) => has(text, w))) return label;
+    }
+  }
+  return DEFAULT_KIND[category] ?? null;
+}
+
+const DEFAULT_KIND: Partial<Record<Category, string>> = {
+  Hotels: "Hotel",
+  Restaurants: "Restaurant",
+  Books: "Book",
+  Perfume: "Perfume",
+};
+
+function findBrand(category: Category, s: PageSignals): string | null {
+  if (s.person && !/^https?:/.test(s.person)) return s.person;
+  // "Song · Artist" or "Title by Author"
+  const by = s.title.match(/\bby\s+([^|·–—(]+?)(?:\s+on\s+[A-Z][\w ]+)?\s*(?:[|·–—(]|$)/);
+  if (by && ["Music", "Books", "Film & TV"].includes(category)) return by[1].trim();
+  if (category === "Music" && s.description) {
+    const spotify = s.description.match(/·\s*([^·]+?)\s*·/);
+    if (spotify) return spotify[1].trim();
+  }
+  if (["Fashion", "Beauty", "Perfume", "Jewelry", "Home"].includes(category)) return s.site;
+  return null;
+}
+
+function findLocation(s: PageSignals): string | null {
+  if (s.ldLocation) return s.ldLocation;
+  const text = [s.title, s.description, safeDecode(s.path).replace(/[-_/]/g, " ")].filter(Boolean).join(" \n ");
+  for (const city of CITIES) {
+    if (has(text, city)) return city;
+  }
+  return null;
+}

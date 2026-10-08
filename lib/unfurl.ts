@@ -1,0 +1,312 @@
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import * as cheerio from "cheerio";
+import { categorize, type PageSignals } from "./categorize";
+import type { LinkPreview } from "./types";
+
+const MAX_BYTES = 3_000_000;
+const MAX_REDIRECTS = 5;
+const TIMEOUT_MS = 10_000;
+
+const HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "en-GB,en;q=0.9",
+};
+
+export class UnfurlError extends Error {}
+
+function isPrivateAddress(ip: string): boolean {
+  if (isIP(ip) === 6) {
+    const v = ip.toLowerCase();
+    if (v === "::1" || v === "::") return true;
+    if (v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80")) return true;
+    const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    return mapped ? isPrivateAddress(mapped[1]) : false;
+  }
+  const [a, b] = ip.split(".").map(Number);
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    a >= 224
+  );
+}
+
+/** Refuse to fetch anything on the server's own network. */
+async function assertPublic(url: URL) {
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new UnfurlError("Only http and https links are supported.");
+  }
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
+    throw new UnfurlError("That link isn't reachable.");
+  }
+  const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true }).catch(() => []);
+  if (addresses.length === 0) throw new UnfurlError("Couldn't find that website.");
+  if (addresses.some((a) => isPrivateAddress(a.address))) {
+    throw new UnfurlError("That link isn't reachable.");
+  }
+}
+
+async function fetchHtml(start: URL): Promise<{ html: string; finalUrl: URL }> {
+  let url = start;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    await assertPublic(url);
+    const res = await fetch(url, {
+      headers: HEADERS,
+      redirect: "manual",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
+      url = new URL(res.headers.get("location")!, url);
+      continue;
+    }
+    const type = res.headers.get("content-type") ?? "";
+    if (type.startsWith("image/")) {
+      return { html: `<meta property="og:image" content="${url.href}">`, finalUrl: url };
+    }
+    if (!res.body) return { html: "", finalUrl: url };
+
+    // Read at most MAX_BYTES; the <head> is all we need.
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (size < MAX_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      size += value.length;
+    }
+    reader.cancel().catch(() => {});
+    return { html: Buffer.concat(chunks).toString("utf8"), finalUrl: url };
+  }
+  throw new UnfurlError("Too many redirects.");
+}
+
+type JsonLd = Record<string, unknown>;
+
+function collectJsonLd($: cheerio.CheerioAPI): JsonLd[] {
+  const out: JsonLd[] = [];
+  const visit = (node: unknown) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (node && typeof node === "object") {
+      const obj = node as JsonLd;
+      if (obj["@graph"]) visit(obj["@graph"]);
+      if (obj["@type"]) out.push(obj);
+    }
+  };
+  $('script[type="application/ld+json"]').each((_, el) => {
+    try {
+      visit(JSON.parse($(el).text().trim()));
+    } catch {
+      /* sites ship broken JSON-LD all the time */
+    }
+  });
+  return out;
+}
+
+function typesOf(node: JsonLd): string[] {
+  const t = node["@type"];
+  return (Array.isArray(t) ? t : [t]).filter((x): x is string => typeof x === "string");
+}
+
+/** Pull a display string out of a JSON-LD value that may be a string, object or array. */
+function text(value: unknown): string | null {
+  if (!value) return null;
+  if (typeof value === "string") return value.trim() || null;
+  if (Array.isArray(value)) return text(value[0]);
+  if (typeof value === "object") {
+    const v = value as JsonLd;
+    return text(v.name) ?? text(v["@value"]);
+  }
+  return null;
+}
+
+function imageOf(value: unknown): string | null {
+  if (!value) return null;
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return imageOf(value[0]);
+  if (typeof value === "object") {
+    const v = value as JsonLd;
+    return imageOf(v.url) ?? imageOf(v.contentUrl);
+  }
+  return null;
+}
+
+function decode(s: string | null | undefined): string | null {
+  if (!s) return null;
+  const clean = cheerio.load(`<p>${s}</p>`)("p").text().replace(/\s+/g, " ").trim();
+  return clean || null;
+}
+
+function formatPrice(amount: unknown, currency: unknown): string | null {
+  const n = Number(amount);
+  if (!amount || Number.isNaN(n)) return null;
+  const cur = typeof currency === "string" && currency.length === 3 ? currency.toUpperCase() : null;
+  if (!cur) return String(amount);
+  try {
+    return new Intl.NumberFormat("en", { style: "currency", currency: cur, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n);
+  } catch {
+    return `${amount} ${cur}`;
+  }
+}
+
+function prettySite(host: string): string {
+  const base = host.replace(/^www\./, "").split(".").slice(0, -1).join(".") || host;
+  return base.charAt(0).toUpperCase() + base.slice(1);
+}
+
+export async function unfurl(rawUrl: string): Promise<LinkPreview> {
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
+  } catch {
+    throw new UnfurlError("That doesn't look like a link.");
+  }
+
+  let html = "";
+  let finalUrl = url;
+  try {
+    ({ html, finalUrl } = await fetchHtml(url));
+  } catch (e) {
+    if (e instanceof UnfurlError) throw e;
+    // Site refused or timed out; still save the link with what the URL itself tells us.
+  }
+  return parsePage(html, finalUrl);
+}
+
+/** Turn a page's HTML into a preview. Exported separately so it can be tested without the network. */
+export function parsePage(html: string, finalUrl: URL): LinkPreview {
+  const $ = cheerio.load(html);
+  const meta = (...keys: string[]) => {
+    for (const k of keys) {
+      const v = $(`meta[property="${k}"]`).attr("content") ?? $(`meta[name="${k}"]`).attr("content");
+      if (v?.trim()) return v.trim();
+    }
+    return null;
+  };
+
+  const ld = collectJsonLd($);
+  const ldTypes = ld.flatMap(typesOf);
+  // The most specific node is usually the thing the page is about.
+  const main =
+    ld.find((n) => typesOf(n).some((t) => !["WebSite", "WebPage", "Organization", "BreadcrumbList", "SearchAction", "ImageObject", "ItemPage", "CollectionPage"].includes(t))) ??
+    null;
+
+  const breadcrumbs = ld
+    .filter((n) => typesOf(n).includes("BreadcrumbList"))
+    .flatMap((n) => (Array.isArray(n.itemListElement) ? n.itemListElement : []))
+    .map((el) => text((el as JsonLd).name) ?? text((el as JsonLd).item))
+    .filter((x): x is string => !!x);
+
+  const host = finalUrl.hostname.replace(/^www\./, "");
+  const title =
+    decode(meta("og:title", "twitter:title")) ??
+    decode(text(main?.name)) ??
+    decode($("title").first().text()) ??
+    titleFromPath(finalUrl) ??
+    host;
+  const description = decode(meta("og:description", "twitter:description", "description")) ?? decode(text(main?.description));
+  const site = decode(meta("og:site_name", "application-name")) ?? prettySite(host);
+
+  let image = meta("og:image:secure_url", "og:image", "twitter:image", "twitter:image:src") ?? imageOf(main?.image);
+  if (!image) image = $('link[rel="image_src"]').attr("href") ?? null;
+  if (image) {
+    try {
+      image = new URL(image, finalUrl).href;
+    } catch {
+      image = null;
+    }
+  }
+
+  const offers = main?.offers ? (Array.isArray(main.offers) ? main.offers[0] : main.offers) as JsonLd : null;
+  const price =
+    formatPrice(meta("product:price:amount", "og:price:amount"), meta("product:price:currency", "og:price:currency")) ??
+    (offers ? formatPrice(offers.price ?? offers.lowPrice, offers.priceCurrency) : null);
+
+  const address = main?.address as JsonLd | string | undefined;
+  const ldLocation =
+    typeof address === "string"
+      ? address
+      : address
+        ? [text(address.addressLocality), text(address.addressCountry)].filter(Boolean).join(", ") || null
+        : null;
+
+  const person =
+    text(main?.brand) ??
+    text(main?.byArtist) ??
+    text(main?.author) ??
+    text(main?.director) ??
+    text(main?.creator) ??
+    meta("product:brand", "og:brand", "music:musician_description", "books:author", "author");
+
+  const signals: PageSignals = {
+    host,
+    path: finalUrl.pathname,
+    title,
+    description,
+    site,
+    ogType: meta("og:type"),
+    ldTypes,
+    breadcrumbs,
+    keywords: meta("keywords"),
+    ldLocation,
+    person: decode(person),
+  };
+
+  const { category, kind, brand, location } = categorize(signals);
+
+  return {
+    url: finalUrl.href,
+    title: cleanTitle(title, site, brand),
+    image,
+    description,
+    site,
+    category,
+    kind,
+    brand,
+    location,
+    price,
+  };
+}
+
+/** When a site won't talk to us: ".../leather-ballet-flats/1647597307624668" -> "Leather Ballet Flats" */
+function titleFromPath(url: URL): string | null {
+  const segments = url.pathname.split("/").filter(Boolean).reverse();
+  for (const seg of segments) {
+    let words: string;
+    try {
+      words = decodeURIComponent(seg);
+    } catch {
+      words = seg;
+    }
+    words = words.replace(/\.[a-z]{2,5}$/i, "").replace(/[-_+]+/g, " ").replace(/\b\d{4,}\b/g, "").trim();
+    // Skip ids, locale codes and "products"-style folders.
+    if (words.length < 3 || !/[a-z]{3}/i.test(words) || /^[a-z]{2}([ _-][a-z]{2})?$/i.test(words)) continue;
+    if (/^(products?|shop|p|item|title|track|album|book|show|hotels?|en|us|uk)$/i.test(words)) continue;
+    return words.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+  }
+  return null;
+}
+
+/** "Bow Pumps | Miu Miu | NET-A-PORTER" -> "Bow Pumps" */
+function cleanTitle(title: string, site: string | null, brand: string | null): string {
+  const stripped = title
+    .replace(/\s+on\s+(Spotify|Apple Music|SoundCloud|Netflix|Letterboxd|Goodreads)\b.*$/i, "")
+    .replace(/\s*⭐.*$/, "")
+    .trim();
+  const parts = stripped.split(/\s+[|–—·•]\s+|\s+-\s+/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 2) return stripped || title;
+  const noise = [site, brand].filter(Boolean).map((s) => s!.toLowerCase());
+  const isNoise = (p: string) => {
+    const lp = p.toLowerCase();
+    return noise.some((n) => lp === n || (lp.includes(n) && lp.length - n.length < 6));
+  };
+  return parts.find((p) => !isNoise(p)) ?? parts[0];
+}

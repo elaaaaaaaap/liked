@@ -1,0 +1,113 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parsePage } from "../lib/unfurl";
+
+const page = (head: string) => `<!doctype html><html><head>${head}</head><body></body></html>`;
+const og = (props: Record<string, string>) =>
+  Object.entries(props)
+    .map(([k, v]) => `<meta property="${k}" content="${v}">`)
+    .join("");
+const ld = (obj: unknown) => `<script type="application/ld+json">${JSON.stringify(obj)}</script>`;
+
+test("hotel with JSON-LD address", () => {
+  const p = parsePage(
+    page(
+      og({ "og:title": "The Connaught | Luxury Hotel in Mayfair", "og:image": "/img/hero.jpg", "og:site_name": "The Connaught" }) +
+        ld({ "@context": "https://schema.org", "@type": "Hotel", name: "The Connaught", address: { "@type": "PostalAddress", addressLocality: "London", addressCountry: "GB" } }),
+    ),
+    new URL("https://www.the-connaught.co.uk/"),
+  );
+  assert.equal(p.category, "Hotels");
+  assert.equal(p.kind, "Hotel");
+  assert.equal(p.location, "London, GB");
+  assert.equal(p.image, "https://www.the-connaught.co.uk/img/hero.jpg");
+  assert.equal(p.title, "Luxury Hotel in Mayfair");
+});
+
+test("hotel with only a title finds the city", () => {
+  const p = parsePage(page("<title>Hotel Il Pellicano – Porto Ercole, Tuscany</title>"), new URL("https://hotelilpellicano.com/"));
+  assert.equal(p.category, "Hotels");
+  assert.equal(p.location, "Tuscany");
+});
+
+test("shoes on a multi-brand retailer", () => {
+  const p = parsePage(
+    page(
+      og({ "og:title": "Leather ballet flats | MIU MIU | NET-A-PORTER", "og:type": "product", "og:image": "https://cache.net-a-porter.com/1.jpg", "og:site_name": "NET-A-PORTER" }) +
+        ld({ "@type": "Product", name: "Leather ballet flats", brand: { "@type": "Brand", name: "MIU MIU" }, offers: { price: "850", priceCurrency: "GBP" } }),
+    ),
+    new URL("https://www.net-a-porter.com/en-gb/shop/product/miu-miu/shoes/flat-shoes/leather-ballet-flats/1647597307624668"),
+  );
+  assert.equal(p.category, "Fashion");
+  assert.equal(p.kind, "Shoes");
+  assert.equal(p.brand, "MIU MIU");
+  assert.equal(p.price, "£850");
+  assert.equal(p.title, "Leather ballet flats");
+});
+
+test("unknown brand site still spots a dress", () => {
+  const p = parsePage(page(og({ "og:title": "The Juliette Midi Dress - Ivory", "og:type": "product" })), new URL("https://somesmalllabel.com/products/juliette"));
+  assert.equal(p.category, "Fashion");
+  assert.equal(p.kind, "Dress");
+});
+
+test("perfume beats beauty", () => {
+  const p = parsePage(
+    page(og({ "og:title": "Gypsy Water Eau de Parfum 100ml", "og:description": "Notes of bergamot, juniper and vanilla." })),
+    new URL("https://www.sephora.com/product/gypsy-water"),
+  );
+  assert.equal(p.category, "Perfume");
+  assert.equal(p.kind, "Eau de Parfum");
+});
+
+test("spotify song", () => {
+  const p = parsePage(
+    page(
+      og({ "og:title": "Espresso", "og:type": "music.song", "og:description": "Listen to Espresso on Spotify. Song · Sabrina Carpenter · 2024", "og:site_name": "Spotify" }) +
+        `<meta name="music:musician_description" content="Sabrina Carpenter">`,
+    ),
+    new URL("https://open.spotify.com/track/2qSkIjg1o9h3YT9RAgYN75"),
+  );
+  assert.equal(p.category, "Music");
+  assert.equal(p.kind, "Song");
+  assert.equal(p.brand, "Sabrina Carpenter");
+});
+
+test("imdb film", () => {
+  const p = parsePage(
+    page(og({ "og:title": "Past Lives (2023) ⭐ 7.8 | Drama, Romance", "og:type": "video.movie" }) + ld({ "@type": "Movie", name: "Past Lives", director: [{ "@type": "Person", name: "Celine Song" }] })),
+    new URL("https://www.imdb.com/title/tt13238346/"),
+  );
+  assert.equal(p.category, "Film & TV");
+  assert.equal(p.kind, "Film");
+  assert.equal(p.brand, "Celine Song");
+  assert.equal(p.title, "Past Lives (2023)");
+});
+
+test("book by author", () => {
+  const p = parsePage(page("<title>Tomorrow, and Tomorrow, and Tomorrow by Gabrielle Zevin | Goodreads</title>"), new URL("https://www.goodreads.com/book/show/58490567"));
+  assert.equal(p.category, "Books");
+  assert.equal(p.brand, "Gabrielle Zevin");
+});
+
+test("jewelry", () => {
+  const p = parsePage(page(og({ "og:title": "Dôme Ring | Mejuri", "og:type": "product" })), new URL("https://mejuri.com/shop/products/dome-ring"));
+  assert.equal(p.category, "Jewelry");
+  assert.equal(p.kind, "Ring");
+  assert.equal(p.title, "Dôme Ring");
+});
+
+test("restaurant", () => {
+  const p = parsePage(
+    page(og({ "og:title": "Brat", "og:description": "Restaurant in Shoreditch, London. Book a table." })),
+    new URL("https://www.bratrestaurant.com/"),
+  );
+  assert.equal(p.category, "Restaurants");
+  assert.equal(p.location, "London");
+});
+
+test("unreachable site falls back to the URL", () => {
+  const p = parsePage("", new URL("https://www.byredo.com/us_en/gypsy-water-eau-de-parfum-100ml"));
+  assert.equal(p.title, "Gypsy Water Eau De Parfum 100ml");
+  assert.equal(p.category, "Perfume");
+});
