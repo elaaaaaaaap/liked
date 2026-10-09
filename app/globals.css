@@ -56,7 +56,18 @@ button {
   overflow-y: auto;
 }
 
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+}
+
 .logo {
+  display: block;
   font-family: var(--serif);
   font-style: italic;
   font-weight: 500;
@@ -426,6 +437,208 @@ button {
   flex: 1;
 }
 
+/* Sidebar footer */
+
+.sidebar-foot {
+  margin-top: auto;
+  padding-top: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 11px;
+  letter-spacing: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.sidebar-handle {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.outline-button {
+  border: 1px solid var(--ink);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 11px 21px;
+}
+
+.solid-button.small,
+.outline-button.small {
+  padding: 8px 14px;
+  font-size: 11px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Welcome */
+
+.welcome {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 16px;
+}
+
+.welcome-logo {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 88px;
+  line-height: 1;
+}
+
+.welcome-tagline {
+  margin: 14px 0 48px;
+  font-family: var(--serif);
+  font-size: 20px;
+  color: var(--muted);
+}
+
+.auth {
+  width: min(340px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.auth .solid-button {
+  margin-top: 8px;
+}
+
+.auth-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.auth-switch {
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Profiles */
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 28px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.profile-name {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 34px;
+}
+
+.profile-meta {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.private {
+  padding: 56px 0;
+  max-width: 440px;
+}
+
+/* People */
+
+.people-section {
+  margin-top: 56px;
+  max-width: 720px;
+}
+
+.people-title {
+  margin: 0 0 12px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 30px;
+}
+
+.people-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.person-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.person-initial {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--tile);
+  display: grid;
+  place-items: center;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 20px;
+}
+
+.person-name {
+  display: block;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.person-handle {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.person-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.row-note {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 /* Phone */
 
 @media (max-width: 760px) {
@@ -470,6 +683,39 @@ button {
   .nav-item.is-empty,
   .nav-rule {
     display: none;
+  }
+
+  .sidebar-foot {
+    position: absolute;
+    top: 26px;
+    right: 16px;
+    flex-direction: row;
+    gap: 16px;
+    padding: 0;
+    margin: 0;
+  }
+
+  .sidebar-foot .nav-item {
+    padding: 0;
+    font-size: 11px;
+  }
+
+  .sidebar-foot .nav-item:first-child,
+  .sidebar-handle {
+    display: none;
+  }
+
+  .welcome-logo {
+    font-size: 64px;
+  }
+
+  .profile-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .profile-name {
+    font-size: 28px;
   }
 
   .main {

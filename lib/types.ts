@@ -20,6 +20,8 @@ export interface LinkPreview {
   url: string;
   title: string;
   image: string | null;
+  /** Up to four photos; three or more are shown as a collage. */
+  images: string[];
   description: string | null;
   site: string | null;
   category: Category;

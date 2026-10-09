@@ -12,7 +12,7 @@ const HEADERS = {
   "User-Agent":
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36",
   Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-  "Accept-Language": "en-GB,en;q=0.9",
+  "Accept-Language": "en-US,en;q=0.9",
 };
 
 export class UnfurlError extends Error {}
@@ -39,7 +39,7 @@ function isPrivateAddress(ip: string): boolean {
 }
 
 /** Refuse to fetch anything on the server's own network. */
-async function assertPublic(url: URL) {
+export async function assertPublic(url: URL) {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new UnfurlError("Only http and https links are supported.");
   }
@@ -139,6 +139,13 @@ function imageOf(value: unknown): string | null {
   return null;
 }
 
+function imagesOf(value: unknown): string[] {
+  if (!value) return [];
+  if (Array.isArray(value)) return value.flatMap(imagesOf);
+  const one = imageOf(value);
+  return one ? [one] : [];
+}
+
 function decode(s: string | null | undefined): string | null {
   if (!s) return null;
   const clean = cheerio.load(`<p>${s}</p>`)("p").text().replace(/\s+/g, " ").trim();
@@ -176,9 +183,38 @@ export async function unfurl(rawUrl: string): Promise<LinkPreview> {
     ({ html, finalUrl } = await fetchHtml(url));
   } catch (e) {
     if (e instanceof UnfurlError) throw e;
-    // Site refused or timed out; still save the link with what the URL itself tells us.
+    // Site refused or timed out; fall through to the backup reader below.
+  }
+
+  // Big shops often block servers. Ask a free link-preview service before giving up.
+  if (!/og:image|og:title/i.test(html)) {
+    const backup = await microlink(finalUrl.href);
+    if (backup) html = backup + html;
   }
   return parsePage(html, finalUrl);
+}
+
+/** Microlink's free tier (no key, ~50 links/day) reads pages from real browsers. */
+async function microlink(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!res.ok) return null;
+    const { status, data } = (await res.json()) as {
+      status: string;
+      data?: { title?: string; description?: string; publisher?: string; image?: { url?: string } };
+    };
+    if (status !== "success" || !data) return null;
+    const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    const tags: [string, string | undefined][] = [
+      ["og:title", data.title],
+      ["og:description", data.description],
+      ["og:site_name", data.publisher],
+      ["og:image", data.image?.url],
+    ];
+    return tags.filter(([, v]) => v).map(([k, v]) => `<meta property="${k}" content="${attr(v!)}">`).join("");
+  } catch {
+    return null;
+  }
 }
 
 /** Turn a page's HTML into a preview. Exported separately so it can be tested without the network. */
@@ -215,15 +251,27 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
   const description = decode(meta("og:description", "twitter:description", "description")) ?? decode(text(main?.description));
   const site = decode(meta("og:site_name", "application-name")) ?? prettySite(host);
 
-  let image = meta("og:image:secure_url", "og:image", "twitter:image", "twitter:image:src") ?? imageOf(main?.image);
-  if (!image) image = $('link[rel="image_src"]').attr("href") ?? null;
-  if (image) {
+  // Every photo the page offers, best first; several make a collage like iMessage does.
+  const candidates = [
+    ...["og:image:secure_url", "og:image", "og:image:url", "twitter:image", "twitter:image:src"].flatMap((k) =>
+      $(`meta[property="${k}"], meta[name="${k}"]`).map((_, el) => $(el).attr("content")).get(),
+    ),
+    ...imagesOf(main?.image),
+    $('link[rel="image_src"]').attr("href"),
+  ];
+  const images: string[] = [];
+  for (const c of candidates) {
+    if (!c?.trim()) continue;
     try {
-      image = new URL(image, finalUrl).href;
+      const abs = new URL(c.trim(), finalUrl);
+      if (abs.protocol !== "http:" && abs.protocol !== "https:") continue;
+      if (!images.includes(abs.href)) images.push(abs.href);
     } catch {
-      image = null;
+      /* skip */
     }
+    if (images.length === 4) break;
   }
+  const image = images[0] ?? null;
 
   const offers = main?.offers ? (Array.isArray(main.offers) ? main.offers[0] : main.offers) as JsonLd : null;
   const price =
@@ -266,6 +314,7 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
     url: finalUrl.href,
     title: cleanTitle(title, site, brand),
     image,
+    images,
     description,
     site,
     category,

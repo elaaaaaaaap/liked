@@ -1,0 +1,83 @@
+import "server-only";
+
+type Params = unknown[];
+type Runner = (text: string, params: Params) => Promise<Record<string, unknown>[]>;
+
+const SCHEMA = `
+create table if not exists users (
+  id text primary key,
+  username text not null unique,
+  name text not null,
+  password_hash text not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists sessions (
+  token_hash text primary key,
+  user_id text not null references users(id) on delete cascade,
+  expires_at timestamptz not null
+);
+create table if not exists likes (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  url text not null,
+  title text not null,
+  image text,
+  description text,
+  site text,
+  category text not null,
+  kind text,
+  brand text,
+  location text,
+  price text,
+  created_at timestamptz not null default now(),
+  unique (user_id, url)
+);
+alter table likes add column if not exists images text;
+create index if not exists likes_user_created on likes (user_id, created_at desc);
+create table if not exists follows (
+  follower_id text not null references users(id) on delete cascade,
+  following_id text not null references users(id) on delete cascade,
+  status text not null check (status in ('pending', 'accepted')),
+  created_at timestamptz not null default now(),
+  primary key (follower_id, following_id)
+);
+create index if not exists follows_following on follows (following_id, status);
+`;
+
+const globalForDb = globalThis as unknown as { likedDb?: Promise<Runner> };
+
+async function connect(): Promise<Runner> {
+  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+  let run: Runner;
+  if (url) {
+    const { default: postgres } = await import("postgres");
+    const sql = postgres(url, { prepare: false, max: 5, idle_timeout: 20 });
+    run = async (text, params) => [...(await sql.unsafe(text, params as never[]))];
+    await sql.unsafe(SCHEMA);
+  } else if (process.env.VERCEL) {
+    throw new Error("No database connected. Add a Postgres database (e.g. Neon) to the Vercel project.");
+  } else {
+    // Local development: an embedded Postgres stored in .data/
+    const { PGlite } = await import("@electric-sql/pglite");
+    const db = new PGlite(process.env.PGLITE_DIR ?? ".data/pglite");
+    run = async (text, params) => (await db.query<Record<string, unknown>>(text, params)).rows;
+    await db.exec(SCHEMA);
+  }
+  return run;
+}
+
+function runner(): Promise<Runner> {
+  globalForDb.likedDb ??= connect().catch((e) => {
+    globalForDb.likedDb = undefined;
+    throw e;
+  });
+  return globalForDb.likedDb;
+}
+
+export async function query<T = Record<string, unknown>>(text: string, params: Params = []): Promise<T[]> {
+  return (await (await runner())(text, params)) as T[];
+}
+
+export async function one<T = Record<string, unknown>>(text: string, params: Params = []): Promise<T | null> {
+  return (await query<T>(text, params))[0] ?? null;
+}
