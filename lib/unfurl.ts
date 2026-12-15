@@ -253,7 +253,10 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
     .filter((x): x is string => !!x);
 
   const host = finalUrl.hostname.replace(/^www\./, "");
+  const amazon = /(^|\.)amazon\./.test(host) ? amazonTitle($("title").first().text()) : null;
   const rawTitle =
+    decode(meta("liked:title")) ??
+    amazon?.title ??
     decode(meta("og:title", "twitter:title")) ??
     decode(text(main?.name)) ??
     decode(meta("liked:h1")) ??
@@ -304,6 +307,8 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
         : null;
 
   const person =
+    meta("liked:author") ??
+    amazon?.author ??
     text(main?.brand) ??
     text(main?.byArtist) ??
     text(main?.author) ??
@@ -325,7 +330,13 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
     person: decode(person),
   };
 
-  const { category, kind, brand, location } = categorize(signals);
+  let { category, kind, brand, location } = categorize(signals);
+  // Amazon says it's a book in its page title ("…: Amazon.co.uk: Books").
+  if (amazon && /:\s*(Books|Kindle Store)\s*$/i.test($("title").first().text().trim())) {
+    category = "Books";
+    kind = "Book";
+    brand = amazon.author ?? brand;
+  }
 
   return {
     url: finalUrl.href,
@@ -340,6 +351,33 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
     location,
     price,
   };
+}
+
+/** "Surname, First" -> "First Surname" */
+function personName(raw: string): string {
+  const m = raw.trim().match(/^([^,]+),\s*([^,]+)$/);
+  return m ? `${m[2]} ${m[1]}` : raw.trim();
+}
+
+/**
+ * Amazon's page titles hold the real name and author:
+ * "Barbarian Days: A Surfing Life : Finnegan, William: Amazon.co.uk: Books"
+ * "Amazon.com: Barbarian Days: A Surfing Life: 9780143109488: Finnegan, William: Books"
+ */
+export function amazonTitle(raw: string): { title: string; author: string | null } | null {
+  let t = raw.replace(/\s+/g, " ").trim();
+  if (!t) return null;
+  t = t.replace(/^Amazon\.[a-z.]+\s*:\s*/i, "");
+  const uk = t.match(/^(.+?)\s+:\s+(.+?)\s*:\s*Amazon\.[a-z.]+(\s*:.*)?$/i);
+  if (uk) return { title: uk[1].trim(), author: personName(uk[2]) };
+  const parts = t.split(/\s*:\s*/).filter(Boolean);
+  while (parts.length && /^(books?|kindle store|amazon\.[a-z.]+|[\dX-]{10,17})$/i.test(parts[parts.length - 1])) parts.pop();
+  const isbn = parts.findIndex((p) => /^[\dX-]{10,17}$/i.test(p));
+  if (isbn > 0) {
+    const author = parts.slice(isbn + 1).join(", ") || null;
+    return { title: parts.slice(0, isbn).join(": "), author: author ? personName(author) : null };
+  }
+  return parts.length ? { title: parts.join(": "), author: null } : null;
 }
 
 /** When a site won't talk to us: ".../leather-ballet-flats/1647597307624668" -> "Leather Ballet Flats" */

@@ -11,7 +11,7 @@ export interface Person extends User {
   followsYou: boolean;
 }
 
-const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at";
+const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at, also_in";
 
 function toLike(r: Record<string, unknown>): Like {
   return {
@@ -30,7 +30,18 @@ function toLike(r: Record<string, unknown>): Like {
     addedAt: new Date(r.created_at as string).getTime(),
     deletedAt: r.deleted_at ? new Date(r.deleted_at as string).getTime() : null,
     doneAt: r.done_at ? new Date(r.done_at as string).getTime() : null,
+    alsoIn: parseCategories(r.also_in, r.category),
   };
+}
+
+function parseCategories(raw: unknown, primary: unknown): Category[] {
+  try {
+    const list = JSON.parse(String(raw ?? "[]"));
+    if (Array.isArray(list)) return [...new Set(list)].filter((c): c is Category => (CATEGORIES as readonly string[]).includes(c) && c !== primary);
+  } catch {
+    /* none */
+  }
+  return [];
 }
 
 function parseImages(raw: unknown, image: unknown): string[] {
@@ -98,6 +109,12 @@ export async function updateLike(userId: string, id: string, patch: Partial<Like
   if ("image" in patch) {
     params.push(JSON.stringify(patch.image ? [patch.image] : []));
     sets.push(`images = $${params.length}`);
+  }
+  // Extra categories it also shows up in.
+  if ("alsoIn" in patch) {
+    const list = Array.isArray(patch.alsoIn) ? patch.alsoIn.filter((c) => (CATEGORIES as readonly string[]).includes(c)) : [];
+    params.push(JSON.stringify([...new Set(list)]));
+    sets.push(`also_in = $${params.length}`);
   }
   // Ticked: read, been, own…
   if ("done" in patch) sets.push(patch.done ? "done_at = coalesce(done_at, now())" : "done_at = null");

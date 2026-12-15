@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORIES, DONE_LABEL, FASHION_SECTIONS, fashionSection, type Category, type FashionSection, type Like } from "@/lib/types";
 import { LinkCard, LoadingCard } from "./LinkCard";
+import type { BookHit } from "@/app/api/books/route";
 import { Sidebar, type Viewer } from "./Sidebar";
 
 type View = "All" | Category | "Deleted";
@@ -35,6 +36,8 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmPurge, setConfirmPurge] = useState(false);
   const [query, setQuery] = useState("");
+  const [books, setBooks] = useState<BookHit[] | null>(null);
+  const isLink = (t: string) => /^(https?:\/\/|www\.)\S+$|^\S+\.[a-z]{2,}(\/\S*)?$/i.test(t.trim());
   const [doneFilter, setDoneFilter] = useState<"all" | "done" | "todo">("all");
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -138,17 +141,17 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
 
   const counts = useMemo(() => {
     const m = new Map<Category, number>();
-    for (const l of likes) m.set(l.category, (m.get(l.category) ?? 0) + 1);
+    for (const l of likes) for (const c of cats(l)) m.set(c, (m.get(c) ?? 0) + 1);
     return m;
   }, [likes]);
 
   const sectionCounts = useMemo(() => {
     const m = new Map<FashionSection, number>();
-    for (const l of likes) if (l.category === "Fashion") m.set(fashionSection(l.kind), (m.get(fashionSection(l.kind)) ?? 0) + 1);
+    for (const l of likes) if (cats(l).includes("Fashion")) m.set(fashionSection(l.kind), (m.get(fashionSection(l.kind)) ?? 0) + 1);
     return m;
   }, [likes]);
 
-  const inView = view === "Deleted" ? deleted : view === "All" ? likes : likes.filter((l) => l.category === view);
+  const inView = view === "Deleted" ? deleted : view === "All" ? likes : likes.filter((l) => cats(l).includes(view));
   const inSection = view === "Fashion" && section ? inView.filter((l) => fashionSection(l.kind) === section) : inView;
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = inSection.filter((l) => {
@@ -214,6 +217,45 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     removeMany([id]);
   }
 
+  // Typed a name instead of a link: look it up as a book.
+  useEffect(() => {
+    const q = url.trim();
+    if (!editable || q.length < 3 || isLink(q)) {
+      setBooks(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    const t = setTimeout(() => {
+      fetch(`/api/books?q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((hits: BookHit[]) => setBooks(hits))
+        .catch(() => {});
+    }, 350);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, editable]);
+
+  async function addBook(b: BookHit) {
+    setPending(b.title);
+    setBooks(null);
+    setError(null);
+    try {
+      const res = await fetch("/api/books", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+      const data = (await res.json()) as Like | { error: string };
+      if ("error" in data) throw new Error(data.error);
+      setLikes((prev) => [data, ...prev.filter((l) => l.id !== data.id)]);
+      setUrl("");
+      if (view !== "All" && view !== "Books") setView("Books");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t add that book.");
+    } finally {
+      setPending(null);
+    }
+  }
+
   // Paste a link anywhere on the page to like it.
   useEffect(() => {
     if (!editable) return;
@@ -257,24 +299,43 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               className="paste"
               onSubmit={(e) => {
                 e.preventDefault();
-                like(url);
+                if (isLink(url)) like(url);
+                else if (books?.length) addBook(books[0]);
               }}
             >
               <input
                 ref={inputRef}
                 className="paste-input"
                 type="text"
-                inputMode="url"
-                autoComplete="off"
+                                autoComplete="off"
                 spellCheck={false}
-                placeholder="Paste a link to something you like"
+                placeholder="Paste a link — or type a book’s name"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setBooks(null)}
                 disabled={!!pending}
               />
               <button className="paste-button" type="submit" disabled={!url.trim() || !!pending}>
                 {pending ? "Liking…" : "Like"}
               </button>
+              {books && (
+                <div className="booklist" role="listbox" aria-label="Books">
+                  {books.length === 0 && <p className="booklist-empty">No books found. Paste a link instead.</p>}
+                  {books.map((b) => (
+                    <button type="button" role="option" aria-selected={false} key={b.url} className="book" onClick={() => addBook(b)}>
+                      <span className="book-cover">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {b.cover && <img src={b.cover.replace("-L.jpg", "-M.jpg")} alt="" loading="lazy" />}
+                      </span>
+                      <span className="book-text">
+                        <span className="book-title">{b.title}</span>
+                        <span className="book-meta">{[b.author, b.year].filter(Boolean).join(" · ")}</span>
+                      </span>
+                      <span className="book-add">Add</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </form>
             <p className={`paste-note ${error ? "is-error" : ""}`}>
               {error ?? "Shoes, a hotel, a song, a perfume — anything. We’ll sort it for you."}
@@ -437,6 +498,9 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   );
 }
 
+/** Every category a like shows up in. */
+const cats = (l: Like): Category[] => [l.category, ...(l.alsoIn ?? []).filter((c) => c !== l.category)];
+
 function NavItem({
   label,
   count,
@@ -520,15 +584,32 @@ function EditDialog({
       >
         <h2 className="dialog-title">Edit</h2>
         {field("title", "Name")}
-        <label className="field">
-          <span>Category</span>
-          <select value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value as Category })}>
-            {CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-        {draft.category === "Fashion" && (
+        <div className="field">
+          <span>Categories</span>
+          <div className="chips" role="group" aria-label="Categories">
+            {CATEGORIES.map((c) => {
+              const chosen = cats(draft);
+              const on = chosen.includes(c);
+              return (
+                <button
+                  type="button"
+                  key={c}
+                  className={`chip ${on ? "is-on" : ""}`}
+                  aria-pressed={on}
+                  onClick={() => {
+                    if (!on) return setDraft({ ...draft, alsoIn: [...(draft.alsoIn ?? []), c] });
+                    const rest = chosen.filter((x) => x !== c);
+                    if (!rest.length) return; // keep at least one
+                    setDraft({ ...draft, category: rest[0], alsoIn: rest.slice(1) });
+                  }}
+                >
+                  {c}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {cats(draft).includes("Fashion") && (
           <label className="field">
             <span>Section</span>
             <select
