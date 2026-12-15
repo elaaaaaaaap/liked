@@ -17,6 +17,14 @@ const HEADERS = {
 
 export class UnfurlError extends Error {}
 
+/** Titles shops show to bots instead of the product. */
+const BLOCK_PAGE =
+  /^\s*(access denied|access to this page has been denied|attention required!?|just a moment\W*|403 forbidden|forbidden|404 not found|page not found|not found|error page|error|are you a (human|robot)\W*|robot check|security check|pardon our interruption|request blocked|you have been blocked|please verify you are a human|captcha)\s*(\|.*)?$/i;
+
+export function isBlockPageTitle(title: string | null | undefined): boolean {
+  return !!title && BLOCK_PAGE.test(title);
+}
+
 function isPrivateAddress(ip: string): boolean {
   if (isIP(ip) === 6) {
     const v = ip.toLowerCase();
@@ -186,6 +194,9 @@ export async function unfurl(rawUrl: string): Promise<LinkPreview> {
     // Site refused or timed out; fall through to the backup reader below.
   }
 
+  // A "you look like a bot" page isn't the product: forget it.
+  if (isBlockPageTitle(cheerio.load(html)("title").first().text())) html = "";
+
   // Big shops often block servers. Ask a free link-preview service before giving up.
   if (!/og:image|og:title/i.test(html)) {
     const backup = await microlink(finalUrl.href);
@@ -242,13 +253,14 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
     .filter((x): x is string => !!x);
 
   const host = finalUrl.hostname.replace(/^www\./, "");
-  const title =
+  const rawTitle =
     decode(meta("og:title", "twitter:title")) ??
     decode(text(main?.name)) ??
     decode(meta("liked:h1")) ??
     decode($("title").first().text()) ??
     titleFromPath(finalUrl) ??
     host;
+  const title = isBlockPageTitle(rawTitle) ? titleFromPath(finalUrl) ?? host : rawTitle;
   const description = decode(meta("og:description", "twitter:description", "description")) ?? decode(text(main?.description));
   const site = decode(meta("og:site_name", "application-name")) ?? prettySite(host);
 
@@ -338,9 +350,9 @@ function titleFromPath(url: URL): string | null {
     } catch {
       words = seg;
     }
-    words = words.replace(/\.[a-z]{2,5}$/i, "").replace(/[-_+]+/g, " ").replace(/\b\d{4,}\b/g, "").trim();
+    words = words.replace(/\.[a-z]{2,5}$/i, "").replace(/[-_+]+/g, " ").replace(/\b\d{4,}\b/g, "").replace(/\b(?=[a-z]*\d)[a-z0-9]{6,}\b/gi, "").replace(/\s+/g, " ").trim();
     // Skip ids, locale codes and "products"-style folders.
-    if (words.length < 3 || !/[a-z]{3}/i.test(words) || /^[a-z]{2}([ _-][a-z]{2})?$/i.test(words)) continue;
+    if (!/[a-z]/.test(words) || words.length < 3 || !/[a-z]{3}/i.test(words) || /^[a-z]{2}([ _-][a-z]{2})?$/i.test(words)) continue;
     if (/^(products?|shop|p|item|title|track|album|book|show|hotels?|en|us|uk)$/i.test(words)) continue;
     return words.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
   }
