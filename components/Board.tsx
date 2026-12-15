@@ -233,7 +233,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   // Typed a name instead of a link: look it up as a book.
   useEffect(() => {
     const q = url.trim();
-    if (!editable || q.length < 3 || isLink(q)) {
+    if (!editable || view !== "Books" || q.length < 3 || isLink(q)) {
       setBooks(null);
       setBooksLoading(false);
       return;
@@ -254,7 +254,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
       ctrl.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, editable]);
+  }, [url, editable, view]);
 
   async function addBook(b: BookHit) {
     setPending(b.title);
@@ -318,8 +318,9 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               className="paste"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (isLink(url)) like(url);
-                else if (books?.length) addBook(books[0]);
+                if (view === "Books" && !isLink(url)) {
+                  if (books?.length) addBook(books[0]);
+                } else like(url);
               }}
             >
               <input
@@ -328,7 +329,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 type="text"
                                 autoComplete="off"
                 spellCheck={false}
-                placeholder="Paste a link — or type a book’s name"
+                placeholder={view === "Books" ? "Paste a link — or type a book’s name" : "Paste a link to something you like"}
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 onKeyDown={(e) => {
