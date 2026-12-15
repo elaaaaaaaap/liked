@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CATEGORIES, type Category, type Like } from "@/lib/types";
+import { CATEGORIES, FASHION_SECTIONS, fashionSection, type Category, type FashionSection, type Like } from "@/lib/types";
 import { LinkCard, LoadingCard } from "./LinkCard";
 import { Sidebar, type Viewer } from "./Sidebar";
 
@@ -18,7 +18,12 @@ interface Props {
 export function Board({ initialLikes, viewer, owner, header }: Props) {
   const editable = owner === null;
   const [likes, setLikes] = useState(initialLikes);
-  const [view, setView] = useState<View>("All");
+  const [view, setViewState] = useState<View>("All");
+  const [section, setSection] = useState<FashionSection | null>(null);
+  const setView = (v: View) => {
+    setViewState(v);
+    setSection(null);
+  };
   const [url, setUrl] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +36,14 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     return m;
   }, [likes]);
 
-  const shown = view === "All" ? likes : likes.filter((l) => l.category === view);
+  const sectionCounts = useMemo(() => {
+    const m = new Map<FashionSection, number>();
+    for (const l of likes) if (l.category === "Fashion") m.set(fashionSection(l.kind), (m.get(fashionSection(l.kind)) ?? 0) + 1);
+    return m;
+  }, [likes]);
+
+  const inView = view === "All" ? likes : likes.filter((l) => l.category === view);
+  const shown = view === "Fashion" && section ? inView.filter((l) => fashionSection(l.kind) === section) : inView;
 
   async function like(raw: string) {
     const link = raw.trim();
@@ -136,9 +148,23 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
         )}
 
         <header className="view-head">
-          <h1 className="view-title">{view === "All" ? (owner ? `${owner.name}’s likes` : "Everything") : view}</h1>
+          <h1 className="view-title">{view === "All" ? (owner ? `${owner.name}’s likes` : "Everything") : section ?? view}</h1>
           <span className="view-count">{shown.length || ""}</span>
         </header>
+
+        {view === "Fashion" && sectionCounts.size > 0 && (
+          <nav className="subnav" aria-label="Fashion sections">
+            <button className={`subnav-item ${section === null ? "is-active" : ""}`} aria-pressed={section === null} onClick={() => setSection(null)}>
+              All fashion<span className="subnav-count">{inView.length}</span>
+            </button>
+            {FASHION_SECTIONS.filter((s) => sectionCounts.has(s)).map((s) => (
+              <button key={s} className={`subnav-item ${section === s ? "is-active" : ""}`} aria-pressed={section === s} onClick={() => setSection(s)}>
+                {s}
+                <span className="subnav-count">{sectionCounts.get(s)}</span>
+              </button>
+            ))}
+          </nav>
+        )}
 
         {shown.length === 0 && !pending ? (
           <Empty view={view} editable={editable} onStart={() => inputRef.current?.focus()} />
@@ -253,6 +279,19 @@ function EditDialog({
             ))}
           </select>
         </label>
+        {draft.category === "Fashion" && (
+          <label className="field">
+            <span>Section</span>
+            <select
+              value={fashionSection(draft.kind)}
+              onChange={(e) => setDraft({ ...draft, kind: fashionSection(draft.kind) === e.target.value ? draft.kind : e.target.value })}
+            >
+              {FASHION_SECTIONS.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+        )}
         {field("kind", "Type")}
         {field("brand", "Brand / artist / author")}
         {field("location", "Location")}

@@ -196,6 +196,51 @@ a {
   color: var(--muted);
 }
 
+/* Sections inside Fashion */
+
+.subnav {
+  display: flex;
+  gap: 8px;
+  margin: -12px 0 28px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.subnav::-webkit-scrollbar {
+  display: none;
+}
+
+.subnav-item {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: 13px var(--sans);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.subnav-item:hover {
+  border-color: var(--faint);
+}
+
+.subnav-item.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.subnav-count {
+  font-size: 11px;
+  opacity: 0.6;
+}
+
 /* Grid */
 
 .grid {
