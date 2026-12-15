@@ -1231,3 +1231,13 @@ kbd {
   text-transform: uppercase;
   color: var(--muted);
 }
+
+.sort {
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 7px 14px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--ink);
+  cursor: pointer;
+}

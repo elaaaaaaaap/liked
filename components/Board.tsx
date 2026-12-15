@@ -39,6 +39,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   const [books, setBooks] = useState<BookHit[] | null>(null);
   const [booksLoading, setBooksLoading] = useState(false);
   const isLink = (t: string) => /^(https?:\/\/|www\.)\S+$|^\S+\.[a-z]{2,}(\/\S*)?$/i.test(t.trim());
+  const [sort, setSort] = useState<"recent" | "low" | "high">("recent");
   const [doneFilter, setDoneFilter] = useState<"all" | "done" | "todo">("all");
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -155,13 +156,24 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   const inView = view === "Deleted" ? deleted : view === "All" ? likes : likes.filter((l) => cats(l).includes(view));
   const inSection = view === "Fashion" && section ? inView.filter((l) => fashionSection(l.kind) === section) : inView;
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = inSection.filter((l) => {
+  const filtered = inSection.filter((l) => {
     if (doneFilter === "done" && !l.doneAt) return false;
     if (doneFilter === "todo" && l.doneAt) return false;
     if (!terms.length) return true;
     const hay = [l.title, l.brand, l.kind, l.site, l.location, l.category, l.price].filter(Boolean).join(" ").toLowerCase();
     return terms.every((t) => hay.includes(t));
   });
+  const shown =
+    sort === "recent"
+      ? filtered
+      : [...filtered].sort((a, b) => {
+          const pa = priceValue(a.price);
+          const pb = priceValue(b.price);
+          if (pa === null && pb === null) return 0;
+          if (pa === null) return 1; // no price: always last
+          if (pb === null) return -1;
+          return sort === "low" ? pa - pb : pb - pa;
+        });
   const doneWord = view !== "All" && view !== "Deleted" ? DONE_LABEL[view].label : "Ticked";
   const todoWord = view !== "All" && view !== "Deleted" ? DONE_LABEL[view].todo : "Not ticked";
 
@@ -377,6 +389,11 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search"
             />
+            <select className="sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort by">
+              <option value="recent">Most recent</option>
+              <option value="low">Price: low to high</option>
+              <option value="high">Price: high to low</option>
+            </select>
             <div className="seg" role="group" aria-label="Show">
               {(["all", "done", "todo"] as const).map((f) => (
                 <button key={f} className={`seg-item ${doneFilter === f ? "is-active" : ""}`} aria-pressed={doneFilter === f} onClick={() => setDoneFilter(f)}>
@@ -509,6 +526,13 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
       )}
     </div>
   );
+}
+
+/** "£1,320" / "$97.50" / "1750 EUR" -> 1320 / 97.5 / 1750 */
+function priceValue(price: string | null | undefined): number | null {
+  if (!price) return null;
+  const m = price.replace(/,/g, "").match(/\d+(\.\d+)?/);
+  return m ? Number(m[0]) : null;
 }
 
 /** Every category a like shows up in. */
