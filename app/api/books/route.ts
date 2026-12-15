@@ -13,11 +13,20 @@ export interface BookHit {
 export const GET = authed(async (_user, req) => {
   const q = new URL(req.url).searchParams.get("q")?.trim() ?? "";
   if (q.length < 2) return json([]);
-  const api = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=8&fields=key,title,author_name,first_publish_year,cover_i`;
+  const fields = "&limit=8&fields=key,title,author_name,first_publish_year,cover_i";
+  const search = async (param: string) => {
+    const res = await fetch(`https://openlibrary.org/search.json?${param}=${encodeURIComponent(q)}${fields}`, {
+      headers: { "User-Agent": "Liked (liked-two.vercel.app)" },
+      signal: AbortSignal.timeout(9000),
+      next: { revalidate: 86400 },
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    return (await res.json()) as { docs?: { key: string; title: string; author_name?: string[]; first_publish_year?: number; cover_i?: number }[] };
+  };
   try {
-    const res = await fetch(api, { headers: { "User-Agent": "Liked (liked-two.vercel.app)" }, signal: AbortSignal.timeout(9000), next: { revalidate: 86400 } });
-    if (!res.ok) return fail("Book search is busy. Try again in a moment.", 502);
-    const data = (await res.json()) as { docs?: { key: string; title: string; author_name?: string[]; first_publish_year?: number; cover_i?: number }[] };
+    // Searching by title is much quicker; fall back to everything (authors too).
+    let data = await search("title");
+    if (!data.docs?.length) data = await search("q");
     const hits: BookHit[] = (data.docs ?? []).map((d) => ({
       title: d.title,
       author: d.author_name?.slice(0, 2).join(", ") ?? null,
