@@ -11,7 +11,7 @@ export interface Person extends User {
   followsYou: boolean;
 }
 
-const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at";
+const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at";
 
 function toLike(r: Record<string, unknown>): Like {
   return {
@@ -29,6 +29,7 @@ function toLike(r: Record<string, unknown>): Like {
     price: (r.price as string) ?? null,
     addedAt: new Date(r.created_at as string).getTime(),
     deletedAt: r.deleted_at ? new Date(r.deleted_at as string).getTime() : null,
+    doneAt: r.done_at ? new Date(r.done_at as string).getTime() : null,
   };
 }
 
@@ -98,6 +99,8 @@ export async function updateLike(userId: string, id: string, patch: Partial<Like
     params.push(JSON.stringify(patch.image ? [patch.image] : []));
     sets.push(`images = $${params.length}`);
   }
+  // Ticked: read, been, own…
+  if ("done" in patch) sets.push(patch.done ? "done_at = coalesce(done_at, now())" : "done_at = null");
   if (sets.length === 0) return null;
   const row = await one(`update likes set ${sets.join(", ")} where id = $1 and user_id = $2 returning ${LIKE_COLUMNS}`, params);
   return row ? toLike(row) : null;

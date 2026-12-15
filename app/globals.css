@@ -1036,3 +1036,100 @@ kbd {
 .clip .muted {
   margin: 0 0 10px;
 }
+
+/* Ticks: read / been / own */
+
+.card-badge {
+  position: absolute;
+  z-index: 1;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 9px;
+  color: #fff;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.card-tick {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(0, 0, 0, 0.25);
+  background: rgba(255, 255, 255, 0.92);
+  color: transparent;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.card:hover .card-tick,
+.card-tick:focus-visible,
+.card-tick.is-done {
+  opacity: 1;
+}
+
+.card-tick:hover {
+  color: var(--ink);
+}
+
+.card-tick.is-done {
+  color: #fff;
+}
+
+@media (hover: none) {
+  .card-tick {
+    opacity: 1;
+  }
+}
+
+/* Search and filter */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  margin: -12px 0 32px;
+}
+
+.search {
+  flex: 1 1 240px;
+  max-width: 360px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  padding: 8px 0;
+  background: transparent;
+  font-size: 14px;
+  outline: none;
+}
+
+.search:focus {
+  border-color: var(--ink);
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 3px;
+}
+
+.seg-item {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.seg-item.is-active {
+  background: var(--ink);
+  color: var(--bg);
+}

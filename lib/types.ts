@@ -40,6 +40,10 @@ export interface Like extends LinkPreview {
   addedAt: number;
   /** When it was moved to Recently deleted. */
   deletedAt?: number | null;
+  /** When it was ticked as read / been / own. */
+  doneAt?: number | null;
+  /** Only sent when ticking or unticking. */
+  done?: boolean;
 }
 
 /** Sections inside Fashion, worked out from a like's kind. */
@@ -87,3 +91,19 @@ export function fashionSection(kind: string | null): FashionSection {
   const direct = FASHION_SECTIONS.find((s) => s.toLowerCase() === k);
   return direct ?? SECTION_OF_KIND[k] ?? "Other fashion";
 }
+
+/** What a tick means in each category, and its badge colour. */
+export const DONE_LABEL: Record<Category, { label: string; todo: string; color: string }> = {
+  Fashion: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
+  Jewelry: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
+  Beauty: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
+  Perfume: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
+  Home: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
+  Books: { label: "Read", todo: "To read", color: "#3d5a80" },
+  "Film & TV": { label: "Watched", todo: "To watch", color: "#6b4a73" },
+  Music: { label: "Listened", todo: "To listen", color: "#a06a1b" },
+  Hotels: { label: "Been", todo: "To visit", color: "#a3542f" },
+  Restaurants: { label: "Been", todo: "To visit", color: "#a3542f" },
+  Places: { label: "Been", todo: "To visit", color: "#a3542f" },
+  Other: { label: "Done", todo: "To do", color: "#5f5f5f" },
+};

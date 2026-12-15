@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Like } from "@/lib/types";
+import { DONE_LABEL, type Like } from "@/lib/types";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
 
@@ -14,6 +14,7 @@ export function LinkCard({
   like,
   onEdit,
   onDelete,
+  onToggleDone,
   selectable,
   selected,
   onToggle,
@@ -21,15 +22,22 @@ export function LinkCard({
   like: Like;
   onEdit?: () => void;
   onDelete?: () => void;
+  onToggleDone?: () => void;
   selectable?: boolean;
   selected?: boolean;
   onToggle?: () => void;
 }) {
   // Try the photo directly; if the shop blocks that, retry through our server, then give up.
-  const [source, setSource] = useState<"direct" | "proxy" | "none">(like.image ? "direct" : "none");
+  const [source, setSource] = useState<"direct" | "proxy" | "none">(
+    like.image ? "direct" : "none",
+  );
   const meta = subtitle(like);
+  const tick = DONE_LABEL[like.category] ?? DONE_LABEL.Other;
+  const done = !!like.doneAt;
   return (
-    <article className={`card ${selectable ? "is-selectable" : ""} ${selected ? "is-selected" : ""}`}>
+    <article
+      className={`card ${selectable ? "is-selectable" : ""} ${selected ? "is-selected" : ""}`}
+    >
       <a
         className="card-link"
         href={like.url}
@@ -42,8 +50,18 @@ export function LinkCard({
           onToggle?.();
         }}
       >
-        {selectable && <span className="card-check" aria-hidden="true">{selected ? "✓" : ""}</span>}
+        {selectable && (
+          <span className="card-check" aria-hidden="true">
+            {selected ? "✓" : ""}
+          </span>
+        )}
         <div className="card-image">
+          {done && !selectable && (
+            <span className="card-badge" style={{ background: tick.color }}>
+              ✓ {tick.label}
+            </span>
+          )}
+
           {like.image && source !== "none" ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -66,15 +84,48 @@ export function LinkCard({
           </p>
         </div>
       </a>
+      {onToggleDone && (
+        <button
+          className={`card-tick ${done ? "is-done" : ""}`}
+          onClick={onToggleDone}
+          aria-pressed={done}
+          aria-label={
+            done
+              ? `Untick ${tick.label.toLowerCase()}`
+              : `Mark as ${tick.label.toLowerCase()}`
+          }
+          title={
+            done
+              ? `Untick “${tick.label}”`
+              : `Mark as ${tick.label.toLowerCase()}`
+          }
+          style={
+            done
+              ? { background: tick.color, borderColor: tick.color }
+              : undefined
+          }
+        >
+          ✓
+        </button>
+      )}
       {(onEdit || onDelete) && (
         <div className="card-actions">
           {onEdit && (
-            <button className="card-edit" onClick={onEdit} aria-label={`Edit ${like.title}`}>
+            <button
+              className="card-edit"
+              onClick={onEdit}
+              aria-label={`Edit ${like.title}`}
+            >
               Edit
             </button>
           )}
           {onDelete && (
-            <button className="card-delete" onClick={onDelete} aria-label={`Delete ${like.title}`} title="Delete">
+            <button
+              className="card-delete"
+              onClick={onDelete}
+              aria-label={`Delete ${like.title}`}
+              title="Delete"
+            >
               ×
             </button>
           )}

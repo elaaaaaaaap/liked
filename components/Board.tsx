@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CATEGORIES, FASHION_SECTIONS, fashionSection, type Category, type FashionSection, type Like } from "@/lib/types";
+import { CATEGORIES, DONE_LABEL, FASHION_SECTIONS, fashionSection, type Category, type FashionSection, type Like } from "@/lib/types";
 import { LinkCard, LoadingCard } from "./LinkCard";
 import { Sidebar, type Viewer } from "./Sidebar";
 
@@ -34,6 +34,8 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmPurge, setConfirmPurge] = useState(false);
+  const [query, setQuery] = useState("");
+  const [doneFilter, setDoneFilter] = useState<"all" | "done" | "todo">("all");
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -147,7 +149,31 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   }, [likes]);
 
   const inView = view === "Deleted" ? deleted : view === "All" ? likes : likes.filter((l) => l.category === view);
-  const shown = view === "Fashion" && section ? inView.filter((l) => fashionSection(l.kind) === section) : inView;
+  const inSection = view === "Fashion" && section ? inView.filter((l) => fashionSection(l.kind) === section) : inView;
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = inSection.filter((l) => {
+    if (doneFilter === "done" && !l.doneAt) return false;
+    if (doneFilter === "todo" && l.doneAt) return false;
+    if (!terms.length) return true;
+    const hay = [l.title, l.brand, l.kind, l.site, l.location, l.category, l.price].filter(Boolean).join(" ").toLowerCase();
+    return terms.every((t) => hay.includes(t));
+  });
+  const doneWord = view !== "All" && view !== "Deleted" ? DONE_LABEL[view].label : "Ticked";
+  const todoWord = view !== "All" && view !== "Deleted" ? DONE_LABEL[view].todo : "Not ticked";
+
+  async function toggleDone(l: Like) {
+    const done = !l.doneAt;
+    setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, doneAt: done ? Date.now() : null } : x)));
+    const res = await fetch(`/api/likes/${l.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ done }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, doneAt: l.doneAt } : x)));
+      setToast({ text: "Couldn’t save that tick. Please try again." });
+    }
+  }
 
   async function like(raw: string) {
     const link = raw.trim();
@@ -267,6 +293,25 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
             </button>
           )}
         </header>
+        {view !== "Deleted" && (inView.length > 0 || query) && (
+          <div className="toolbar">
+            <input
+              className="search"
+              type="search"
+              placeholder={`Search ${view === "All" ? "everything" : view.toLowerCase()}…`}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search"
+            />
+            <div className="seg" role="group" aria-label="Show">
+              {(["all", "done", "todo"] as const).map((f) => (
+                <button key={f} className={`seg-item ${doneFilter === f ? "is-active" : ""}`} aria-pressed={doneFilter === f} onClick={() => setDoneFilter(f)}>
+                  {f === "all" ? "All" : f === "done" ? doneWord : todoWord}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {view === "Deleted" && (
           <p className="view-note">Removed items stay here until you delete them forever. Select some to restore them.</p>
         )}
@@ -285,7 +330,20 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
           </nav>
         )}
 
-        {shown.length === 0 && !pending ? (
+        {shown.length === 0 && !pending && inSection.length > 0 ? (
+          <div className="empty">
+            <p className="empty-title">No matches.</p>
+            <button
+              className="text-button"
+              onClick={() => {
+                setQuery("");
+                setDoneFilter("all");
+              }}
+            >
+              Clear search
+            </button>
+          </div>
+        ) : shown.length === 0 && !pending ? (
           <Empty view={view} editable={editable} onStart={() => inputRef.current?.focus()} />
         ) : (
           <section className="grid">
@@ -296,6 +354,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 like={l}
                 onEdit={editable && view !== "Deleted" && !selecting ? () => setEditing(l) : undefined}
                 onDelete={editable && view !== "Deleted" && !selecting ? () => removeMany([l.id]) : undefined}
+                onToggleDone={editable && view !== "Deleted" && !selecting ? () => toggleDone(l) : undefined}
                 selectable={selecting}
                 selected={selected.has(l.id)}
                 onToggle={() => toggle(l.id)}
