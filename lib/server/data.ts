@@ -104,23 +104,23 @@ export async function updateLike(userId: string, id: string, patch: Partial<Like
 }
 
 const cleanIds = (ids: unknown): string[] =>
-  Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string" && x.length <= 64).slice(0, 2000) : [];
+  Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string" && /^[A-Za-z0-9-]{1,64}$/.test(x)).slice(0, 2000) : [];
 
 /** Moves likes to Recently deleted. */
 export async function deleteLikes(userId: string, ids: unknown) {
   const list = cleanIds(ids);
-  if (list.length) await query("update likes set deleted_at = now() where user_id = $1 and id in (select jsonb_array_elements_text($2::jsonb)) and deleted_at is null", [userId, JSON.stringify(list)]);
+  if (list.length) await query("update likes set deleted_at = now() where user_id = $1 and id = any(string_to_array($2::text, ',')) and deleted_at is null", [userId, list.join(",")]);
 }
 
 export async function restoreLikes(userId: string, ids: unknown) {
   const list = cleanIds(ids);
-  if (list.length) await query("update likes set deleted_at = null where user_id = $1 and id in (select jsonb_array_elements_text($2::jsonb))", [userId, JSON.stringify(list)]);
+  if (list.length) await query("update likes set deleted_at = null where user_id = $1 and id = any(string_to_array($2::text, ','))", [userId, list.join(",")]);
 }
 
 /** Gone for good: only likes already in Recently deleted. */
 export async function purgeLikes(userId: string, ids: unknown) {
   const list = cleanIds(ids);
-  if (list.length) await query("delete from likes where user_id = $1 and id in (select jsonb_array_elements_text($2::jsonb)) and deleted_at is not null", [userId, JSON.stringify(list)]);
+  if (list.length) await query("delete from likes where user_id = $1 and id = any(string_to_array($2::text, ',')) and deleted_at is not null", [userId, list.join(",")]);
 }
 
 export async function deleteLike(userId: string, id: string) {

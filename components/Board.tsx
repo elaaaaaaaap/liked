@@ -295,6 +295,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 key={l.id}
                 like={l}
                 onEdit={editable && view !== "Deleted" && !selecting ? () => setEditing(l) : undefined}
+                onDelete={editable && view !== "Deleted" && !selecting ? () => removeMany([l.id]) : undefined}
                 selectable={selecting}
                 selected={selected.has(l.id)}
                 onToggle={() => toggle(l.id)}

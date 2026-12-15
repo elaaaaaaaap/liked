@@ -13,12 +13,14 @@ function subtitle(l: Like): string {
 export function LinkCard({
   like,
   onEdit,
+  onDelete,
   selectable,
   selected,
   onToggle,
 }: {
   like: Like;
   onEdit?: () => void;
+  onDelete?: () => void;
   selectable?: boolean;
   selected?: boolean;
   onToggle?: () => void;
@@ -64,10 +66,19 @@ export function LinkCard({
           </p>
         </div>
       </a>
-      {onEdit && (
-        <button className="card-edit" onClick={onEdit} aria-label={`Edit ${like.title}`}>
-          Edit
-        </button>
+      {(onEdit || onDelete) && (
+        <div className="card-actions">
+          {onEdit && (
+            <button className="card-edit" onClick={onEdit} aria-label={`Edit ${like.title}`}>
+              Edit
+            </button>
+          )}
+          {onDelete && (
+            <button className="card-delete" onClick={onDelete} aria-label={`Delete ${like.title}`} title="Delete">
+              ×
+            </button>
+          )}
+        </div>
       )}
     </article>
   );
