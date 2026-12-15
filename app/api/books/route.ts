@@ -15,7 +15,7 @@ export const GET = authed(async (_user, req) => {
   if (q.length < 2) return json([]);
   const api = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=8&fields=key,title,author_name,first_publish_year,cover_i`;
   try {
-    const res = await fetch(api, { headers: { "User-Agent": "Liked (liked-two.vercel.app)" }, signal: AbortSignal.timeout(8000) });
+    const res = await fetch(api, { headers: { "User-Agent": "Liked (liked-two.vercel.app)" }, signal: AbortSignal.timeout(9000), next: { revalidate: 86400 } });
     if (!res.ok) return fail("Book search is busy. Try again in a moment.", 502);
     const data = (await res.json()) as { docs?: { key: string; title: string; author_name?: string[]; first_publish_year?: number; cover_i?: number }[] };
     const hits: BookHit[] = (data.docs ?? []).map((d) => ({
@@ -25,7 +25,9 @@ export const GET = authed(async (_user, req) => {
       cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : null,
       url: `https://openlibrary.org${d.key}`,
     }));
-    return json(hits);
+    const res2 = json(hits);
+    res2.headers.set("Cache-Control", "private, max-age=3600");
+    return res2;
   } catch {
     return fail("Book search is busy. Try again in a moment.", 502);
   }

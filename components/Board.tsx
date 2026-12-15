@@ -37,6 +37,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   const [confirmPurge, setConfirmPurge] = useState(false);
   const [query, setQuery] = useState("");
   const [books, setBooks] = useState<BookHit[] | null>(null);
+  const [booksLoading, setBooksLoading] = useState(false);
   const isLink = (t: string) => /^(https?:\/\/|www\.)\S+$|^\S+\.[a-z]{2,}(\/\S*)?$/i.test(t.trim());
   const [doneFilter, setDoneFilter] = useState<"all" | "done" | "todo">("all");
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
@@ -222,15 +223,20 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     const q = url.trim();
     if (!editable || q.length < 3 || isLink(q)) {
       setBooks(null);
+      setBooksLoading(false);
       return;
     }
     const ctrl = new AbortController();
+    setBooksLoading(true);
     const t = setTimeout(() => {
       fetch(`/api/books?q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : []))
-        .then((hits: BookHit[]) => setBooks(hits))
+        .then((hits: BookHit[]) => {
+          setBooks(hits);
+          setBooksLoading(false);
+        })
         .catch(() => {});
-    }, 350);
+    }, 400);
     return () => {
       clearTimeout(t);
       ctrl.abort();
@@ -241,6 +247,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   async function addBook(b: BookHit) {
     setPending(b.title);
     setBooks(null);
+    setBooksLoading(false);
     setError(null);
     try {
       const res = await fetch("/api/books", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
@@ -312,16 +319,22 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 placeholder="Paste a link — or type a book’s name"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setBooks(null)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setBooks(null);
+                    setBooksLoading(false);
+                  }
+                }}
                 disabled={!!pending}
               />
               <button className="paste-button" type="submit" disabled={!url.trim() || !!pending}>
                 {pending ? "Liking…" : "Like"}
               </button>
-              {books && (
+              {(books || booksLoading) && (
                 <div className="booklist" role="listbox" aria-label="Books">
-                  {books.length === 0 && <p className="booklist-empty">No books found. Paste a link instead.</p>}
-                  {books.map((b) => (
+                  {booksLoading && <p className="booklist-empty">Searching books…</p>}
+                  {!booksLoading && books?.length === 0 && <p className="booklist-empty">No books found. Paste a link instead.</p>}
+                  {!booksLoading && books?.map((b) => (
                     <button type="button" role="option" aria-selected={false} key={b.url} className="book" onClick={() => addBook(b)}>
                       <span className="book-cover">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
