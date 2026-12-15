@@ -1,4 +1,4 @@
-import { addLike } from "@/lib/server/data";
+import { addLike, likesFor } from "@/lib/server/data";
 import { authed, body, fail, json } from "@/lib/server/http";
 import { unfurl, UnfurlError } from "@/lib/unfurl";
 
@@ -14,3 +14,5 @@ export const POST = authed(async (user, req) => {
     throw e;
   }
 });
+
+export const GET = authed(async (user) => json(await likesFor(user.id)));
