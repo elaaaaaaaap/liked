@@ -33,6 +33,8 @@ create table if not exists likes (
   unique (user_id, url)
 );
 alter table likes add column if not exists images text;
+alter table likes add column if not exists deleted_at timestamptz;
+alter table users add column if not exists clip_token text;
 create index if not exists likes_user_created on likes (user_id, created_at desc);
 create table if not exists follows (
   follower_id text not null references users(id) on delete cascade,

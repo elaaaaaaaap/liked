@@ -38,6 +38,8 @@ export interface LinkPreview {
 export interface Like extends LinkPreview {
   id: string;
   addedAt: number;
+  /** When it was moved to Recently deleted. */
+  deletedAt?: number | null;
 }
 
 /** Sections inside Fashion, worked out from a like's kind. */

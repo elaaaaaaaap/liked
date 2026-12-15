@@ -5,7 +5,7 @@ import { CATEGORIES, FASHION_SECTIONS, fashionSection, type Category, type Fashi
 import { LinkCard, LoadingCard } from "./LinkCard";
 import { Sidebar, type Viewer } from "./Sidebar";
 
-type View = "All" | Category;
+type View = "All" | Category | "Deleted";
 
 interface Props {
   initialLikes: Like[];
@@ -23,12 +23,116 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   const setView = (v: View) => {
     setViewState(v);
     setSection(null);
+    setSelected(new Set());
+    setConfirmPurge(false);
   };
   const [url, setUrl] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Like | null>(null);
+  const [deleted, setDeleted] = useState<Like[]>([]);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [confirmPurge, setConfirmPurge] = useState(false);
+  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!editable) return;
+    fetch("/api/likes/deleted")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: Like[]) => setDeleted(list))
+      .catch(() => {});
+  }, [editable]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected(new Set());
+    setConfirmPurge(false);
+  }
+
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && stopSelecting();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selecting]);
+
+  function toggle(id: string) {
+    setConfirmPurge(false);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function batch(action: "delete" | "restore" | "purge", ids: string[]) {
+    const res = await fetch("/api/likes/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, ids }),
+    });
+    if (!res.ok) throw new Error("Couldn’t do that. Please try again.");
+  }
+
+  const plural = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
+
+  async function removeMany(ids: string[]) {
+    if (!ids.length) return;
+    const set = new Set(ids);
+    const moving = likes.filter((l) => set.has(l.id)).map((l) => ({ ...l, deletedAt: Date.now() }));
+    setLikes((prev) => prev.filter((l) => !set.has(l.id)));
+    setDeleted((prev) => [...moving, ...prev]);
+    stopSelecting();
+    try {
+      await batch("delete", ids);
+      setToast({ text: `Moved ${plural(ids.length)} to Recently deleted`, undo: () => restoreMany(ids) });
+    } catch (e) {
+      setLikes((prev) => [...moving, ...prev].sort((a, b) => b.addedAt - a.addedAt));
+      setDeleted((prev) => prev.filter((l) => !set.has(l.id)));
+      setToast({ text: e instanceof Error ? e.message : "Couldn’t delete." });
+    }
+  }
+
+  async function restoreMany(ids: string[]) {
+    if (!ids.length) return;
+    const set = new Set(ids);
+    const back = deletedRef.current.filter((l) => set.has(l.id)).map((l) => ({ ...l, deletedAt: null }));
+    setDeleted((prev) => prev.filter((l) => !set.has(l.id)));
+    setLikes((prev) => [...back, ...prev.filter((l) => !set.has(l.id))].sort((a, b) => b.addedAt - a.addedAt));
+    stopSelecting();
+    try {
+      await batch("restore", ids);
+      setToast({ text: `Restored ${plural(ids.length)}` });
+    } catch (e) {
+      setToast({ text: e instanceof Error ? e.message : "Couldn’t restore." });
+    }
+  }
+
+  async function purgeMany(ids: string[]) {
+    if (!ids.length) return;
+    const set = new Set(ids);
+    setDeleted((prev) => prev.filter((l) => !set.has(l.id)));
+    stopSelecting();
+    try {
+      await batch("purge", ids);
+      setToast({ text: `Deleted ${plural(ids.length)} forever` });
+    } catch (e) {
+      setToast({ text: e instanceof Error ? e.message : "Couldn’t delete." });
+    }
+  }
+
+  // restoreMany can run from an Undo created before the deleted list updated.
+  const deletedRef = useRef(deleted);
+  deletedRef.current = deleted;
 
   const counts = useMemo(() => {
     const m = new Map<Category, number>();
@@ -42,7 +146,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     return m;
   }, [likes]);
 
-  const inView = view === "All" ? likes : likes.filter((l) => l.category === view);
+  const inView = view === "Deleted" ? deleted : view === "All" ? likes : likes.filter((l) => l.category === view);
   const shown = view === "Fashion" && section ? inView.filter((l) => fashionSection(l.kind) === section) : inView;
 
   async function like(raw: string) {
@@ -80,9 +184,8 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     }
   }
 
-  async function remove(id: string) {
-    setLikes((prev) => prev.filter((l) => l.id !== id));
-    await fetch(`/api/likes/${id}`, { method: "DELETE" });
+  function remove(id: string) {
+    removeMany([id]);
   }
 
   // Paste a link anywhere on the page to like it.
@@ -111,6 +214,12 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
           {CATEGORIES.filter((c) => c !== "Other" || counts.has(c)).map((c) => (
             <NavItem key={c} label={c} count={counts.get(c) ?? 0} active={view === c} onClick={() => setView(c)} />
           ))}
+          {editable && (
+            <>
+              <div className="nav-rule" />
+              <NavItem label="Recently deleted" count={deleted.length} active={view === "Deleted"} onClick={() => setView("Deleted")} always />
+            </>
+          )}
         </nav>
       </Sidebar>
 
@@ -148,9 +257,19 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
         )}
 
         <header className="view-head">
-          <h1 className="view-title">{view === "All" ? (owner ? `${owner.name}’s likes` : "Everything") : section ?? view}</h1>
+          <h1 className="view-title">
+            {view === "All" ? (owner ? `${owner.name}’s likes` : "Everything") : view === "Deleted" ? "Recently deleted" : section ?? view}
+          </h1>
           <span className="view-count">{shown.length || ""}</span>
+          {editable && shown.length > 0 && (
+            <button className="text-button view-action" onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+              {selecting ? "Done" : "Select"}
+            </button>
+          )}
         </header>
+        {view === "Deleted" && (
+          <p className="view-note">Removed items stay here until you delete them forever. Select some to restore them.</p>
+        )}
 
         {view === "Fashion" && sectionCounts.size > 0 && (
           <nav className="subnav" aria-label="Fashion sections">
@@ -172,11 +291,73 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
           <section className="grid">
             {pending && <LoadingCard />}
             {shown.map((l) => (
-              <LinkCard key={l.id} like={l} onEdit={editable ? () => setEditing(l) : undefined} />
+              <LinkCard
+                key={l.id}
+                like={l}
+                onEdit={editable && view !== "Deleted" && !selecting ? () => setEditing(l) : undefined}
+                selectable={selecting}
+                selected={selected.has(l.id)}
+                onToggle={() => toggle(l.id)}
+              />
             ))}
           </section>
         )}
       </main>
+
+      {selecting && (
+        <div className="selectbar" role="toolbar" aria-label="Selected items">
+          <span className="selectbar-count">{selected.size ? `${selected.size} selected` : "Tap items to select"}</span>
+          <button
+            className="text-button"
+            onClick={() => {
+              setConfirmPurge(false);
+              setSelected(selected.size === shown.length ? new Set() : new Set(shown.map((l) => l.id)));
+            }}
+          >
+            {selected.size === shown.length ? "Clear" : `Select all ${shown.length}`}
+          </button>
+          <span className="spacer" />
+          {view === "Deleted" ? (
+            <>
+              <button className="outline-button small" disabled={!selected.size} onClick={() => restoreMany([...selected])}>
+                Restore
+              </button>
+              <button
+                className={`solid-button small ${confirmPurge ? "is-danger" : ""}`}
+                disabled={!selected.size}
+                onClick={() => (confirmPurge ? purgeMany([...selected]) : setConfirmPurge(true))}
+              >
+                {confirmPurge ? `Really delete ${selected.size} forever?` : "Delete forever"}
+              </button>
+            </>
+          ) : (
+            <button className="solid-button small" disabled={!selected.size} onClick={() => removeMany([...selected])}>
+              Delete{selected.size ? ` ${selected.size}` : ""}
+            </button>
+          )}
+          <button className="text-button" onClick={stopSelecting}>
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {toast && !selecting && (
+        <div className="toast" role="status">
+          <span>{toast.text}</span>
+          {toast.undo && (
+            <button
+              className="text-button"
+              onClick={() => {
+                const undo = toast.undo!;
+                setToast(null);
+                undo();
+              }}
+            >
+              Undo
+            </button>
+          )}
+        </div>
+      )}
 
       {editing && (
         <EditDialog
@@ -218,6 +399,14 @@ function NavItem({
 }
 
 function Empty({ view, editable, onStart }: { view: View; editable: boolean; onStart: () => void }) {
+  if (view === "Deleted") {
+    return (
+      <div className="empty">
+        <p className="empty-title">Nothing here.</p>
+        <p className="empty-text">Things you delete wait here, so you can put them back.</p>
+      </div>
+    );
+  }
   if (!editable) {
     return (
       <div className="empty">

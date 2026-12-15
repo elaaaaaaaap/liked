@@ -245,6 +245,7 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
   const title =
     decode(meta("og:title", "twitter:title")) ??
     decode(text(main?.name)) ??
+    decode(meta("liked:h1")) ??
     decode($("title").first().text()) ??
     titleFromPath(finalUrl) ??
     host;
@@ -258,6 +259,8 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
     ),
     ...imagesOf(main?.image),
     $('link[rel="image_src"]').attr("href"),
+    // Sent by the "Add to Liked" button: the biggest photo on the page.
+    meta("liked:image"),
   ];
   const images: string[] = [];
   for (const c of candidates) {

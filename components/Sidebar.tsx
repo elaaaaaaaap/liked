@@ -24,6 +24,12 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
             <Link className="nav-item" href="/">
               <span>My likes</span>
             </Link>
+            <Link className="nav-item" href="/add-button">
+              <span>Add to Liked button</span>
+            </Link>
+            <a className="nav-item" href="/api/backup?format=csv" download>
+              <span>Download backup</span>
+            </a>
             <Link className="nav-item" href="/people">
               <span>People</span>
               {viewer.pendingRequests > 0 && <span className="nav-badge">{viewer.pendingRequests}</span>}

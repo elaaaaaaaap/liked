@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { CATEGORIES, type Category, type Like, type LinkPreview } from "../types";
 import { one, query } from "./db";
 import type { User } from "./auth";
@@ -11,7 +11,7 @@ export interface Person extends User {
   followsYou: boolean;
 }
 
-const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at";
+const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at";
 
 function toLike(r: Record<string, unknown>): Like {
   return {
@@ -28,6 +28,7 @@ function toLike(r: Record<string, unknown>): Like {
     location: (r.location as string) ?? null,
     price: (r.price as string) ?? null,
     addedAt: new Date(r.created_at as string).getTime(),
+    deletedAt: r.deleted_at ? new Date(r.deleted_at as string).getTime() : null,
   };
 }
 
@@ -42,6 +43,18 @@ function parseImages(raw: unknown, image: unknown): string[] {
 }
 
 export async function likesFor(userId: string): Promise<Like[]> {
+  const rows = await query(`select ${LIKE_COLUMNS} from likes where user_id = $1 and deleted_at is null order by created_at desc`, [userId]);
+  return rows.map(toLike);
+}
+
+/** Removed likes, newest removal first. They stay until deleted forever. */
+export async function deletedLikesFor(userId: string): Promise<Like[]> {
+  const rows = await query(`select ${LIKE_COLUMNS} from likes where user_id = $1 and deleted_at is not null order by deleted_at desc`, [userId]);
+  return rows.map(toLike);
+}
+
+/** Everything, removed or not, for the backup download. */
+export async function allLikesFor(userId: string): Promise<Like[]> {
   const rows = await query(`select ${LIKE_COLUMNS} from likes where user_id = $1 order by created_at desc`, [userId]);
   return rows.map(toLike);
 }
@@ -50,7 +63,16 @@ export async function addLike(userId: string, p: LinkPreview): Promise<Like> {
   const row = await one(
     `insert into likes (id, user_id, url, title, image, images, description, site, category, kind, brand, location, price)
      values ($1, $2, $3, $4, $5, $13, $6, $7, $8, $9, $10, $11, $12)
-     on conflict (user_id, url) do update set created_at = now()
+     on conflict (user_id, url) do update set
+       created_at = now(),
+       deleted_at = null,
+       -- Saving again fills in what a blocked shop hid the first time; edits to filled-in items stay.
+       title = case when likes.image is null then excluded.title else likes.title end,
+       brand = case when likes.image is null then coalesce(excluded.brand, likes.brand) else likes.brand end,
+       image = coalesce(likes.image, excluded.image),
+       images = case when likes.image is null then excluded.images else likes.images end,
+       price = coalesce(likes.price, excluded.price),
+       description = coalesce(likes.description, excluded.description)
      returning ${LIKE_COLUMNS}`,
     [randomUUID(), userId, p.url, p.title, p.image, p.description, p.site, p.category, p.kind, p.brand, p.location, p.price, JSON.stringify(p.images ?? [])],
   );
@@ -81,8 +103,37 @@ export async function updateLike(userId: string, id: string, patch: Partial<Like
   return row ? toLike(row) : null;
 }
 
+const cleanIds = (ids: unknown): string[] =>
+  Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string" && x.length <= 64).slice(0, 2000) : [];
+
+/** Moves likes to Recently deleted. */
+export async function deleteLikes(userId: string, ids: unknown) {
+  const list = cleanIds(ids);
+  if (list.length) await query("update likes set deleted_at = now() where user_id = $1 and id in (select jsonb_array_elements_text($2::jsonb)) and deleted_at is null", [userId, JSON.stringify(list)]);
+}
+
+export async function restoreLikes(userId: string, ids: unknown) {
+  const list = cleanIds(ids);
+  if (list.length) await query("update likes set deleted_at = null where user_id = $1 and id in (select jsonb_array_elements_text($2::jsonb))", [userId, JSON.stringify(list)]);
+}
+
+/** Gone for good: only likes already in Recently deleted. */
+export async function purgeLikes(userId: string, ids: unknown) {
+  const list = cleanIds(ids);
+  if (list.length) await query("delete from likes where user_id = $1 and id in (select jsonb_array_elements_text($2::jsonb)) and deleted_at is not null", [userId, JSON.stringify(list)]);
+}
+
 export async function deleteLike(userId: string, id: string) {
-  await query("delete from likes where id = $1 and user_id = $2", [id, userId]);
+  await deleteLikes(userId, [id]);
+}
+
+/** The secret that goes inside someone's "Add to Liked" button. */
+export async function clipToken(userId: string): Promise<string> {
+  const row = await one<{ clip_token: string | null }>("select clip_token from users where id = $1", [userId]);
+  if (row?.clip_token) return row.clip_token;
+  const token = randomBytes(18).toString("base64url");
+  await query("update users set clip_token = $2 where id = $1 and clip_token is null", [userId, token]);
+  return (await one<{ clip_token: string }>("select clip_token from users where id = $1", [userId]))!.clip_token;
 }
 
 export function userByUsername(username: string) {
@@ -105,7 +156,7 @@ export async function canView(viewerId: string | null, targetId: string) {
 export async function counts(userId: string) {
   const row = await one<{ likes: number; followers: number; following: number }>(
     `select
-       (select count(*)::int from likes where user_id = $1) as likes,
+       (select count(*)::int from likes where user_id = $1 and deleted_at is null) as likes,
        (select count(*)::int from follows where following_id = $1 and status = 'accepted') as followers,
        (select count(*)::int from follows where follower_id = $1 and status = 'accepted') as following`,
     [userId],

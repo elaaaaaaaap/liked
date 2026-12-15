@@ -10,13 +10,37 @@ function subtitle(l: Like): string {
   return [l.kind, where].filter(Boolean).join(" · ");
 }
 
-export function LinkCard({ like, onEdit }: { like: Like; onEdit?: () => void }) {
+export function LinkCard({
+  like,
+  onEdit,
+  selectable,
+  selected,
+  onToggle,
+}: {
+  like: Like;
+  onEdit?: () => void;
+  selectable?: boolean;
+  selected?: boolean;
+  onToggle?: () => void;
+}) {
   // Try the photo directly; if the shop blocks that, retry through our server, then give up.
   const [source, setSource] = useState<"direct" | "proxy" | "none">(like.image ? "direct" : "none");
   const meta = subtitle(like);
   return (
-    <article className="card">
-      <a className="card-link" href={like.url} target="_blank" rel="noopener noreferrer">
+    <article className={`card ${selectable ? "is-selectable" : ""} ${selected ? "is-selected" : ""}`}>
+      <a
+        className="card-link"
+        href={like.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-pressed={selectable ? !!selected : undefined}
+        onClick={(e) => {
+          if (!selectable) return;
+          e.preventDefault();
+          onToggle?.();
+        }}
+      >
+        {selectable && <span className="card-check" aria-hidden="true">{selected ? "✓" : ""}</span>}
         <div className="card-image">
           {like.image && source !== "none" ? (
             // eslint-disable-next-line @next/next/no-img-element
