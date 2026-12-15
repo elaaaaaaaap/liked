@@ -15,6 +15,7 @@ export function LinkCard({
   onEdit,
   onDelete,
   onToggleDone,
+  onSaveNote,
   selectable,
   selected,
   onToggle,
@@ -23,6 +24,7 @@ export function LinkCard({
   onEdit?: () => void;
   onDelete?: () => void;
   onToggleDone?: () => void;
+  onSaveNote?: (note: string | null) => void;
   selectable?: boolean;
   selected?: boolean;
   onToggle?: () => void;
@@ -34,6 +36,13 @@ export function LinkCard({
   const meta = subtitle(like);
   const tick = DONE_LABEL[like.category] ?? DONE_LABEL.Other;
   const done = !!like.doneAt;
+  const [noting, setNoting] = useState(false);
+  const [draft, setDraft] = useState(like.note ?? "");
+  const saveNote = () => {
+    setNoting(false);
+    const next = draft.trim() || null;
+    if (next !== (like.note ?? null)) onSaveNote?.(next);
+  };
   return (
     <article
       className={`card ${selectable ? "is-selectable" : ""} ${selected ? "is-selected" : ""}`}
@@ -84,6 +93,48 @@ export function LinkCard({
           </p>
         </div>
       </a>
+      {onSaveNote && !selectable && !noting && (
+        <button
+          className={`card-note-btn ${like.note ? "has-note" : ""}`}
+          onClick={() => {
+            setDraft(like.note ?? "");
+            setNoting(true);
+          }}
+          aria-label={like.note ? "Edit note" : "Add a note"}
+          title={like.note ? "Edit note" : "Add a note"}
+        >
+          ✎
+        </button>
+      )}
+      {noting ? (
+        <div className="card-note-edit">
+          <textarea
+            autoFocus
+            rows={3}
+            maxLength={500}
+            placeholder="Add a note — everyone who can see your likes will see it"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                saveNote();
+              }
+              if (e.key === "Escape") setNoting(false);
+            }}
+          />
+          <div className="card-note-actions">
+            <button className="text-button" onClick={() => setNoting(false)}>
+              Cancel
+            </button>
+            <button className="solid-button small" onClick={saveNote}>
+              Save
+            </button>
+          </div>
+        </div>
+      ) : (
+        like.note && <p className="card-note">{like.note}</p>
+      )}
       {onToggleDone && (
         <button
           className={`card-tick ${done ? "is-done" : ""}`}

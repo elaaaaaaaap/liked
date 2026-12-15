@@ -446,6 +446,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 onEdit={editable && view !== "Deleted" && !selecting ? () => setEditing(l) : undefined}
                 onDelete={editable && view !== "Deleted" && !selecting ? () => removeMany([l.id]) : undefined}
                 onToggleDone={editable && view !== "Deleted" && !selecting ? () => toggleDone(l) : undefined}
+                onSaveNote={editable && view !== "Deleted" ? (note) => save(l.id, { note }) : undefined}
                 selectable={selecting}
                 selected={selected.has(l.id)}
                 onToggle={() => toggle(l.id)}
@@ -664,6 +665,10 @@ function EditDialog({
         {field("location", "Location")}
         {field("price", "Price")}
         {field("image", "Image link")}
+        <label className="field">
+          <span>Note (public)</span>
+          <textarea rows={2} maxLength={500} value={draft.note ?? ""} onChange={(e) => setDraft({ ...draft, note: e.target.value || null })} />
+        </label>
         <div className="dialog-actions">
           <button type="button" className="text-button danger" onClick={onDelete}>
             Remove

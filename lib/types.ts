@@ -42,6 +42,8 @@ export interface Like extends LinkPreview {
   deletedAt?: number | null;
   /** When it was ticked as read / been / own. */
   doneAt?: number | null;
+  /** A public note, shown under the brand. */
+  note?: string | null;
   /** Other categories it also shows up in. */
   alsoIn?: Category[];
   /** Only sent when ticking or unticking. */

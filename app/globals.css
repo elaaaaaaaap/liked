@@ -252,6 +252,7 @@ a {
 
 .card {
   position: relative;
+  container-type: inline-size;
 }
 
 .card-link {
@@ -1240,4 +1241,80 @@ kbd {
   font-size: 12px;
   color: var(--ink);
   cursor: pointer;
+}
+
+/* Notes */
+
+.card-body {
+  padding-right: 30px;
+}
+
+.card-note-btn {
+  position: absolute;
+  top: calc(125cqw + 10px);
+  right: 0;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  color: var(--faint);
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.card:hover .card-note-btn,
+.card-note-btn:focus-visible,
+.card-note-btn.has-note {
+  opacity: 1;
+}
+
+.card-note-btn:hover,
+.card-note-btn.has-note {
+  color: var(--ink);
+}
+
+@media (hover: none) {
+  .card-note-btn {
+    opacity: 1;
+  }
+}
+
+.card-note {
+  margin: 8px 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1.35;
+  color: #444;
+  white-space: pre-wrap;
+}
+
+.card-note-edit {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-note-edit textarea,
+.field textarea {
+  width: 100%;
+  border: 1px solid var(--rule);
+  padding: 8px 10px;
+  font: 14px/1.4 var(--sans);
+  resize: vertical;
+  background: transparent;
+}
+
+.card-note-edit textarea:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+
+.card-note-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 14px;
 }

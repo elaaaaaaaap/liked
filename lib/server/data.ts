@@ -11,7 +11,7 @@ export interface Person extends User {
   followsYou: boolean;
 }
 
-const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at, also_in";
+const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at, also_in, note";
 
 function toLike(r: Record<string, unknown>): Like {
   return {
@@ -31,6 +31,7 @@ function toLike(r: Record<string, unknown>): Like {
     deletedAt: r.deleted_at ? new Date(r.deleted_at as string).getTime() : null,
     doneAt: r.done_at ? new Date(r.done_at as string).getTime() : null,
     alsoIn: parseCategories(r.also_in, r.category),
+    note: (r.note as string) || null,
   };
 }
 
@@ -91,7 +92,7 @@ export async function addLike(userId: string, p: LinkPreview): Promise<Like> {
   return toLike(row!);
 }
 
-const EDITABLE = ["title", "image", "category", "kind", "brand", "location", "price"] as const;
+const EDITABLE = ["title", "image", "category", "kind", "brand", "location", "price", "note"] as const;
 
 export async function updateLike(userId: string, id: string, patch: Partial<Like>): Promise<Like | null> {
   const sets: string[] = [];
