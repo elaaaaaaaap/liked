@@ -277,6 +277,8 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
   const images: string[] = [];
   for (const c of candidates) {
     if (!c?.trim()) continue;
+    // Some shops ship broken tags like "https:files/photo.jpg"; skip those.
+    if (/^https?:(?!\/\/)/i.test(c.trim())) continue;
     try {
       const abs = new URL(c.trim(), finalUrl);
       if (abs.protocol !== "http:" && abs.protocol !== "https:") continue;

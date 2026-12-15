@@ -127,6 +127,12 @@ export async function deleteLike(userId: string, id: string) {
   await deleteLikes(userId, [id]);
 }
 
+/** Whose "Add to Liked" button this is. */
+export async function userByClipToken(token: string): Promise<User | null> {
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
+  return one<User>("select id, username, name from users where clip_token = $1", [token]);
+}
+
 /** The secret that goes inside someone's "Add to Liked" button. */
 export async function clipToken(userId: string): Promise<string> {
   const row = await one<{ clip_token: string | null }>("select clip_token from users where id = $1", [userId]);

@@ -1,28 +1,54 @@
-import { timingSafeEqual } from "node:crypto";
-import { addLike, clipToken } from "@/lib/server/data";
-import { authed, body, fail, json } from "@/lib/server/http";
+import { addLike, userByClipToken } from "@/lib/server/data";
+import { fail, handleError, json } from "@/lib/server/http";
 import { parsePage } from "@/lib/unfurl";
 
 const MAX_HTML = 1_500_000;
+
+// The button posts straight from the shop's page, so any site may call this.
+// It never uses cookies: the private key inside the button says whose Liked it is.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Max-Age": "86400",
+};
+
+function withCors(res: Response) {
+  for (const [k, v] of Object.entries(CORS)) res.headers.set(k, v);
+  return res;
+}
+
+export function OPTIONS() {
+  return new Response(null, { status: 204, headers: CORS });
+}
 
 /**
  * Saves the page someone is looking at, sent by their "Add to Liked" button.
  * Their own browser already loaded the page, so shops that block our server still work.
  */
-export const POST = authed(async (user, req) => {
-  const { token, url, html } = await body<{ token: string; url: string; html: string }>(req);
-  const expected = Buffer.from(await clipToken(user.id));
-  const given = Buffer.from(typeof token === "string" ? token : "");
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
-    return fail("This button belongs to another account. Get a new one from your Liked page.", 403);
-  }
-  let page: URL;
+export async function POST(req: Request) {
   try {
-    page = new URL(String(url));
-  } catch {
-    return fail("That page has no address we can save.");
+    // Sent as text/plain so browsers don't need to ask permission first.
+    const raw = await req.text();
+    if (raw.length > MAX_HTML + 10_000) return withCors(fail("That page was too big to read."));
+    let data: { token?: unknown; url?: unknown; html?: unknown };
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return withCors(fail("Couldn’t read that page."));
+    }
+    const user = typeof data.token === "string" ? await userByClipToken(data.token) : null;
+    if (!user) return withCors(fail("This button is out of date. Get a new one from your Liked page.", 403));
+    let page: URL;
+    try {
+      page = new URL(String(data.url));
+    } catch {
+      return withCors(fail("That page has no address we can save."));
+    }
+    if (page.protocol !== "http:" && page.protocol !== "https:") return withCors(fail("Only web pages can be saved."));
+    const html = typeof data.html === "string" ? data.html : "";
+    return withCors(json(await addLike(user.id, parsePage(html, page))));
+  } catch (e) {
+    return withCors(handleError(e));
   }
-  if (page.protocol !== "http:" && page.protocol !== "https:") return fail("Only web pages can be saved.");
-  if (typeof html !== "string" || html.length > MAX_HTML) return fail("That page was too big to read.");
-  return json(await addLike(user.id, parsePage(html, page)));
-});
+}

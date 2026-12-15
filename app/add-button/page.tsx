@@ -33,11 +33,12 @@ export default async function AddButtonPage() {
               Show your bookmarks bar: press <kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>B</kbd> on a Mac, or <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>B</kbd> on Windows.
             </li>
             <li>Drag the black button above onto the bar.</li>
-            <li>On a page you like, click it. A small window shows what was saved, then closes.</li>
+            <li>On a page you like, click it. A small note in the corner says it’s saved — you stay on the page.</li>
           </ol>
           <p className="muted">
-            The button is yours alone: it carries a private key for your account, so don’t share it. If a shop asks, allow pop-ups
-            for it once.
+            The button is yours alone: it carries a private key for your account, so don’t share it. A few shops don’t allow
+            this; there, a small Liked window opens instead (allow pop-ups if asked). Added the button before? Drag this new one
+            onto your bar and remove the old one.
           </p>
         </div>
       </main>
