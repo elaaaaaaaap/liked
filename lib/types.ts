@@ -4,8 +4,10 @@ export const CATEGORIES = [
   "Perfume",
   "Jewelry",
   "Home",
+  "Art",
   "Pantry",
   "Film & TV",
+  "Podcasts",
   "Books",
   "Hotels",
   "Restaurants",
@@ -46,6 +48,10 @@ export interface Like extends LinkPreview {
   note?: string | null;
   /** Other categories it also shows up in. */
   alsoIn?: Category[];
+  /** Kept off your profile: only you see it. */
+  hidden?: boolean;
+  /** Your own photos (ids), shown instead of the shop's picture; swipe through them. */
+  photos?: string[];
   /** Its place in the category's ranking; higher is better. */
   rankPos?: number | null;
   /** Only sent when ticking or unticking. */
@@ -108,6 +114,8 @@ export const DONE_LABEL: Record<Category, { label: string; todo: string; color: 
   Books: { label: "Read", todo: "To read", color: "#3d5a80" },
   "Film & TV": { label: "Watched", todo: "To watch", color: "#6b4a73" },
   Pantry: { label: "Tried", todo: "To try", color: "#8a6d1f" },
+  Art: { label: "Seen", todo: "To see", color: "#9c3d54" },
+  Podcasts: { label: "Listened", todo: "To listen", color: "#a06a1b" },
   Hotels: { label: "Been", todo: "To visit", color: "#a3542f" },
   Restaurants: { label: "Been", todo: "To visit", color: "#a3542f" },
   Places: { label: "Been", todo: "To visit", color: "#a3542f" },

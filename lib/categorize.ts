@@ -23,6 +23,8 @@ interface Result {
 
 /** Sites that are (almost) always about one thing. Matched against the end of the hostname. */
 const DOMAINS: Record<Exclude<Category, "Other">, string[]> = {
+  Art: ["artsy.net", "artnet.com", "saatchiart.com", "artfinder.com", "singulart.com", "christies.com", "sothebys.com", "phillips.com", "bonhams.com", "tate.org.uk", "moma.org", "metmuseum.org", "guggenheim.org", "whitney.org", "gagosian.com", "whitecube.com", "hauserwirth.com", "davidzwirner.com", "pacegallery.com", "lissongallery.com", "victoria-miro.com", "serpentinegalleries.org", "royalacademy.org.uk", "nationalgallery.org.uk", "louvre.fr", "centrepompidou.fr", "partnershipeditions.com", "uprisetart.com", "uprise.art", "kingandmcgaw.com", "eyestorm.com", "avantarte.com", "1stdibs.com/art", "wikiart.org"],
+  Podcasts: ["podcasts.apple.com", "open.spotify.com/show", "open.spotify.com/episode", "pocketcasts.com", "pca.st", "overcast.fm", "podcasts.google.com", "castbox.fm", "podbean.com", "acast.com", "shows.acast.com", "simplecast.com", "buzzsprout.com", "transistor.fm", "podchaser.com", "listennotes.com"],
   Pantry: ["ocado.com", "waitrose.com", "sainsburys.co.uk", "tesco.com", "wholefoodsmarket.com", "traderjoes.com", "erewhonmarket.com", "thrivemarket.com", "goldbelly.com", "fortnumandmason.com", "eataly.com", "nealsyarddairy.co.uk", "brindisa.com", "souschef.co.uk", "graza.co", "brightland.co", "fishwife.com", "omsom.com", "flybyjing.com", "diasporaco.com", "momofuku.com", "fly-by-jing.com", "mouth.com", "frenchyscafe.com", "laurelandoak.com", "pollen-bakery.com", "drinkolipop.com", "drinkpoppi.com", "partakefoods.com", "sightglasscoffee.com", "bluebottlecoffee.com", "workshopcoffee.com", "squaremilecoffee.com", "postcardteas.com", "jingtea.com", "rococochocolates.com", "pump-street.com", "pumpstreetchocolate.com", "valrhona.com", "laduree.com", "laduree.fr"],
   "Film & TV": ["imdb.com", "letterboxd.com", "boxd.it", "netflix.com", "rottentomatoes.com", "themoviedb.org", "mubi.com", "primevideo.com", "disneyplus.com", "max.com", "hbo.com", "tv.apple.com", "hulu.com", "criterion.com", "justwatch.com", "a24films.com"],
   Books: ["goodreads.com", "thestorygraph.com", "app.thestorygraph.com", "bookshop.org", "uk.bookshop.org", "waterstones.com", "penguinrandomhouse.com", "penguin.co.uk", "barnesandnoble.com", "books.google.com", "blackwells.co.uk", "faber.co.uk", "harpercollins.com", "simonandschuster.com", "audible.com", "audible.co.uk"],
@@ -55,6 +57,13 @@ const LD_TYPES: Record<string, Category> = {
   TVSeason: "Film & TV",
   TVEpisode: "Film & TV",
   Book: "Books",
+  PodcastSeries: "Podcasts",
+  PodcastEpisode: "Podcasts",
+  VisualArtwork: "Art",
+  Painting: "Art",
+  Photograph: "Art",
+  Sculpture: "Art",
+  ExhibitionEvent: "Art",
   MusicRecording: "Other",
   MusicAlbum: "Other",
   MusicGroup: "Other",
@@ -164,6 +173,18 @@ const KINDS: Partial<Record<Category, [string, string[]][]>> = {
     ["Art", ["print", "poster", "artwork", "painting"]],
     ["Storage", ["shelf", "shelving", "bookcase", "cabinet", "basket"]],
   ],
+  Art: [
+    ["Exhibition", ["exhibition", "show", "retrospective"]],
+    ["Print", ["print", "edition", "lithograph", "screenprint", "giclée", "giclee", "poster"]],
+    ["Painting", ["painting", "oil on canvas", "acrylic on canvas", "watercolour", "watercolor"]],
+    ["Photograph", ["photograph", "photography"]],
+    ["Sculpture", ["sculpture", "ceramic sculpture"]],
+    ["Artwork", ["artwork", "artist", "canvas"]],
+  ],
+  Podcasts: [
+    ["Episode", ["episode"]],
+    ["Podcast", ["podcast", "show"]],
+  ],
   Pantry: [
     ["Olive oil", ["olive oil", "extra virgin"]],
     ["Coffee", ["coffee", "espresso", "beans"]],
@@ -216,6 +237,8 @@ const HINTS: Partial<Record<Category, string[]>> = {
   Perfume: ["notes of", "top notes", "base notes", "heart notes", "eau de", "fragrances", "perfumery", "parfums"],
   Jewelry: ["jewelry", "jewellery", "fine jewelry", "fine jewellery", "diamond", "18k", "14k", "gold vermeil", "sterling silver", "carat", "pearl", "sapphire", "emerald"],
   Home: ["furniture", "homeware", "homewares", "interiors", "home decor", "home décor", "living room", "bedroom", "kitchen"],
+  Art: ["artist", "gallery", "exhibition", "edition of", "signed", "canvas", "curated", "artwork"],
+  Podcasts: ["podcast", "episode", "listen", "hosted by", "subscribe"],
   Pantry: ["pantry", "ingredients", "grocery", "groceries", "gourmet", "nutrition", "allergens", "best before", "store in a cool"],
   "Film & TV": ["trailer", "directed by", "starring", "cast", "streaming", "watch now", "cinema"],
   Books: ["author", "isbn", "publisher", "pages", "read", "chapter", "fiction", "non-fiction"],

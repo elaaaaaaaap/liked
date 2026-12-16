@@ -11,7 +11,7 @@ export interface Person extends User {
   followsYou: boolean;
 }
 
-const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at, also_in, note, rank_pos";
+const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at, also_in, note, rank_pos, hidden, own_photos";
 
 function toLike(r: Record<string, unknown>): Like {
   return {
@@ -33,7 +33,18 @@ function toLike(r: Record<string, unknown>): Like {
     alsoIn: parseCategories(r.also_in, r.category),
     note: (r.note as string) || null,
     rankPos: r.rank_pos == null ? null : Number(r.rank_pos),
+    hidden: !!r.hidden,
+    photos: parsePhotoIds(r.own_photos),
   };
+}
+
+function parsePhotoIds(raw: unknown): string[] {
+  try {
+    const list = JSON.parse(String(raw ?? "[]"));
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 function parseCategories(raw: unknown, primary: unknown): Category[] {
@@ -56,8 +67,12 @@ function parseImages(raw: unknown, image: unknown): string[] {
   return typeof image === "string" && image ? [image] : [];
 }
 
-export async function likesFor(userId: string): Promise<Like[]> {
-  const rows = await query(`select ${LIKE_COLUMNS} from likes where user_id = $1 and deleted_at is null order by created_at desc`, [userId]);
+/** Someone's likes. Others don't see the ones they hid from their profile. */
+export async function likesFor(userId: string, { includeHidden = true } = {}): Promise<Like[]> {
+  const rows = await query(
+    `select ${LIKE_COLUMNS} from likes where user_id = $1 and deleted_at is null ${includeHidden ? "" : "and not hidden"} order by created_at desc`,
+    [userId],
+  );
   return rows.map(toLike);
 }
 
@@ -118,6 +133,7 @@ export async function updateLike(userId: string, id: string, patch: Partial<Like
     params.push(JSON.stringify([...new Set(list)]));
     sets.push(`also_in = $${params.length}`);
   }
+  if ("hidden" in patch) sets.push(patch.hidden ? "hidden = true" : "hidden = false");
   // Ticked: read, been, own…
   if ("done" in patch) sets.push(patch.done ? "done_at = coalesce(done_at, now())" : "done_at = null, rank_pos = null");
   // Where it sits in its category's ranking (higher is better).
@@ -190,7 +206,7 @@ export async function canView(viewerId: string | null, targetId: string) {
 export async function counts(userId: string) {
   const row = await one<{ likes: number; followers: number; following: number }>(
     `select
-       (select count(*)::int from likes where user_id = $1 and deleted_at is null) as likes,
+       (select count(*)::int from likes where user_id = $1 and deleted_at is null and not hidden) as likes,
        (select count(*)::int from follows where following_id = $1 and status = 'accepted') as followers,
        (select count(*)::int from follows where follower_id = $1 and status = 'accepted') as following`,
     [userId],
@@ -271,4 +287,36 @@ export async function setAvatar(userId: string, dataUrl: string | null) {
 
 export async function avatarOf(username: string) {
   return (await one<{ avatar: string | null }>("select avatar from users where username = $1", [username.toLowerCase()]))?.avatar ?? null;
+}
+
+const PHOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+
+/** Adds one of your own photos to a like (resized in the browser first). */
+export async function addPhoto(userId: string, likeId: string, dataUrl: string): Promise<Like | null> {
+  if (!PHOTO.test(dataUrl) || dataUrl.length > 1_500_000) throw new Error("bad photo");
+  const like = await one<{ own_photos: string | null }>("select own_photos from likes where id = $1 and user_id = $2", [likeId, userId]);
+  if (!like) return null;
+  const ids = parsePhotoIds(like.own_photos);
+  if (ids.length >= 10) throw new Error("too many photos");
+  const id = randomUUID();
+  await query("insert into photos (id, user_id, data) values ($1, $2, $3)", [id, userId, dataUrl]);
+  const row = await one(`update likes set own_photos = $3 where id = $1 and user_id = $2 returning ${LIKE_COLUMNS}`, [likeId, userId, JSON.stringify([...ids, id])]);
+  return row ? toLike(row) : null;
+}
+
+/** Removes or reorders your photos on a like: pass the ids to keep, in order. */
+export async function setPhotos(userId: string, likeId: string, keep: unknown): Promise<Like | null> {
+  const like = await one<{ own_photos: string | null }>("select own_photos from likes where id = $1 and user_id = $2", [likeId, userId]);
+  if (!like) return null;
+  const current = parsePhotoIds(like.own_photos);
+  const next = Array.isArray(keep) ? keep.filter((x): x is string => typeof x === "string" && current.includes(x)) : [];
+  const gone = current.filter((x) => !next.includes(x));
+  if (gone.length) await query("delete from photos where user_id = $1 and id = any(string_to_array($2::text, ','))", [userId, gone.join(",")]);
+  const row = await one(`update likes set own_photos = $3 where id = $1 and user_id = $2 returning ${LIKE_COLUMNS}`, [likeId, userId, JSON.stringify(next)]);
+  return row ? toLike(row) : null;
+}
+
+export async function photoData(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  return (await one<{ data: string }>("select data from photos where id = $1", [id]))?.data ?? null;
 }

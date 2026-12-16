@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORIES, DONE_LABEL, FASHION_SECTIONS, fashionSection, rankGroup, rankedIn, scoreAt, type Category, type FashionSection, type Like } from "@/lib/types";
 import { RankDialog } from "./RankDialog";
+import { resizeJpeg } from "@/lib/resize";
 import { LinkCard, LoadingCard } from "./LinkCard";
 import type { BookHit } from "@/app/api/books/route";
 import type { PlaceHit } from "@/app/api/places/route";
@@ -298,7 +299,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   // Typed a name instead of a link: look it up as a book.
   useEffect(() => {
     const q = url.trim();
-    const mode = view === "Books" ? "books" : view === "Places" ? "places" : null;
+    const mode = view === "Books" ? "books" : view === "Places" ? "places" : view === "Restaurants" ? "venues?type=restaurants&" : view === "Hotels" ? "venues?type=hotels&" : null;
     setBooks(null);
     setPlaces(null);
     if (!editable || !mode || q.length < (mode === "places" ? 2 : 3) || isLink(q)) {
@@ -308,7 +309,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     const ctrl = new AbortController();
     setBooksLoading(true);
     const t = setTimeout(() => {
-      fetch(`/api/${mode}?q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
+      fetch(`/api/${mode.includes("?") ? mode : `${mode}?`}q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : []))
         .then((hits: BookHit[] | PlaceHit[]) => {
           if (mode === "books") setBooks(hits as BookHit[]);
@@ -316,7 +317,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
           setBooksLoading(false);
         })
         .catch(() => {});
-    }, mode === "places" ? 300 : 400);
+    }, mode === "books" ? 400 : 300);
     return () => {
       clearTimeout(t);
       ctrl.abort();
@@ -343,13 +344,16 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     }
   }
 
+  const searchesNames = view === "Places" || view === "Restaurants" || view === "Hotels";
+
   async function addPlace(p: PlaceHit) {
     setPending(p.name);
     setPlaces(null);
     setBooksLoading(false);
     setError(null);
     try {
-      const res = await fetch("/api/places", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
+      const endpoint = view === "Restaurants" ? "/api/venues?type=restaurants" : view === "Hotels" ? "/api/venues?type=hotels" : "/api/places";
+      const res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
       const data = (await res.json()) as Like | { error: string };
       if ("error" in data) throw new Error(data.error);
       setLikes((prev) => [data, ...prev.filter((l) => l.id !== data.id)]);
@@ -406,7 +410,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 e.preventDefault();
                 if (view === "Books" && !isLink(url)) {
                   if (books?.length) addBook(books[0]);
-                } else if (view === "Places" && !isLink(url)) {
+                } else if (searchesNames && !isLink(url)) {
                   if (places?.length) addPlace(places[0]);
                 } else like(url);
               }}
@@ -418,7 +422,13 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                                 autoComplete="off"
                 spellCheck={false}
                 placeholder={
-                  view === "Books" ? "Paste a link — or type a book’s name" : view === "Places" ? "Search a town, city or spot — or paste a link" : "Paste a link to something you like"
+                  view === "Books" ? "Paste a link — or type a book’s name" : view === "Places"
+                      ? "Search a town, city or spot — or paste a link"
+                      : view === "Restaurants"
+                        ? "Search a restaurant, café or bar — or paste a link"
+                        : view === "Hotels"
+                          ? "Search a hotel — or paste a link"
+                          : "Paste a link to something you like"
                 }
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
@@ -434,10 +444,12 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               <button className="paste-button" type="submit" disabled={!url.trim() || !!pending}>
                 {pending ? "Liking…" : "Like"}
               </button>
-              {view === "Places" && (places || booksLoading) && (
-                <div className="booklist" role="listbox" aria-label="Places">
-                  {booksLoading && <p className="booklist-empty">Searching places…</p>}
-                  {!booksLoading && places?.length === 0 && <p className="booklist-empty">No places found. Try adding the country.</p>}
+              {searchesNames && (places || booksLoading) && (
+                <div className="booklist" role="listbox" aria-label={view}>
+                  {booksLoading && <p className="booklist-empty">Searching {view.toLowerCase()}…</p>}
+                  {!booksLoading && places?.length === 0 && (
+                    <p className="booklist-empty">{view === "Places" ? "No places found. Try adding the country." : "Nothing found. Try adding the town, or paste a link."}</p>
+                  )}
                   {!booksLoading &&
                     places?.map((p) => (
                       <button type="button" role="option" aria-selected={false} key={`${p.name}|${p.lat}|${p.lon}`} className="book" onClick={() => addPlace(p)}>
@@ -647,6 +659,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
         <EditDialog
           like={editing}
           onClose={() => setEditing(null)}
+          onUpdated={(l) => setLikes((prev) => prev.map((x) => (x.id === l.id ? l : x)))}
           onSave={(patch) => {
             // A new main category starts a new ranking.
             const moved = rankGroup({ category: patch.category ?? editing.category, kind: patch.kind ?? null }) !== rankGroup(editing);
@@ -721,20 +734,52 @@ function EditDialog({
   onClose,
   onSave,
   onDelete,
+  onUpdated,
 }: {
   like: Like;
   onClose: () => void;
   onSave: (patch: Partial<Like>) => void;
   onDelete: () => void;
+  /** Photos are saved straight away, not on Save. */
+  onUpdated: (like: Like) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(like);
+  const [photos, setPhotos] = useState(like.photos ?? []);
+  const [uploading, setUploading] = useState(0);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.showModal(), []);
 
-  const field = (key: "title" | "brand" | "kind" | "location" | "price" | "image", label: string) => (
+  async function addPhotos(files: FileList) {
+    setPhotoError(null);
+    for (const file of [...files].slice(0, 10 - photos.length)) {
+      setUploading((n) => n + 1);
+      try {
+        const image = await resizeJpeg(file);
+        const res = await fetch(`/api/likes/${like.id}/photos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
+        const data = (await res.json()) as Like & { error?: string };
+        if (!res.ok) throw new Error(data.error);
+        setPhotos(data.photos ?? []);
+        onUpdated(data);
+      } catch (e) {
+        setPhotoError(e instanceof Error && e.message ? e.message : "Couldn’t add that photo. Try a JPEG or PNG.");
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+  }
+
+  async function keepPhotos(next: string[]) {
+    setPhotos(next);
+    const res = await fetch(`/api/likes/${like.id}/photos`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ photos: next }) });
+    if (res.ok) onUpdated((await res.json()) as Like);
+  }
+
+  const field = (key: "title", label: string) => (
     <label className="field">
       <span>{label}</span>
-      <input value={draft[key] ?? ""} onChange={(e) => setDraft({ ...draft, [key]: e.target.value || null })} />
+      <input value={draft[key] ?? ""} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} />
     </label>
   );
 
@@ -787,14 +832,56 @@ function EditDialog({
             </select>
           </label>
         )}
-        {field("kind", "Type")}
-        {field("brand", "Brand / artist / author")}
-        {field("location", "Location")}
-        {field("price", "Price")}
-        {field("image", "Image link")}
+        <div className="field">
+          <span>Your photos</span>
+          <div className="own-photos">
+            {photos.map((id, i) => (
+              <span key={id} className="own-photo">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/photo/${id}`} alt="" />
+                {i > 0 && (
+                  <button type="button" className="own-photo-first" title="Make this the cover" onClick={() => keepPhotos([id, ...photos.filter((x) => x !== id)])}>
+                    Cover
+                  </button>
+                )}
+                <button type="button" className="own-photo-remove" aria-label="Remove photo" onClick={() => keepPhotos(photos.filter((x) => x !== id))}>
+                  ×
+                </button>
+              </span>
+            ))}
+            {Array.from({ length: uploading }, (_, i) => (
+              <span key={`up${i}`} className="own-photo is-loading" />
+            ))}
+            {photos.length + uploading < 10 && (
+              <button type="button" className="own-photo-add" onClick={() => fileRef.current?.click()}>
+                + Add
+              </button>
+            )}
+          </div>
+          <small className="field-hint">{photoError ?? (photos.length ? "Your photos show instead of the shop’s picture. Swipe through them on the card." : "Use your own pictures as the cover. Add a few to swipe through.")}</small>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              if (e.target.files?.length) addPhotos(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </div>
         <label className="field">
           <span>Note (public)</span>
           <textarea rows={2} maxLength={500} value={draft.note ?? ""} onChange={(e) => setDraft({ ...draft, note: e.target.value || null })} />
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={!!draft.hidden} onChange={(e) => setDraft({ ...draft, hidden: e.target.checked })} />
+          <span className="toggle-track" aria-hidden="true" />
+          <span>
+            Hide from my profile
+            <small>Only you will see it.</small>
+          </span>
         </label>
         <div className="dialog-actions">
           <button type="button" className="text-button danger" onClick={onDelete}>

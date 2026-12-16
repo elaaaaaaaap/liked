@@ -105,7 +105,7 @@ function townOf(osm: Osm | null): string | null {
 }
 
 /** The og:image of the place's own website, if it has a real photo. */
-async function websitePhoto(site: string | undefined): Promise<string | null> {
+export async function websitePhoto(site: string | undefined): Promise<string | null> {
   if (!site) return null;
   try {
     const { html, finalUrl } = await fetchHtml(new URL(/^https?:/.test(site) ? site : `https://${site}`));
@@ -167,7 +167,9 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
     cleanTitle($('meta[property="og:title"]').attr("content")?.split(" · ")[0]) ??
     cleanTitle($("title").first().text()) ??
     cleanTitle($('meta[itemprop="name"]').attr("content")?.split(" · ")[0]);
-  let image = googlePhoto($);
+  // Photos Google put in the page (only there when the browser sent it, via the Add to Liked button).
+  const inPage = html.match(/https:\/\/lh\d\.googleusercontent\.com\/(?:p|grass-cs|gps-cs-s|gps-proxy)\/[\w-]{20,}/);
+  let image = googlePhoto($) ?? (inPage ? `${inPage[0]}=w1200` : null);
   if (!name || !image) {
     const seen = await browserTitle(finalUrl.href);
     name ??= seen.title;

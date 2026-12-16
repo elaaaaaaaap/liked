@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DONE_LABEL, type Like } from "@/lib/types";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
@@ -79,7 +79,12 @@ export function LinkCard({
             </span>
           )}
 
-          {like.image && source !== "none" ? (
+          {like.hidden && !selectable && onEdit && (
+            <span className="card-hidden" title="Hidden from your profile">Hidden</span>
+          )}
+          {like.photos?.length ? (
+            <Slides ids={like.photos} />
+          ) : like.image && source !== "none" ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={source === "direct" ? like.image : proxied(like.image)}
@@ -220,5 +225,55 @@ export function LoadingCard() {
         <p className="card-brand shimmer-line" style={{ width: "30%" }} />
       </div>
     </article>
+  );
+}
+
+/** Your own photos: swipe (or use the arrows) to go through them. */
+function Slides({ ids }: { ids: string[] }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const go = (e: React.MouseEvent, step: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = track.current;
+    if (!el) return;
+    const next = Math.max(0, Math.min(ids.length - 1, at + step));
+    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+  };
+  return (
+    <>
+      <div
+        ref={track}
+        className="slides"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+        }}
+      >
+        {ids.map((id, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={id} src={`/api/photo/${id}`} alt="" loading={i === 0 ? "eager" : "lazy"} draggable={false} />
+        ))}
+      </div>
+      {ids.length > 1 && (
+        <>
+          {at > 0 && (
+            <button type="button" className="slide-arrow is-prev" aria-label="Previous photo" onClick={(e) => go(e, -1)}>
+              ‹
+            </button>
+          )}
+          {at < ids.length - 1 && (
+            <button type="button" className="slide-arrow is-next" aria-label="Next photo" onClick={(e) => go(e, 1)}>
+              ›
+            </button>
+          )}
+          <span className="slide-dots" aria-hidden="true">
+            {ids.map((id, i) => (
+              <span key={id} className={i === at ? "is-on" : ""} />
+            ))}
+          </span>
+        </>
+      )}
+    </>
   );
 }

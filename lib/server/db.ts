@@ -38,6 +38,14 @@ alter table likes add column if not exists done_at timestamptz;
 alter table likes add column if not exists also_in text;
 alter table likes add column if not exists note text;
 alter table likes add column if not exists rank_pos double precision;
+alter table likes add column if not exists hidden boolean not null default false;
+alter table likes add column if not exists own_photos text;
+create table if not exists photos (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  data text not null,
+  created_at timestamptz not null default now()
+);
 alter table users add column if not exists clip_token text;
 alter table users add column if not exists avatar text;
 alter table users add column if not exists avatar_v double precision;

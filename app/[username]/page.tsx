@@ -22,7 +22,7 @@ export default async function Profile({ params }: { params: Promise<{ username: 
   );
 
   if (await canView(me?.id ?? null, person.id)) {
-    return <Board initialLikes={await likesFor(person.id)} viewer={me} owner={person} header={header} />;
+    return <Board initialLikes={await likesFor(person.id, { includeHidden: false })} viewer={me} owner={person} header={header} />;
   }
 
   return (
