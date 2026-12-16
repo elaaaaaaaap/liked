@@ -22,8 +22,8 @@ export default async function InvitePage() {
         </header>
         <div className="prose">
           <p>
-            Send this link to family and friends. When they make an account from it, you follow each other straight away, so
-            you’ll see each other’s likes in your Feed.
+            Send this link to family and friends. When they make an account from it, they follow you straight away (no request
+            needed), so your likes show in their Feed. You’ll get a notification, and can follow them back from there.
           </p>
           <CopyBox label="Your invite link" value={link} />
           <p className="muted">

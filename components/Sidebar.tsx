@@ -9,6 +9,8 @@ export interface Viewer {
   username: string;
   name: string;
   pendingRequests: number;
+  /** Unread notifications. */
+  notifications?: number;
   avatarV?: number | null;
 }
 
@@ -29,7 +31,7 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
         onClick={() => setOpen(!open)}
       >
         {open ? "×" : "☰"}
-        {!open && viewer && viewer.pendingRequests > 0 && <span className="menu-dot" />}
+        {!open && viewer && viewer.pendingRequests + (viewer.notifications ?? 0) > 0 && <span className="menu-dot" />}
       </button>
       {children}
       <div className={`sidebar-foot ${open ? "is-open" : ""}`} onClick={(e) => (e.target as HTMLElement).closest("a, button") && setOpen(false)}>
@@ -40,6 +42,10 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
             </Link>
             <Link className="nav-item" href="/">
               <span>My likes</span>
+            </Link>
+            <Link className="nav-item" href="/notifications">
+              <span>Notifications</span>
+              {(viewer.notifications ?? 0) > 0 && <span className="nav-badge">{viewer.notifications}</span>}
             </Link>
             <Link className="nav-item" href="/add-button">
               <span>Add to Liked button</span>

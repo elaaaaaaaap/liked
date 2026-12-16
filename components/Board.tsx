@@ -30,13 +30,26 @@ type View = "All" | Category | "Deleted";
 interface Props {
   initialLikes: Like[];
   viewer: Viewer | null;
+  /** On someone else's page: links the viewer has already saved (filled hearts). */
+  viewerSaved?: string[];
   /** Whose likes these are; null when they're the viewer's own. */
   owner: { username: string; name: string } | null;
   header?: React.ReactNode;
 }
 
-export function Board({ initialLikes, viewer, owner, header }: Props) {
+export function Board({ initialLikes, viewer, owner, header, viewerSaved }: Props) {
   const editable = owner === null;
+  const [hearts, setHearts] = useState(() => new Set(viewerSaved ?? []));
+  async function heart(l: Like) {
+    setHearts((h) => new Set(h).add(l.url));
+    const res = await fetch("/api/likes/save-from", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: l.id }) }).catch(() => null);
+    if (!res?.ok)
+      setHearts((h) => {
+        const n = new Set(h);
+        n.delete(l.url);
+        return n;
+      });
+  }
   const [likes, setLikes] = useState(initialLikes);
   const [view, setViewState] = useState<View>("All");
   const [section, setSection] = useState<string | null>(null);
@@ -845,6 +858,8 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                     ? () => toggleDone(l)
                     : undefined
                 }
+                onHeart={!editable && viewer ? () => heart(l) : undefined}
+                hearted={hearts.has(l.url)}
                 onSaveNote={
                   editable && view !== "Deleted"
                     ? (note) => save(l.id, { note })

@@ -3,7 +3,7 @@ import { Board } from "@/components/Board";
 import { FollowButton } from "@/components/FollowButton";
 import { ProfileHead } from "@/components/ProfileHead";
 import { Sidebar } from "@/components/Sidebar";
-import { canView, counts, likesFor, relation, userByUsername } from "@/lib/server/data";
+import { canView, counts, likesFor, relation, savedUrls, userByUsername } from "@/lib/server/data";
 import { viewer } from "@/lib/server/viewer";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,8 @@ export default async function Profile({ params }: { params: Promise<{ username: 
   );
 
   if (await canView(me?.id ?? null, person.id)) {
-    return <Board initialLikes={await likesFor(person.id, { includeHidden: false })} viewer={me} owner={person} header={header} />;
+    const [likes, saved] = await Promise.all([likesFor(person.id, { includeHidden: false }), me ? savedUrls(me.id) : Promise.resolve([])]);
+    return <Board initialLikes={likes} viewer={me} owner={person} header={header} viewerSaved={saved} />;
   }
 
   return (

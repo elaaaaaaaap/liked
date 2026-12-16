@@ -51,6 +51,16 @@ alter table users add column if not exists avatar text;
 alter table users add column if not exists avatar_v double precision;
 alter table users add column if not exists email text;
 create unique index if not exists users_email on users (lower(email)) where email is not null;
+create table if not exists notifications (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  actor_id text not null references users(id) on delete cascade,
+  type text not null,
+  like_id text,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists notifications_user on notifications (user_id, created_at desc);
 create table if not exists password_resets (
   token_hash text primary key,
   user_id text not null references users(id) on delete cascade,

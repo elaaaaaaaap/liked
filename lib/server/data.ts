@@ -234,7 +234,8 @@ export async function unfollow(viewerId: string, targetId: string) {
 }
 
 export async function acceptRequest(viewerId: string, followerId: string) {
-  await query("update follows set status = 'accepted' where follower_id = $1 and following_id = $2", [followerId, viewerId]);
+  const rows = await query("update follows set status = 'accepted' where follower_id = $1 and following_id = $2 and status = 'pending' returning follower_id", [followerId, viewerId]);
+  if (rows.length) await notify(followerId, viewerId, "accepted");
 }
 
 /** Decline a request, or remove someone who already follows you. */
@@ -403,6 +404,8 @@ export async function saveFromFeed(viewerId: string, likeId: string): Promise<Li
   );
   if (!row) return null;
   const l = toLike(row);
+  const owner = (await one<{ user_id: string }>("select user_id from likes where id = $1", [likeId]))!.user_id;
+  if (owner !== viewerId) await notify(owner, viewerId, "saved", likeId);
   return addLike(viewerId, {
     url: l.url,
     title: l.title,
@@ -420,4 +423,63 @@ export async function saveFromFeed(viewerId: string, likeId: string): Promise<Li
 
 export async function hasEmail(userId: string) {
   return !!(await one<{ email: string | null }>("select email from users where id = $1", [userId]))?.email;
+}
+
+// Notifications: someone joined from your invite, accepted your request, or saved one of your likes.
+
+export type NotificationType = "joined" | "accepted" | "saved";
+
+export async function notify(userId: string, actorId: string, type: NotificationType, likeId: string | null = null) {
+  if (userId === actorId) return;
+  // Saving the same thing twice doesn't notify twice.
+  if (type === "saved" && (await one("select 1 from notifications where user_id = $1 and actor_id = $2 and like_id = $3", [userId, actorId, likeId]))) return;
+  await query("insert into notifications (id, user_id, actor_id, type, like_id) values ($1, $2, $3, $4, $5)", [randomUUID(), userId, actorId, type, likeId]);
+}
+
+export interface Notification {
+  id: string;
+  type: NotificationType;
+  at: number;
+  read: boolean;
+  actor: { username: string; name: string; avatarV: number | null; relation: Relation };
+  like: { id: string; title: string; image: string | null; url: string } | null;
+}
+
+export async function notificationsFor(userId: string): Promise<Notification[]> {
+  const v = safeId(userId);
+  const rows = await query<Record<string, unknown>>(
+    `select n.id, n.type, extract(epoch from n.created_at) * 1000 as at, n.read_at is not null as read,
+            a.username, a.name, a.avatar_v,
+            case when mine.status = 'accepted' then 'following' when mine.status = 'pending' then 'requested' else 'none' end as relation,
+            l.id as like_id, l.title as like_title, l.image as like_image, l.url as like_url
+     from notifications n
+     join users a on a.id = n.actor_id
+     left join follows mine on mine.follower_id = $1 and mine.following_id = a.id
+     left join likes l on l.id = n.like_id and l.deleted_at is null
+     where n.user_id = $1
+     order by n.created_at desc
+     limit 60`,
+    [v],
+  );
+  return rows.map((r) => ({
+    id: r.id as string,
+    type: r.type as NotificationType,
+    at: Number(r.at),
+    read: !!r.read,
+    actor: { username: r.username as string, name: r.name as string, avatarV: r.avatar_v == null ? null : Number(r.avatar_v), relation: r.relation as Relation },
+    like: r.like_id ? { id: r.like_id as string, title: r.like_title as string, image: (r.like_image as string) ?? null, url: r.like_url as string } : null,
+  }));
+}
+
+export async function unreadNotifications(userId: string) {
+  return (await one<{ n: number }>("select count(*)::int as n from notifications where user_id = $1 and read_at is null", [userId]))?.n ?? 0;
+}
+
+export async function markNotificationsRead(userId: string) {
+  await query("update notifications set read_at = now() where user_id = $1 and read_at is null", [userId]);
+}
+
+/** The links you've already saved, so other people's cards can show a filled heart. */
+export async function savedUrls(userId: string): Promise<string[]> {
+  return (await query<{ url: string }>("select url from likes where user_id = $1 and deleted_at is null", [userId])).map((r) => r.url);
 }

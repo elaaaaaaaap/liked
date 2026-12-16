@@ -24,6 +24,8 @@ export function LinkCard({
   onToggle,
   rank,
   onRerank,
+  onHeart,
+  hearted,
 }: {
   like: Like;
   onEdit?: () => void;
@@ -38,6 +40,9 @@ export function LinkCard({
   /** Score out of 10 and place in its category's ranking. */
   rank?: { score: number; place: number; of: number; group: string };
   onRerank?: () => void;
+  /** On someone else's likes: save it to your own Liked. */
+  onHeart?: () => void;
+  hearted?: boolean;
 }) {
   // Try the photo directly; if the shop blocks that, retry through our server, then give up.
   const [source, setSource] = useState<"direct" | "proxy" | "none">(
@@ -197,6 +202,19 @@ export function LinkCard({
         >
           ✓
         </button>
+      )}
+      {onHeart && !selectable && (
+        <div className="card-actions">
+          <button
+            className={`card-heart ${hearted ? "is-on" : ""}`}
+            onClick={() => !hearted && onHeart()}
+            aria-pressed={!!hearted}
+            aria-label={hearted ? `${like.title} is in your Liked` : `Save ${like.title} to your Liked`}
+            title={hearted ? "In your Liked" : "Save to your Liked"}
+          >
+            {hearted ? "♥" : "♡"}
+          </button>
+        </div>
       )}
       {(onEdit || onDelete) && (
         <div className="card-actions">

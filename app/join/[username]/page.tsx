@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props) {
   return { title: person ? `${person.name} invited you to Liked` : "Join Liked" };
 }
 
-/** An invite link: liked…/join/ela. Joining from it means you follow each other straight away. */
+/** An invite link: liked…/join/ela. Joining from it means you follow them straight away; they get a notification. */
 export default async function Join({ params }: Props) {
   const { username } = await params;
   const person = await userByUsername(username);

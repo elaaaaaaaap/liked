@@ -2096,3 +2096,80 @@ kbd {
 .composer-form {
   max-width: none;
 }
+
+.card-heart {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.card-heart.is-on {
+  color: #b3263a;
+  cursor: default;
+}
+
+/* On other people's cards the heart is always shown (not only on hover). */
+.card-actions:has(.card-heart) {
+  opacity: 1;
+}
+
+/* Notifications */
+.notes {
+  max-width: 620px;
+}
+
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.note.is-new {
+  background: linear-gradient(90deg, var(--tile), transparent 70%);
+}
+
+.note-avatar {
+  flex: none;
+  line-height: 0;
+}
+
+.note-text {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.note-text a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.note-text a:first-child {
+  text-decoration: none;
+}
+
+.note-time {
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.note-thumb {
+  flex: none;
+  width: 44px;
+  height: 55px;
+  object-fit: cover;
+}
