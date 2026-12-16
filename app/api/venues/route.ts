@@ -51,14 +51,18 @@ export const GET = authed(async (_user, req) => {
   if (q.length < 2) return json([]);
   const type = typeOf(req);
   try {
-    const tags = TAGS[type].map((t) => `&osm_tag=${t}`).join("");
-    const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=12&lang=en${tags}`, {
-      headers: UA,
-      signal: AbortSignal.timeout(8000),
-      next: { revalidate: 86400 },
-    });
-    if (!res.ok) throw new Error(String(res.status));
-    const data = (await res.json()) as { features?: Feature[] };
+    const find = async (filter: string) => {
+      const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=12&lang=en${filter}`, {
+        headers: UA,
+        signal: AbortSignal.timeout(8000),
+        next: { revalidate: 86400 },
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      return (await res.json()) as { features?: Feature[] };
+    };
+    let data = await find(TAGS[type].map((t) => `&osm_tag=${t}`).join(""));
+    // Not tagged as we'd expect (a hotel mapped as its restaurant): any restaurant, hotel or sight.
+    if (!data.features?.length) data = await find("&osm_tag=amenity&osm_tag=tourism&osm_tag=leisure");
     const seen = new Set<string>();
     const hits: VenueHit[] = (data.features ?? [])
       .filter((f) => f.properties.name)
