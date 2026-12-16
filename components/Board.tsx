@@ -407,8 +407,6 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
         ? "books"
         : view === "Film & TV"
           ? "films"
-          : view === "Beauty" || view === "Perfume"
-            ? "beauty"
           : view === "Places"
           ? "places"
           : view === "Restaurants"
@@ -437,7 +435,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
         )
           .then((r) => (r.ok ? r.json() : []))
           .then((hits: BookHit[] | PlaceHit[]) => {
-            if (mode === "books" || mode === "films" || mode === "beauty") setBooks(hits as BookHit[]);
+            if (mode === "books" || mode === "films") setBooks(hits as BookHit[]);
             else setPlaces(hits as PlaceHit[]);
             setBooksLoading(false);
           })
@@ -458,16 +456,16 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     setBooksLoading(false);
     setError(null);
     try {
-      const res = await fetch(view === "Film & TV" ? "/api/films" : view === "Beauty" || view === "Perfume" ? "/api/beauty" : "/api/books", {
+      const res = await fetch(view === "Film & TV" ? "/api/films" : "/api/books", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...b, category: view }),
+        body: JSON.stringify(b),
       });
       const data = (await res.json()) as Like | { error: string };
       if ("error" in data) throw new Error(data.error);
       setLikes((prev) => [data, ...prev.filter((l) => l.id !== data.id)]);
       setUrl("");
-      if (view === "All") setView("Books");
+      if (view !== "All" && view !== "Books" && view !== "Film & TV") setView("Books");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t add that book.");
     } finally {
@@ -477,8 +475,6 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
 
   const searchesNames =
     view === "Places" || view === "Restaurants" || view === "Hotels";
-  // Typing a name shows matches with pictures.
-  const coverSearch = view === "Books" || view === "Film & TV" || view === "Beauty" || view === "Perfume";
 
   async function addPlace(p: PlaceHit) {
     setPending(p.name);
@@ -569,7 +565,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               className="paste"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (coverSearch && !isLink(url)) {
+                if ((view === "Books" || view === "Film & TV") && !isLink(url)) {
                   if (books?.length) addBook(books[0]);
                 } else if (searchesNames && !isLink(url)) {
                   if (places?.length) addPlace(places[0]);
@@ -587,8 +583,6 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                     ? "Paste a link — or type a book’s name"
                     : view === "Film & TV"
                       ? "Search a film or show — or paste a link"
-                      : view === "Beauty" || view === "Perfume"
-                        ? "Search a product — or paste a link"
                     : view === "Places"
                       ? "Search a town, city or spot — or paste a link"
                       : view === "Restaurants"
@@ -656,12 +650,10 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                     ))}
                 </div>
               )}
-              {coverSearch && (books || booksLoading) && (
+              {(view === "Books" || view === "Film & TV") && (books || booksLoading) && (
                 <div className="booklist" role="listbox" aria-label={view}>
                   {booksLoading && (
-                    <p className="booklist-empty">
-                      {view === "Books" ? "Searching books…" : view === "Film & TV" ? "Searching films and shows…" : "Searching products…"}
-                    </p>
+                    <p className="booklist-empty">{view === "Books" ? "Searching books…" : "Searching films and shows…"}</p>
                   )}
                   {!booksLoading && books?.length === 0 && (
                     <p className="booklist-empty">
