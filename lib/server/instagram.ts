@@ -59,7 +59,8 @@ export async function instagramLike(userId: string, raw: string, pageHtml?: stri
   // "Name on Instagram: "caption…""
   const post = ogTitle.match(/^(.*?) on Instagram:\s*["“]?(.*?)["”]?$/s);
   const name = isPost ? (post?.[1] ?? null) : (profile?.[1] || (handle ? `@${handle}` : null));
-  if (!name && !ogTitle) return null;
+  // Without the browser's copy, Instagram usually shows a sign-in page instead.
+  if (!profile && !post) return null;
 
   // Bio: "1,234 Followers, 56 Following, 78 Posts - See Instagram photos and videos from … : "bio"" — keep the bio.
   const desc = og("description") ?? "";
@@ -68,7 +69,8 @@ export async function instagramLike(userId: string, raw: string, pageHtml?: stri
   // Let the usual rules guess the category from the name and bio (a sauna is Wellness, a trattoria a Restaurant…).
   const guess = parsePage(html || `<title>${name ?? ""}</title>`, url);
   const caption = post?.[2]?.split("\n")[0]?.slice(0, 120);
-  const image = await copyPicture(userId, og("image"));
+  // From the Add to Liked button: the first photo on the page beats the profile picture.
+  const image = (await copyPicture(userId, $('meta[name="liked:image"]').attr("content"))) ?? (await copyPicture(userId, og("image")));
 
   return {
     ...guess,

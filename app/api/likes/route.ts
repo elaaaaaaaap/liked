@@ -17,6 +17,9 @@ export const POST = authed(async (user, req) => {
       : isInstagramLink(link)
         ? await instagramLike(user.id, link).catch(() => null)
         : null;
+    if (!place && isInstagramLink(link)) {
+      return fail("Instagram only shows its pages to people who are signed in. Open it in Chrome and press your Add to Liked button instead.", 422);
+    }
     return json(await addLike(user.id, place ?? (await unfurl(link))));
   } catch (e) {
     if (e instanceof UnfurlError) return fail(e.message, 422);
