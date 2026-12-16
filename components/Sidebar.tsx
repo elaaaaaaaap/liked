@@ -18,7 +18,7 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
   const [open, setOpen] = useState(false);
   return (
     <aside className="sidebar">
-      <Link className="logo" href="/">
+      <Link className="logo" href="/feed">
         Liked.
       </Link>
       <button
