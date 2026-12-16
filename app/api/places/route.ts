@@ -65,6 +65,8 @@ export const GET = authed(async (_user, req) => {
   if (q.length < 2) return json([]);
   try {
     let hits = await search(q);
+    // Photon misses accents ("deia" for Deià); OpenStreetMap's own search doesn't.
+    if (!hits.length) hits = await nominatim(q).catch(() => []);
     // "deia mallorca": search the name alone, then keep the ones in that area.
     const words = q.split(/\s+/);
     for (let cut = words.length - 1; !hits.length && cut >= 1; cut--) {
@@ -79,6 +81,40 @@ export const GET = authed(async (_user, req) => {
     return fail("Place search is busy. Try again in a moment.", 502);
   }
 });
+
+interface NominatimHit {
+  name?: string;
+  lat: string;
+  lon: string;
+  category?: string;
+  type?: string;
+  addresstype?: string;
+  address?: { state?: string; county?: string; island?: string; country?: string };
+}
+
+async function nominatim(q: string): Promise<PlaceHit[]> {
+  const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=6&accept-language=en`, {
+    headers: UA,
+    signal: AbortSignal.timeout(8000),
+    next: { revalidate: 86400 },
+  });
+  if (!res.ok) return [];
+  const list = (await res.json()) as NominatimHit[];
+  return list
+    .filter((h) => h.name && (RANK[h.category ?? ""] ?? 9) < 9)
+    .map((h) => {
+      const a = h.address ?? {};
+      const region = [a.island, a.state, a.county].find((x) => x && x !== h.name) ?? null;
+      return {
+        name: h.name!,
+        area: [region, a.country !== h.name ? a.country : null].filter(Boolean).join(", ") || null,
+        country: a.country ?? null,
+        kind: KIND[h.addresstype ?? ""] ?? KIND[h.type ?? ""] ?? "Place",
+        lat: Number(h.lat),
+        lon: Number(h.lon),
+      };
+    });
+}
 
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
