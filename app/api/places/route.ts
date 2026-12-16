@@ -66,7 +66,11 @@ export const GET = authed(async (_user, req) => {
   try {
     let hits = await search(q);
     // Photon misses accents ("deia" for Deià); OpenStreetMap's own search doesn't.
-    if (!hits.length) hits = await nominatim(q).catch(() => []);
+    const first = plain(q.split(/[\s,]+/)[0]);
+    if (!hits.some((h) => plain(h.name).startsWith(first))) {
+      const more = await nominatim(q).catch(() => []);
+      hits = [...more, ...hits.filter((h) => !more.some((m) => m.name === h.name && m.area === h.area))];
+    }
     // "deia mallorca": search the name alone, then keep the ones in that area.
     const words = q.split(/\s+/);
     for (let cut = words.length - 1; !hits.length && cut >= 1; cut--) {
