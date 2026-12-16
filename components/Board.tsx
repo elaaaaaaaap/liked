@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORIES, DONE_LABEL, FASHION_SECTIONS, fashionSection, type Category, type FashionSection, type Like } from "@/lib/types";
 import { LinkCard, LoadingCard } from "./LinkCard";
 import type { BookHit } from "@/app/api/books/route";
+import { type Rates, usdLabel, usdValue } from "@/lib/price";
 import { Sidebar, type Viewer } from "./Sidebar";
 
 type View = "All" | Category | "Deleted";
@@ -39,6 +40,13 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   const [books, setBooks] = useState<BookHit[] | null>(null);
   const [booksLoading, setBooksLoading] = useState(false);
   const isLink = (t: string) => /^(https?:\/\/|www\.)\S+$|^\S+\.[a-z]{2,}(\/\S*)?$/i.test(t.trim());
+  const [rates, setRates] = useState<Rates | null>(null);
+  useEffect(() => {
+    fetch("/api/rates")
+      .then((r) => r.json())
+      .then((r: Rates) => setRates(r))
+      .catch(() => {});
+  }, []);
   const [sort, setSort] = useState<"recent" | "low" | "high">("recent");
   const [doneFilter, setDoneFilter] = useState<"all" | "done" | "todo">("all");
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
@@ -167,8 +175,8 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     sort === "recent"
       ? filtered
       : [...filtered].sort((a, b) => {
-          const pa = priceValue(a.price);
-          const pb = priceValue(b.price);
+          const pa = usdValue(a.price, rates);
+          const pb = usdValue(b.price, rates);
           if (pa === null && pb === null) return 0;
           if (pa === null) return 1; // no price: always last
           if (pb === null) return -1;
@@ -448,6 +456,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 onDelete={editable && view !== "Deleted" && !selecting ? () => removeMany([l.id]) : undefined}
                 onToggleDone={editable && view !== "Deleted" && !selecting ? () => toggleDone(l) : undefined}
                 onSaveNote={editable && view !== "Deleted" ? (note) => save(l.id, { note }) : undefined}
+                priceLabel={usdLabel(l.price, rates)}
                 selectable={selecting}
                 selected={selected.has(l.id)}
                 onToggle={() => toggle(l.id)}
@@ -528,13 +537,6 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
       )}
     </div>
   );
-}
-
-/** "£1,320" / "$97.50" / "1750 EUR" -> 1320 / 97.5 / 1750 */
-function priceValue(price: string | null | undefined): number | null {
-  if (!price) return null;
-  const m = price.replace(/,/g, "").match(/\d+(\.\d+)?/);
-  return m ? Number(m[0]) : null;
 }
 
 /** Every category a like shows up in. */

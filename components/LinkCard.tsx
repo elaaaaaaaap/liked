@@ -16,6 +16,7 @@ export function LinkCard({
   onDelete,
   onToggleDone,
   onSaveNote,
+  priceLabel,
   selectable,
   selected,
   onToggle,
@@ -25,6 +26,8 @@ export function LinkCard({
   onDelete?: () => void;
   onToggleDone?: () => void;
   onSaveNote?: (note: string | null) => void;
+  /** The price as shown, e.g. converted to dollars. */
+  priceLabel?: string | null;
   selectable?: boolean;
   selected?: boolean;
   onToggle?: () => void;
@@ -89,7 +92,11 @@ export function LinkCard({
           <h2 className="card-title">{like.title}</h2>
           <p className="card-brand">
             {like.brand ?? like.site}
-            {like.price && <span className="card-price">{like.price}</span>}
+            {(priceLabel ?? like.price) && (
+              <span className="card-price" title={priceLabel && priceLabel !== like.price ? `${like.price} on the shop’s site` : undefined}>
+                {priceLabel ?? like.price}
+              </span>
+            )}
           </p>
         </div>
       </a>
