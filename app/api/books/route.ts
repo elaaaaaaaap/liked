@@ -45,16 +45,23 @@ export const GET = authed(async (_user, req) => {
 /** Save a book picked from the search results. */
 export const POST = authed(async (user, req) => {
   const b = await body<BookHit>(req);
-  const url = typeof b.url === "string" && /^https:\/\/openlibrary\.org\/works\/[A-Za-z0-9]+$/.test(b.url) ? b.url : null;
+  const url =
+    typeof b.url === "string" && (/^https:\/\/openlibrary\.org\/works\/[A-Za-z0-9]+$/.test(b.url) || /^https:\/\/www\.goodreads\.com\/book\/show\/[\w.-]+$/.test(b.url))
+      ? b.url
+      : null;
   if (!url || typeof b.title !== "string" || !b.title.trim()) return fail("Pick a book from the list.");
-  const cover = typeof b.cover === "string" && /^https:\/\/covers\.openlibrary\.org\/b\/id\/\d+-L\.jpg$/.test(b.cover) ? b.cover : null;
+  const cover =
+    typeof b.cover === "string" &&
+    (/^https:\/\/covers\.openlibrary\.org\/b\/id\/\d+-L\.jpg$/.test(b.cover) || /^https:\/\/i\.gr-assets\.com\/images\/[\w./-]+\.jpg$/.test(b.cover))
+      ? b.cover
+      : null;
   const like = await addLike(user.id, {
     url,
     title: b.title.trim().slice(0, 300),
     image: cover,
     images: cover ? [cover] : [],
     description: null,
-    site: "Open Library",
+    site: url.includes("goodreads.com") ? "Goodreads" : "Open Library",
     category: "Books",
     kind: "Book",
     brand: typeof b.author === "string" ? b.author.slice(0, 200) : null,
