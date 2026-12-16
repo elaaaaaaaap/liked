@@ -1,5 +1,5 @@
 import "server-only";
-import type { Like } from "@/lib/types";
+import type { Like, LinkPreview } from "@/lib/types";
 import { parsePage, unfurl, UnfurlError } from "@/lib/unfurl";
 import { addLike } from "./data";
 import { googlePlace, isGooglePlaceLink } from "./google";
@@ -10,6 +10,27 @@ import { instagramLike, isInstagramLink } from "./instagram";
  * Saves a link to someone's Liked. `html` is the page as their browser saw it
  * (from the Add to Liked button); without it, we read the page ourselves.
  */
+const titleCase = (slug: string) => slug.split("-").map((w) => (w.length > 2 || /^[a-z]/.test(w) ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join(" ");
+
+/**
+ * Shops that block servers but whose links say enough to fill the gaps.
+ * Net-a-Porter / Mr Porter: /shop/product/<brand>/<section>/<type>/<name>/<id> and a predictable photo address.
+ */
+function fillFromLink(link: string, p: LinkPreview): LinkPreview {
+  const yoox = link.match(/^https:\/\/www\.(net-a-porter|mrporter)\.com\/[^/]+\/shop\/product\/([^/]+)\/(?:[^/]+\/)*?([^/]+)\/(\d{6,})/);
+  if (!yoox) return p;
+  const [, shop, brand, name, id] = yoox;
+  const image = `https://www.${shop}.com/variants/images/${id}/in/w2000_q60.jpg`;
+  const badBrand = !p.brand || /porter/i.test(p.brand);
+  return {
+    ...p,
+    title: !p.title || /porter|access denied/i.test(p.title) ? titleCase(name) : p.title,
+    brand: badBrand ? titleCase(brand) : p.brand,
+    image: p.image ?? image,
+    images: p.images?.length ? p.images : [image],
+  };
+}
+
 export async function saveLink(userId: string, link: string, html?: string): Promise<Like> {
   if (isGooglePlaceLink(link)) {
     const place = await googlePlace(link, html || undefined).catch(() => null);
@@ -24,5 +45,10 @@ export async function saveLink(userId: string, link: string, html?: string): Pro
     const title = await imdbTitle(link).catch(() => null);
     if (title) return addLike(userId, title);
   }
-  return addLike(userId, html ? parsePage(html, new URL(link)) : await unfurl(link));
+  const preview = html ? parsePage(html, new URL(link)) : await unfurl(link).catch((e) => {
+    // A blocked shop we can still fill in from its link.
+    if (/net-a-porter|mrporter/.test(link)) return { url: link, title: "", image: null, images: [], description: null, site: "Net-a-Porter", category: "Fashion", kind: null, brand: null, location: null, price: null } as LinkPreview;
+    throw e;
+  });
+  return addLike(userId, fillFromLink(link, preview));
 }
