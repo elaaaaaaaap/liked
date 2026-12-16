@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { positionBetween, type Like } from "@/lib/types";
+import { positionBetween, rankGroup, type Like } from "@/lib/types";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
 
 const QUESTION: Record<string, string> = {
   Restaurants: "Which did you like more?",
   Hotels: "Which stay did you like more?",
+  Places: "Which did you like more?",
   Books: "Which book did you like more?",
   "Film & TV": "Which did you enjoy more?",
+  Pantry: "Which do you like more?",
 };
 
 /**
@@ -72,10 +74,10 @@ export function RankDialog({
     <dialog ref={ref} className="dialog rank-dialog" onClose={onClose}>
       <div className="dialog-body">
         <p className="rank-kicker">
-          Ranking {subject.category === "Film & TV" ? "films & TV" : subject.category.toLowerCase()}
+          Ranking {subject.category === "Film & TV" ? "films & TV" : rankGroup(subject).toLowerCase()}
           {left > 0 ? ` · ${left} more after this` : ""}
         </p>
-        <h2 className="dialog-title">{QUESTION[subject.category] ?? "Which did you like more?"}</h2>
+        <h2 className="dialog-title">{QUESTION[subject.category] ?? "Which do you love more?"}</h2>
         {other && (
           <div className="rank-pair">
             <RankOption like={subject} onPick={() => answer("subject")} />

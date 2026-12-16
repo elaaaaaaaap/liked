@@ -34,7 +34,7 @@ export function LinkCard({
   selected?: boolean;
   onToggle?: () => void;
   /** Score out of 10 and place in its category's ranking. */
-  rank?: { score: number; place: number; of: number };
+  rank?: { score: number; place: number; of: number; group: string };
   onRerank?: () => void;
 }) {
   // Try the photo directly; if the shop blocks that, retry through our server, then give up.
@@ -111,7 +111,7 @@ export function LinkCard({
           className="card-score"
           onClick={onRerank}
           disabled={!onRerank}
-          title={`#${rank.place} of ${rank.of} in ${like.category}${onRerank ? " · click to re-rank" : ""}`}
+          title={`#${rank.place} of ${rank.of} in ${rank.group}${onRerank ? " · click to re-rank" : ""}`}
           aria-label={`Score ${rank.score.toFixed(1)}, number ${rank.place} of ${rank.of}${onRerank ? ". Re-rank" : ""}`}
         >
           {rank.score.toFixed(1)}

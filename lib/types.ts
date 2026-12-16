@@ -4,7 +4,7 @@ export const CATEGORIES = [
   "Perfume",
   "Jewelry",
   "Home",
-  "Music",
+  "Pantry",
   "Film & TV",
   "Books",
   "Hotels",
@@ -107,19 +107,24 @@ export const DONE_LABEL: Record<Category, { label: string; todo: string; color: 
   Home: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
   Books: { label: "Read", todo: "To read", color: "#3d5a80" },
   "Film & TV": { label: "Watched", todo: "To watch", color: "#6b4a73" },
-  Music: { label: "Listened", todo: "To listen", color: "#a06a1b" },
+  Pantry: { label: "Tried", todo: "To try", color: "#8a6d1f" },
   Hotels: { label: "Been", todo: "To visit", color: "#a3542f" },
   Restaurants: { label: "Been", todo: "To visit", color: "#a3542f" },
   Places: { label: "Been", todo: "To visit", color: "#a3542f" },
   Other: { label: "Done", todo: "To do", color: "#5f5f5f" },
 };
 
-/** Categories where ticked things get ranked against each other, Beli-style. */
-export const RANKED: readonly Category[] = ["Restaurants", "Books", "Film & TV", "Hotels"];
+/**
+ * What a like is ranked against, Beli-style: its own category,
+ * or for fashion its section (tops against tops, shoes against shoes).
+ */
+export function rankGroup(l: Pick<Like, "category" | "kind">): string {
+  return l.category === "Fashion" ? fashionSection(l.kind) : l.category;
+}
 
-/** Ranked likes in a category, best first. */
-export function rankedIn<T extends Like>(likes: T[], category: Category): T[] {
-  return likes.filter((l) => l.category === category && l.rankPos != null && !l.deletedAt).sort((a, b) => b.rankPos! - a.rankPos!);
+/** Ranked likes in a group, best first. */
+export function rankedIn<T extends Like>(likes: T[], group: string): T[] {
+  return likes.filter((l) => rankGroup(l) === group && l.rankPos != null && !l.deletedAt).sort((a, b) => b.rankPos! - a.rankPos!);
 }
 
 /** Score out of 10 from a place in the ranking: the best is 10.0, the last 5.0. */

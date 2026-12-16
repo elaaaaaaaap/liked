@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CATEGORIES, DONE_LABEL, FASHION_SECTIONS, RANKED, fashionSection, rankedIn, scoreAt, type Category, type FashionSection, type Like } from "@/lib/types";
+import { CATEGORIES, DONE_LABEL, FASHION_SECTIONS, fashionSection, rankGroup, rankedIn, scoreAt, type Category, type FashionSection, type Like } from "@/lib/types";
 import { RankDialog } from "./RankDialog";
 import { LinkCard, LoadingCard } from "./LinkCard";
 import type { BookHit } from "@/app/api/books/route";
+import type { PlaceHit } from "@/app/api/places/route";
 import { type Rates, usdLabel, usdValue } from "@/lib/price";
 import { Sidebar, type Viewer } from "./Sidebar";
 
@@ -40,6 +41,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   const [query, setQuery] = useState("");
   const [books, setBooks] = useState<BookHit[] | null>(null);
   const [booksLoading, setBooksLoading] = useState(false);
+  const [places, setPlaces] = useState<PlaceHit[] | null>(null);
   const isLink = (t: string) => /^(https?:\/\/|www\.)\S+$|^\S+\.[a-z]{2,}(\/\S*)?$/i.test(t.trim());
   const [rates, setRates] = useState<Rates | null>(null);
   useEffect(() => {
@@ -166,16 +168,18 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
 
   // Score out of 10 and place for every ranked like, within its own category.
   const scores = useMemo(() => {
-    const m = new Map<string, { score: number; place: number; of: number }>();
-    for (const c of RANKED) {
-      const list = rankedIn(likes, c);
-      list.forEach((l, i) => m.set(l.id, { score: scoreAt(i, list.length), place: i + 1, of: list.length }));
+    const m = new Map<string, { score: number; place: number; of: number; group: string }>();
+    for (const group of new Set(likes.filter((l) => l.rankPos != null).map(rankGroup))) {
+      const list = rankedIn(likes, group);
+      list.forEach((l, i) => m.set(l.id, { score: scoreAt(i, list.length), place: i + 1, of: list.length, group }));
     }
     return m;
   }, [likes]);
-  const rankable = view !== "All" && view !== "Deleted" && RANKED.includes(view);
-  const unranked = rankable ? likes.filter((l) => l.category === view && l.doneAt && l.rankPos == null) : [];
-  const sortBy = sort === "ranked" && !rankable ? "recent" : sort;
+  const rankable = view !== "All" && view !== "Deleted";
+  const unranked = rankable
+    ? likes.filter((l) => l.category === view && l.doneAt && l.rankPos == null && (view !== "Fashion" || !section || fashionSection(l.kind) === section))
+    : [];
+  const sortBy = sort === "ranked" && view === "Deleted" ? "recent" : sort;
 
   const inView = view === "Deleted" ? deleted : view === "All" ? likes : likes.filter((l) => cats(l).includes(view));
   const inSection = view === "Fashion" && section ? inView.filter((l) => fashionSection(l.kind) === section) : inView;
@@ -192,12 +196,12 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
       ? filtered
       : sortBy === "ranked"
         ? [...filtered].sort((a, b) => {
-            // Ranked first, best at the top; then the rest, most recent first.
-            const ra = a.category === view ? a.rankPos : null;
-            const rb = b.category === view ? b.rankPos : null;
-            if (ra != null && rb != null) return rb - ra;
-            if (ra != null) return -1;
-            if (rb != null) return 1;
+            // Ranked first, highest score at the top; then the rest, most recent first.
+            const ra = scores.get(a.id);
+            const rb = scores.get(b.id);
+            if (ra && rb) return rb.score - ra.score || ra.place - rb.place;
+            if (ra) return -1;
+            if (rb) return 1;
             return b.addedAt - a.addedAt;
           })
         : [...filtered].sort((a, b) => {
@@ -215,7 +219,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     const done = !l.doneAt;
     setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, doneAt: done ? Date.now() : null, rankPos: done ? x.rankPos : null } : x)));
     // Ticking something rankable asks where it goes, Beli-style.
-    if (done && RANKED.includes(l.category)) setRankQueue((q) => (q.includes(l.id) ? q : [...q, l.id]));
+    if (done) setRankQueue((q) => (q.includes(l.id) ? q : [...q, l.id]));
     if (!done) setRankQueue((q) => q.filter((id) => id !== l.id));
     const res = await fetch(`/api/likes/${l.id}`, {
       method: "PATCH",
@@ -280,7 +284,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   }
 
   const ranking = likes.find((l) => l.id === rankQueue[0]) ?? null;
-  const rankingAgainst = ranking ? rankedIn(likes, ranking.category).filter((l) => l.id !== ranking.id) : [];
+  const rankingAgainst = ranking ? rankedIn(likes, rankGroup(ranking)).filter((l) => l.id !== ranking.id) : [];
   // The first one ranked in a category needs no questions.
   useEffect(() => {
     if (ranking && rankingAgainst.length === 0) placeRanked(ranking, 0, 0, 1);
@@ -294,22 +298,25 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   // Typed a name instead of a link: look it up as a book.
   useEffect(() => {
     const q = url.trim();
-    if (!editable || view !== "Books" || q.length < 3 || isLink(q)) {
-      setBooks(null);
+    const mode = view === "Books" ? "books" : view === "Places" ? "places" : null;
+    setBooks(null);
+    setPlaces(null);
+    if (!editable || !mode || q.length < (mode === "places" ? 2 : 3) || isLink(q)) {
       setBooksLoading(false);
       return;
     }
     const ctrl = new AbortController();
     setBooksLoading(true);
     const t = setTimeout(() => {
-      fetch(`/api/books?q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
+      fetch(`/api/${mode}?q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : []))
-        .then((hits: BookHit[]) => {
-          setBooks(hits);
+        .then((hits: BookHit[] | PlaceHit[]) => {
+          if (mode === "books") setBooks(hits as BookHit[]);
+          else setPlaces(hits as PlaceHit[]);
           setBooksLoading(false);
         })
         .catch(() => {});
-    }, 400);
+    }, mode === "places" ? 300 : 400);
     return () => {
       clearTimeout(t);
       ctrl.abort();
@@ -331,6 +338,24 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
       if (view !== "All" && view !== "Books") setView("Books");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t add that book.");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function addPlace(p: PlaceHit) {
+    setPending(p.name);
+    setPlaces(null);
+    setBooksLoading(false);
+    setError(null);
+    try {
+      const res = await fetch("/api/places", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
+      const data = (await res.json()) as Like | { error: string };
+      if ("error" in data) throw new Error(data.error);
+      setLikes((prev) => [data, ...prev.filter((l) => l.id !== data.id)]);
+      setUrl("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t add that place.");
     } finally {
       setPending(null);
     }
@@ -381,6 +406,8 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 e.preventDefault();
                 if (view === "Books" && !isLink(url)) {
                   if (books?.length) addBook(books[0]);
+                } else if (view === "Places" && !isLink(url)) {
+                  if (places?.length) addPlace(places[0]);
                 } else like(url);
               }}
             >
@@ -390,12 +417,15 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 type="text"
                                 autoComplete="off"
                 spellCheck={false}
-                placeholder={view === "Books" ? "Paste a link — or type a book’s name" : "Paste a link to something you like"}
+                placeholder={
+                  view === "Books" ? "Paste a link — or type a book’s name" : view === "Places" ? "Search a town, city or spot — or paste a link" : "Paste a link to something you like"
+                }
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") {
                     setBooks(null);
+                    setPlaces(null);
                     setBooksLoading(false);
                   }
                 }}
@@ -404,7 +434,26 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               <button className="paste-button" type="submit" disabled={!url.trim() || !!pending}>
                 {pending ? "Liking…" : "Like"}
               </button>
-              {(books || booksLoading) && (
+              {view === "Places" && (places || booksLoading) && (
+                <div className="booklist" role="listbox" aria-label="Places">
+                  {booksLoading && <p className="booklist-empty">Searching places…</p>}
+                  {!booksLoading && places?.length === 0 && <p className="booklist-empty">No places found. Try adding the country.</p>}
+                  {!booksLoading &&
+                    places?.map((p) => (
+                      <button type="button" role="option" aria-selected={false} key={`${p.name}|${p.lat}|${p.lon}`} className="book" onClick={() => addPlace(p)}>
+                        <span className="book-cover place-pin" aria-hidden="true">
+                          ⌖
+                        </span>
+                        <span className="book-text">
+                          <span className="book-title">{p.name}</span>
+                          <span className="book-meta">{[p.kind, p.area].filter(Boolean).join(" · ")}</span>
+                        </span>
+                        <span className="book-add">Add</span>
+                      </button>
+                    ))}
+                </div>
+              )}
+              {view === "Books" && (books || booksLoading) && (
                 <div className="booklist" role="listbox" aria-label="Books">
                   {booksLoading && <p className="booklist-empty">Searching books…</p>}
                   {!booksLoading && books?.length === 0 && <p className="booklist-empty">No books found. Paste a link instead.</p>}
@@ -425,7 +474,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               )}
             </form>
             <p className={`paste-note ${error ? "is-error" : ""}`}>
-              {error ?? "Shoes, a hotel, a song, a perfume — anything. We’ll sort it for you."}
+              {error ?? "Shoes, a hotel, a little town, a perfume — anything. We’ll sort it for you."}
             </p>
           </>
         )}
@@ -455,7 +504,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               <option value="recent">Most recent</option>
               <option value="low">Price: low to high</option>
               <option value="high">Price: high to low</option>
-              {rankable && <option value="ranked">My ranking</option>}
+              <option value="ranked">My ranking</option>
             </select>
             {editable && unranked.length > 0 && (
               <button className="text-button rank-start" onClick={() => setRankQueue(unranked.map((l) => l.id))}>
@@ -600,7 +649,8 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
           onClose={() => setEditing(null)}
           onSave={(patch) => {
             // A new main category starts a new ranking.
-            save(editing.id, patch.category && patch.category !== editing.category ? { ...patch, rankPos: null } : patch);
+            const moved = rankGroup({ category: patch.category ?? editing.category, kind: patch.kind ?? null }) !== rankGroup(editing);
+            save(editing.id, moved ? { ...patch, rankPos: null } : patch);
             setEditing(null);
           }}
           onDelete={() => {

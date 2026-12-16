@@ -68,7 +68,7 @@ test("spotify song", () => {
     ),
     new URL("https://open.spotify.com/track/2qSkIjg1o9h3YT9RAgYN75"),
   );
-  assert.equal(p.category, "Music");
+  assert.equal(p.category, "Other");
   assert.equal(p.kind, "Song");
   assert.equal(p.brand, "Sabrina Carpenter");
 });

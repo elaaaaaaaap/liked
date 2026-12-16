@@ -23,7 +23,7 @@ interface Result {
 
 /** Sites that are (almost) always about one thing. Matched against the end of the hostname. */
 const DOMAINS: Record<Exclude<Category, "Other">, string[]> = {
-  Music: ["spotify.com", "music.apple.com", "soundcloud.com", "bandcamp.com", "tidal.com", "deezer.com", "genius.com", "last.fm", "discogs.com", "music.youtube.com", "pitchfork.com", "roughtrade.com"],
+  Pantry: ["ocado.com", "waitrose.com", "sainsburys.co.uk", "tesco.com", "wholefoodsmarket.com", "traderjoes.com", "erewhonmarket.com", "thrivemarket.com", "goldbelly.com", "fortnumandmason.com", "eataly.com", "nealsyarddairy.co.uk", "brindisa.com", "souschef.co.uk", "graza.co", "brightland.co", "fishwife.com", "omsom.com", "flybyjing.com", "diasporaco.com", "momofuku.com", "fly-by-jing.com", "mouth.com", "frenchyscafe.com", "laurelandoak.com", "pollen-bakery.com", "drinkolipop.com", "drinkpoppi.com", "partakefoods.com", "sightglasscoffee.com", "bluebottlecoffee.com", "workshopcoffee.com", "squaremilecoffee.com", "postcardteas.com", "jingtea.com", "rococochocolates.com", "pump-street.com", "pumpstreetchocolate.com", "valrhona.com", "laduree.com", "laduree.fr"],
   "Film & TV": ["imdb.com", "letterboxd.com", "boxd.it", "netflix.com", "rottentomatoes.com", "themoviedb.org", "mubi.com", "primevideo.com", "disneyplus.com", "max.com", "hbo.com", "tv.apple.com", "hulu.com", "criterion.com", "justwatch.com", "a24films.com"],
   Books: ["goodreads.com", "thestorygraph.com", "app.thestorygraph.com", "bookshop.org", "uk.bookshop.org", "waterstones.com", "penguinrandomhouse.com", "penguin.co.uk", "barnesandnoble.com", "books.google.com", "blackwells.co.uk", "faber.co.uk", "harpercollins.com", "simonandschuster.com", "audible.com", "audible.co.uk"],
   Hotels: ["booking.com", "hotels.com", "mrandmrssmith.com", "tablethotels.com", "expedia.com", "expedia.co.uk", "marriott.com", "hilton.com", "hyatt.com", "fourseasons.com", "aman.com", "rosewoodhotels.com", "ihg.com", "all.accor.com", "belmond.com", "designhotels.com", "slh.com", "relaischateaux.com", "aubergeresorts.com", "sixsenses.com", "mandarinoriental.com", "peninsula.com", "edition-hotels.com", "thehoxton.com", "acehotel.com", "airbnb.com", "airbnb.co.uk", "vrbo.com", "plumguide.com", "theaces.com", "kayak.com"],
@@ -55,10 +55,10 @@ const LD_TYPES: Record<string, Category> = {
   TVSeason: "Film & TV",
   TVEpisode: "Film & TV",
   Book: "Books",
-  MusicRecording: "Music",
-  MusicAlbum: "Music",
-  MusicGroup: "Music",
-  MusicPlaylist: "Music",
+  MusicRecording: "Other",
+  MusicAlbum: "Other",
+  MusicGroup: "Other",
+  MusicPlaylist: "Other",
   TouristAttraction: "Places",
   Museum: "Places",
   LandmarksOrHistoricalBuildings: "Places",
@@ -68,10 +68,10 @@ const LD_TYPES: Record<string, Category> = {
 };
 
 const OG_TYPES: [RegExp, Category, string | null][] = [
-  [/^music\.song/, "Music", "Song"],
-  [/^music\.album/, "Music", "Album"],
-  [/^music\.playlist/, "Music", "Playlist"],
-  [/^music\.(musician|radio)/, "Music", "Artist"],
+  [/^music\.song/, "Other", "Song"],
+  [/^music\.album/, "Other", "Album"],
+  [/^music\.playlist/, "Other", "Playlist"],
+  [/^music\.(musician|radio)/, "Other", "Artist"],
   [/^video\.movie/, "Film & TV", "Film"],
   [/^video\.(tv_show|episode)/, "Film & TV", "Series"],
   [/^books?\b/, "Books", "Book"],
@@ -164,13 +164,17 @@ const KINDS: Partial<Record<Category, [string, string[]][]>> = {
     ["Art", ["print", "poster", "artwork", "painting"]],
     ["Storage", ["shelf", "shelving", "bookcase", "cabinet", "basket"]],
   ],
-  Music: [
-    ["Playlist", ["playlist"]],
-    ["Album", ["album", "lp", "ep"]],
-    ["Podcast", ["podcast", "episode"]],
-    ["Song", ["song", "single", "track"]],
-    ["Artist", ["artist", "band"]],
-    ["Vinyl", ["vinyl"]],
+  Pantry: [
+    ["Olive oil", ["olive oil", "extra virgin"]],
+    ["Coffee", ["coffee", "espresso", "beans"]],
+    ["Tea", ["tea", "matcha", "chai"]],
+    ["Chocolate", ["chocolate", "cacao", "cocoa"]],
+    ["Sauce", ["sauce", "chili crisp", "chilli crisp", "hot sauce", "condiment", "dressing", "vinegar"]],
+    ["Spices", ["spice", "seasoning", "salt", "pepper"]],
+    ["Pasta", ["pasta", "noodles"]],
+    ["Snacks", ["snack", "crisps", "chips", "crackers", "cookies", "biscuits"]],
+    ["Drinks", ["soda", "juice", "kombucha", "wine", "drink"]],
+    ["Tinned fish", ["tinned fish", "canned fish", "sardines", "anchovies"]],
   ],
   "Film & TV": [
     ["Series", ["tv series", "series", "season", "miniseries", "tv show", "episode"]],
@@ -212,7 +216,7 @@ const HINTS: Partial<Record<Category, string[]>> = {
   Perfume: ["notes of", "top notes", "base notes", "heart notes", "eau de", "fragrances", "perfumery", "parfums"],
   Jewelry: ["jewelry", "jewellery", "fine jewelry", "fine jewellery", "diamond", "18k", "14k", "gold vermeil", "sterling silver", "carat", "pearl", "sapphire", "emerald"],
   Home: ["furniture", "homeware", "homewares", "interiors", "home decor", "home décor", "living room", "bedroom", "kitchen"],
-  Music: ["listen", "lyrics", "spotify", "streaming", "vinyl", "discography"],
+  Pantry: ["pantry", "ingredients", "grocery", "groceries", "gourmet", "nutrition", "allergens", "best before", "store in a cool"],
   "Film & TV": ["trailer", "directed by", "starring", "cast", "streaming", "watch now", "cinema"],
   Books: ["author", "isbn", "publisher", "pages", "read", "chapter", "fiction", "non-fiction"],
   Hotels: ["rooms", "suites", "check-in", "check in", "book direct", "nightly", "per night", "accommodation", "boutique hotel", "spa", "guests"],
@@ -349,12 +353,12 @@ function findBrand(category: Category, s: PageSignals): string | null {
   if (s.person && !/^https?:/.test(s.person)) return s.person;
   // "Song · Artist" or "Title by Author"
   const by = s.title.match(/\bby\s+([^|·–—(]+?)(?:\s+on\s+[A-Z][\w ]+)?\s*(?:[|·–—(]|$)/);
-  if (by && ["Music", "Books", "Film & TV"].includes(category)) return by[1].trim();
-  if (category === "Music" && s.description) {
+  if (by && ["Books", "Film & TV"].includes(category)) return by[1].trim();
+  if (/spotify|music\.apple|soundcloud|bandcamp/.test(s.host) && s.description) {
     const spotify = s.description.match(/·\s*([^·]+?)\s*·/);
     if (spotify) return spotify[1].trim();
   }
-  if (["Fashion", "Beauty", "Perfume", "Jewelry", "Home"].includes(category)) return s.site;
+  if (["Fashion", "Beauty", "Perfume", "Jewelry", "Home", "Pantry"].includes(category)) return s.site;
   return null;
 }
 
