@@ -766,24 +766,32 @@ button:disabled {
     display: none;
   }
 
+  /* The links live in a full-screen menu behind the ☰ button. */
   .sidebar-foot {
-    position: absolute;
-    top: 26px;
-    right: 16px;
-    flex-direction: row;
-    gap: 16px;
-    padding: 0;
-    margin: 0;
-  }
-
-  .sidebar-foot .nav-item {
-    padding: 0;
-    font-size: 11px;
-  }
-
-  .sidebar-foot .nav-item:first-child,
-  .sidebar-handle {
     display: none;
+  }
+
+  .sidebar-foot.is-open {
+    position: fixed;
+    z-index: 20;
+    inset: 72px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 20px 24px 40px;
+    background: var(--bg);
+    border-top: 1px solid var(--rule);
+    overflow-y: auto;
+  }
+
+  .sidebar-foot.is-open .nav-item {
+    padding: 12px 0;
+    font-size: 14px;
+  }
+
+  .sidebar-foot.is-open .sidebar-handle {
+    margin-top: 16px;
   }
 
   .welcome-logo {
@@ -2003,4 +2011,44 @@ kbd {
   margin: 28px 0 8px;
   font-size: 14px;
   font-weight: 500;
+}
+
+.menu-toggle {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .menu-toggle {
+    position: absolute;
+    top: 14px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .menu-dot {
+    position: absolute;
+    top: 10px;
+    right: 8px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--danger);
+  }
+
+  .feed {
+    max-width: none;
+  }
+
+  .post {
+    margin-bottom: 40px;
+  }
 }

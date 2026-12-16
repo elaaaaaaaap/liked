@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 
 export interface Viewer {
@@ -14,13 +14,25 @@ export interface Viewer {
 
 export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?: ReactNode }) {
   const router = useRouter();
+  // On phones the links below live in a menu behind ☰.
+  const [open, setOpen] = useState(false);
   return (
     <aside className="sidebar">
       <Link className="logo" href="/">
         Liked.
       </Link>
+      <button
+        type="button"
+        className="menu-toggle"
+        aria-expanded={open}
+        aria-label={open ? "Close menu" : "Menu"}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? "×" : "☰"}
+        {!open && viewer && viewer.pendingRequests > 0 && <span className="menu-dot" />}
+      </button>
       {children}
-      <div className="sidebar-foot">
+      <div className={`sidebar-foot ${open ? "is-open" : ""}`} onClick={(e) => (e.target as HTMLElement).closest("a, button") && setOpen(false)}>
         {viewer ? (
           <>
             <Link className="nav-item" href="/feed">
