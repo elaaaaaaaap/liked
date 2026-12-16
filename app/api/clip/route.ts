@@ -1,5 +1,6 @@
 import { addLike, userByClipToken } from "@/lib/server/data";
 import { fail, handleError, json } from "@/lib/server/http";
+import { googlePlace, isGooglePlaceLink } from "@/lib/server/google";
 import { parsePage } from "@/lib/unfurl";
 
 const MAX_HTML = 1_500_000;
@@ -17,6 +18,8 @@ function withCors(res: Response) {
   for (const [k, v] of Object.entries(CORS)) res.headers.set(k, v);
   return res;
 }
+
+export const maxDuration = 30;
 
 export function OPTIONS() {
   return new Response(null, { status: 204, headers: CORS });
@@ -47,7 +50,8 @@ export async function POST(req: Request) {
     }
     if (page.protocol !== "http:" && page.protocol !== "https:") return withCors(fail("Only web pages can be saved."));
     const html = typeof data.html === "string" ? data.html : "";
-    return withCors(json(await addLike(user.id, parsePage(html, page))));
+    const place = isGooglePlaceLink(page.href) ? await googlePlace(page.href, html).catch(() => null) : null;
+    return withCors(json(await addLike(user.id, place ?? parsePage(html, page))));
   } catch (e) {
     return withCors(handleError(e));
   }

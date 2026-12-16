@@ -1,5 +1,6 @@
 import { addLike, likesFor } from "@/lib/server/data";
 import { authed, body, fail, json } from "@/lib/server/http";
+import { googlePlace, isGooglePlaceLink } from "@/lib/server/google";
 import { unfurl, UnfurlError } from "@/lib/unfurl";
 
 export const maxDuration = 30;
@@ -8,7 +9,10 @@ export const POST = authed(async (user, req) => {
   const { url } = await body<{ url: string }>(req);
   if (typeof url !== "string" || !url.trim()) return fail("Paste a link first.");
   try {
-    return json(await addLike(user.id, await unfurl(url.trim())));
+    const link = url.trim();
+    // Google Maps / Google Hotels links: read the place, not Google's page.
+    const place = isGooglePlaceLink(link) ? await googlePlace(link).catch(() => null) : null;
+    return json(await addLike(user.id, place ?? (await unfurl(link))));
   } catch (e) {
     if (e instanceof UnfurlError) return fail(e.message, 422);
     throw e;

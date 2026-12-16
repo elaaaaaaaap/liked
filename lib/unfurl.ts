@@ -62,12 +62,12 @@ export async function assertPublic(url: URL) {
   }
 }
 
-async function fetchHtml(start: URL): Promise<{ html: string; finalUrl: URL }> {
+export async function fetchHtml(start: URL, extraHeaders: Record<string, string> = {}): Promise<{ html: string; finalUrl: URL }> {
   let url = start;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     await assertPublic(url);
     const res = await fetch(url, {
-      headers: HEADERS,
+      headers: { ...HEADERS, ...extraHeaders },
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
