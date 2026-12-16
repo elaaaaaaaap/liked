@@ -2052,3 +2052,47 @@ kbd {
     margin-bottom: 40px;
   }
 }
+
+/* From Instagram */
+.ig-mark {
+  position: absolute;
+  z-index: 1;
+  left: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: #111;
+  color: #fff;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.card-badge ~ .ig-mark {
+  bottom: 44px;
+}
+
+/* Post to Liked, on the feed */
+.composer {
+  margin-bottom: 48px;
+}
+
+.composer-title {
+  margin: 0 0 12px;
+  font-family: var(--serif);
+  font-size: 22px;
+}
+
+.composer-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.composer-form {
+  max-width: none;
+}

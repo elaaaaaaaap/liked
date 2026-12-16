@@ -6,6 +6,8 @@ import type { FeedPost } from "@/lib/feed";
 import { uncropped } from "@/lib/imageUrl";
 import { DONE_LABEL, hasTick } from "@/lib/types";
 import { Avatar } from "./Avatar";
+import { InstagramMark, isInstagram } from "./InstagramMark";
+import { PostComposer } from "./PostComposer";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
 
@@ -75,8 +77,18 @@ export function FeedView({ initial, me, savedUrls }: { initial: { posts: FeedPos
       });
   }
 
+  // After posting, fetch the newest posts so yours shows at the top.
+  async function refresh() {
+    const res = await fetch("/api/feed").catch(() => null);
+    if (!res?.ok) return;
+    const data = (await res.json()) as { posts: FeedPost[]; next: number | null };
+    setPosts(data.posts);
+    setNext(data.next);
+  }
+
   return (
     <div className="feed">
+      <PostComposer onPosted={refresh} />
       <header className="view-head">
         <h1 className="view-title">Feed</h1>
       </header>
@@ -155,6 +167,7 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
           </>
         )}
         {current.score != null && <span className="card-score post-score">{current.score.toFixed(1)}</span>}
+        {isInstagram(current.url) && <InstagramMark />}
       </div>
 
       <div className="post-body">

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { DONE_LABEL, hasTick, type Like } from "@/lib/types";
 import { uncropped } from "@/lib/imageUrl";
+import { InstagramMark, isInstagram } from "./InstagramMark";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
 
@@ -84,6 +85,7 @@ export function LinkCard({
           {like.hidden && !selectable && onEdit && (
             <span className="card-hidden" title="Hidden from your profile">Hidden</span>
           )}
+          {isInstagram(like.url) && !selectable && <InstagramMark />}
           {like.photos?.length ? (
             <Slides ids={like.photos} />
           ) : like.image && source !== "none" ? (
