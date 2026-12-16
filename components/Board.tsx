@@ -6,6 +6,9 @@ import {
   DONE_LABEL,
   FASHION_SECTIONS,
   fashionSection,
+  isTv,
+  sectionsOf,
+  subsectionOf,
   hasTick,
   rankGroup,
   rankedIn,
@@ -36,7 +39,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   const editable = owner === null;
   const [likes, setLikes] = useState(initialLikes);
   const [view, setViewState] = useState<View>("All");
-  const [section, setSection] = useState<FashionSection | null>(null);
+  const [section, setSection] = useState<string | null>(null);
   const setView = (v: View) => {
     setViewState(v);
     setSection(null);
@@ -193,13 +196,18 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     return m;
   }, [likes]);
 
+  // Fashion's sections (tops, shoes…) and Film & TV's (films, TV).
+  const sections = view !== "All" && view !== "Deleted" ? sectionsOf(view) : null;
   const sectionCounts = useMemo(() => {
-    const m = new Map<FashionSection, number>();
+    const m = new Map<string, number>();
+    if (view === "All" || view === "Deleted" || !sectionsOf(view)) return m;
     for (const l of likes)
-      if (cats(l).includes("Fashion"))
-        m.set(fashionSection(l.kind), (m.get(fashionSection(l.kind)) ?? 0) + 1);
+      if (cats(l).includes(view)) {
+        const s = subsectionOf(l, view)!;
+        m.set(s, (m.get(s) ?? 0) + 1);
+      }
     return m;
-  }, [likes]);
+  }, [likes, view]);
 
   // Score out of 10 and place for every ranked like, within its own category.
   const scores = useMemo(() => {
@@ -229,9 +237,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
           l.category === view &&
           (l.doneAt || !hasTick(view)) &&
           l.rankPos == null &&
-          (view !== "Fashion" ||
-            !section ||
-            fashionSection(l.kind) === section),
+          (!section || subsectionOf(l, view) === section),
       )
     : [];
   const sortBy = sort === "ranked" && view === "Deleted" ? "recent" : sort;
@@ -243,8 +249,8 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
         ? likes
         : likes.filter((l) => cats(l).includes(view));
   const inSection =
-    view === "Fashion" && section
-      ? inView.filter((l) => fashionSection(l.kind) === section)
+    sections && section
+      ? inView.filter((l) => subsectionOf(l, view) === section)
       : inView;
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const filtered = inSection.filter((l) => {
@@ -774,16 +780,17 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
           </p>
         )}
 
-        {view === "Fashion" && sectionCounts.size > 0 && (
-          <nav className="subnav" aria-label="Fashion sections">
+        {sections && sectionCounts.size > 0 && (
+          <nav className="subnav" aria-label={`${view} sections`}>
             <button
               className={`subnav-item ${section === null ? "is-active" : ""}`}
               aria-pressed={section === null}
               onClick={() => setSection(null)}
             >
-              All fashion<span className="subnav-count">{inView.length}</span>
+              {view === "Fashion" ? "All fashion" : "All"}
+              <span className="subnav-count">{inView.length}</span>
             </button>
-            {FASHION_SECTIONS.filter((s) => sectionCounts.has(s)).map((s) => (
+            {sections.filter((s) => sectionCounts.has(s)).map((s) => (
               <button
                 key={s}
                 className={`subnav-item ${section === s ? "is-active" : ""}`}
@@ -1179,6 +1186,15 @@ function EditDialog({
             })}
           </div>
         </div>
+        {cats(draft).includes("Film & TV") && (
+          <label className="field">
+            <span>Film or TV</span>
+            <select value={isTv(draft.kind) ? "TV show" : "Film"} onChange={(e) => setDraft({ ...draft, kind: e.target.value })}>
+              <option>Film</option>
+              <option>TV show</option>
+            </select>
+          </label>
+        )}
         {cats(draft).includes("Fashion") && (
           <label className="field">
             <span>Section</span>

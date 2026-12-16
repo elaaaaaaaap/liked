@@ -129,7 +129,7 @@ export const DONE_LABEL: Record<Category, { label: string; todo: string; color: 
  * or for fashion its section (tops against tops, shoes against shoes).
  */
 export function rankGroup(l: Pick<Like, "category" | "kind">): string {
-  return l.category === "Fashion" ? fashionSection(l.kind) : l.category;
+  return subsectionOf(l) ?? l.category;
 }
 
 /** Ranked likes in a group, best first. */
@@ -154,3 +154,19 @@ export function positionBetween(better: number | null, worse: number | null): nu
 /** Categories with no tick (no "seen / to see"): everything in them is simply liked. */
 export const NO_TICK: readonly Category[] = ["Art"];
 export const hasTick = (c: Category) => !NO_TICK.includes(c);
+
+/** Film & TV splits into films and TV, the way Fashion splits into sections. */
+export const FILM_SECTIONS = ["Films", "TV"] as const;
+export const isTv = (kind: string | null) => /\b(tv|show|series|season|docuseries|miniseries)\b/i.test(kind ?? "");
+
+/** The sections a category is split into, if any. */
+export function sectionsOf(category: Category | string): readonly string[] | null {
+  return category === "Fashion" ? FASHION_SECTIONS : category === "Film & TV" ? FILM_SECTIONS : null;
+}
+
+/** Which section of its category a like is in (tops, shoes… films, TV); null when the category has none. */
+export function subsectionOf(l: Pick<Like, "category" | "kind">, category: Category | string = l.category): string | null {
+  if (category === "Fashion") return fashionSection(l.kind);
+  if (category === "Film & TV") return isTv(l.kind) ? "TV" : "Films";
+  return null;
+}
