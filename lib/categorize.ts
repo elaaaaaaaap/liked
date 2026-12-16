@@ -25,6 +25,7 @@ interface Result {
 const DOMAINS: Record<Exclude<Category, "Other">, string[]> = {
   Art: ["artsy.net", "artnet.com", "saatchiart.com", "artfinder.com", "singulart.com", "christies.com", "sothebys.com", "phillips.com", "bonhams.com", "tate.org.uk", "moma.org", "metmuseum.org", "guggenheim.org", "whitney.org", "gagosian.com", "whitecube.com", "hauserwirth.com", "davidzwirner.com", "pacegallery.com", "lissongallery.com", "victoria-miro.com", "serpentinegalleries.org", "royalacademy.org.uk", "nationalgallery.org.uk", "louvre.fr", "centrepompidou.fr", "partnershipeditions.com", "uprisetart.com", "uprise.art", "kingandmcgaw.com", "eyestorm.com", "avantarte.com", "1stdibs.com/art", "wikiart.org"],
   Podcasts: ["podcasts.apple.com", "open.spotify.com/show", "open.spotify.com/episode", "pocketcasts.com", "pca.st", "overcast.fm", "podcasts.google.com", "castbox.fm", "podbean.com", "acast.com", "shows.acast.com", "simplecast.com", "buzzsprout.com", "transistor.fm", "podchaser.com", "listennotes.com"],
+  Wellness: ["moonjuice.com", "ritual.com", "drinkag1.com", "athleticgreens.com", "seed.com", "wildnutrition.com", "hum.com", "humnutrition.com", "thenueco.com", "artah.co", "symprove.com", "vitalproteins.com", "bioniq.com", "therabody.com", "hyperice.com", "ouraring.com", "whoop.com", "eightsleep.com", "classpass.com", "barrys.com", "psyclelondon.com", "1rebel.com", "equinox.com", "aloyoga.com/pages/alo-moves", "calm.com", "headspace.com", "drstolbergs.com", "doctorstolberg.com", "lumity.co.uk", "furtherfood.com", "beekeepersnaturals.com", "sakara.com", "thirdspace.london", "akt.com", "frame.co.uk", "bodyism.com", "sunlighten.com", "highersauna.com"],
   Pantry: ["ocado.com", "waitrose.com", "sainsburys.co.uk", "tesco.com", "wholefoodsmarket.com", "traderjoes.com", "erewhonmarket.com", "thrivemarket.com", "goldbelly.com", "fortnumandmason.com", "eataly.com", "nealsyarddairy.co.uk", "brindisa.com", "souschef.co.uk", "graza.co", "brightland.co", "fishwife.com", "omsom.com", "flybyjing.com", "diasporaco.com", "momofuku.com", "fly-by-jing.com", "mouth.com", "frenchyscafe.com", "laurelandoak.com", "pollen-bakery.com", "drinkolipop.com", "drinkpoppi.com", "partakefoods.com", "sightglasscoffee.com", "bluebottlecoffee.com", "workshopcoffee.com", "squaremilecoffee.com", "postcardteas.com", "jingtea.com", "rococochocolates.com", "pump-street.com", "pumpstreetchocolate.com", "valrhona.com", "laduree.com", "laduree.fr"],
   "Film & TV": ["imdb.com", "letterboxd.com", "boxd.it", "netflix.com", "rottentomatoes.com", "themoviedb.org", "mubi.com", "primevideo.com", "disneyplus.com", "max.com", "hbo.com", "tv.apple.com", "hulu.com", "criterion.com", "justwatch.com", "a24films.com"],
   Books: ["goodreads.com", "thestorygraph.com", "app.thestorygraph.com", "bookshop.org", "uk.bookshop.org", "waterstones.com", "penguinrandomhouse.com", "penguin.co.uk", "barnesandnoble.com", "books.google.com", "blackwells.co.uk", "faber.co.uk", "harpercollins.com", "simonandschuster.com", "audible.com", "audible.co.uk"],
@@ -185,6 +186,14 @@ const KINDS: Partial<Record<Category, [string, string[]][]>> = {
     ["Episode", ["episode"]],
     ["Podcast", ["podcast", "show"]],
   ],
+  Wellness: [
+    ["Supplement", ["supplement", "vitamin", "magnesium", "collagen", "probiotic", "adaptogen", "capsules", "greens powder", "electrolytes"]],
+    ["Tea", ["herbal tea", "tea", "tisane", "infusion"]],
+    ["Class", ["pilates", "yoga", "reformer", "barre", "spin class", "hiit", "membership", "studio"]],
+    ["Spa", ["spa", "sauna", "massage", "facial", "bathhouse", "cold plunge", "treatment"]],
+    ["Device", ["massage gun", "red light", "wearable", "tracker", "sleep mask", "acupressure"]],
+    ["App", ["meditation app", "meditation", "breathwork"]],
+  ],
   Pantry: [
     ["Olive oil", ["olive oil", "extra virgin"]],
     ["Coffee", ["coffee", "espresso", "beans"]],
@@ -239,6 +248,7 @@ const HINTS: Partial<Record<Category, string[]>> = {
   Home: ["furniture", "homeware", "homewares", "interiors", "home decor", "home décor", "living room", "bedroom", "kitchen"],
   Art: ["artist", "gallery", "exhibition", "edition of", "signed", "canvas", "curated", "artwork"],
   Podcasts: ["podcast", "episode", "listen", "hosted by", "subscribe"],
+  Wellness: ["wellness", "wellbeing", "well-being", "supplement", "nutrition", "gut health", "sleep", "stress", "mindfulness", "recovery", "holistic"],
   Pantry: ["pantry", "ingredients", "grocery", "groceries", "gourmet", "nutrition", "allergens", "best before", "store in a cool"],
   "Film & TV": ["trailer", "directed by", "starring", "cast", "streaming", "watch now", "cinema"],
   Books: ["author", "isbn", "publisher", "pages", "read", "chapter", "fiction", "non-fiction"],
