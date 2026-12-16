@@ -1,6 +1,7 @@
 import { addLike, userByClipToken } from "@/lib/server/data";
 import { fail, handleError, json } from "@/lib/server/http";
 import { googlePlace, isGooglePlaceLink } from "@/lib/server/google";
+import { instagramLike, isInstagramLink } from "@/lib/server/instagram";
 import { parsePage } from "@/lib/unfurl";
 
 const MAX_HTML = 1_500_000;
@@ -50,7 +51,11 @@ export async function POST(req: Request) {
     }
     if (page.protocol !== "http:" && page.protocol !== "https:") return withCors(fail("Only web pages can be saved."));
     const html = typeof data.html === "string" ? data.html : "";
-    const place = isGooglePlaceLink(page.href) ? await googlePlace(page.href, html).catch(() => null) : null;
+    const place = isGooglePlaceLink(page.href)
+      ? await googlePlace(page.href, html).catch(() => null)
+      : isInstagramLink(page.href)
+        ? await instagramLike(user.id, page.href, html).catch(() => null)
+        : null;
     return withCors(json(await addLike(user.id, place ?? parsePage(html, page))));
   } catch (e) {
     return withCors(handleError(e));

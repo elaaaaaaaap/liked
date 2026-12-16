@@ -320,3 +320,11 @@ export async function photoData(id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   return (await one<{ data: string }>("select data from photos where id = $1", [id]))?.data ?? null;
 }
+
+/** Keeps a copy of a picture (for sites whose picture links expire). Returns its id. */
+export async function savePhoto(userId: string, dataUrl: string): Promise<string> {
+  if (!PHOTO.test(dataUrl) || dataUrl.length > 1_500_000) throw new Error("bad photo");
+  const id = randomUUID();
+  await query("insert into photos (id, user_id, data) values ($1, $2, $3)", [id, userId, dataUrl]);
+  return id;
+}
