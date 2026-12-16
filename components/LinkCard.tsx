@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { DONE_LABEL, hasTick, type Like } from "@/lib/types";
+import { uncropped } from "@/lib/imageUrl";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
 
@@ -41,6 +42,7 @@ export function LinkCard({
   const [source, setSource] = useState<"direct" | "proxy" | "none">(
     like.image ? "direct" : "none",
   );
+  const [wide, setWide] = useState(false);
   const meta = subtitle(like);
   const tick = DONE_LABEL[like.category] ?? DONE_LABEL.Other;
   const done = !!like.doneAt;
@@ -87,10 +89,16 @@ export function LinkCard({
           ) : like.image && source !== "none" ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={source === "direct" ? like.image : proxied(like.image)}
+              src={source === "direct" ? uncropped(like.image)! : proxied(uncropped(like.image)!)}
               alt=""
               loading="lazy"
               referrerPolicy="no-referrer"
+              className={wide ? "is-wide" : undefined}
+              onLoad={(e) => {
+                // A wide picture (a banner, a room shot) shows whole rather than cut down to a sliver.
+                const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+                setWide(w / Math.max(1, h) > 1.25);
+              }}
               onError={() => setSource(source === "direct" ? "proxy" : "none")}
             />
           ) : (

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { positionBetween, rankGroup, type Like } from "@/lib/types";
+import { uncropped } from "@/lib/imageUrl";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
 
@@ -124,7 +125,7 @@ function RankOption({ like, onPick }: { like: Like; onPick: () => void }) {
         {like.image && source !== "none" ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={source === "direct" ? like.image : proxied(like.image)}
+            src={source === "direct" ? uncropped(like.image)! : proxied(uncropped(like.image)!)}
             alt=""
             referrerPolicy="no-referrer"
             onError={() => setSource(source === "direct" ? "proxy" : "none")}

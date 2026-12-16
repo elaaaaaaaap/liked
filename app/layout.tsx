@@ -13,6 +13,8 @@ const sans = Jost({ subsets: ["latin"], weight: ["300", "400", "500"], variable:
 export const metadata: Metadata = {
   title: "Liked.",
   description: "Everything you like, in one place.",
+  appleWebApp: { capable: true, title: "Liked", statusBarStyle: "default" },
+  icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

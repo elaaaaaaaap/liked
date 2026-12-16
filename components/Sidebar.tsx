@@ -23,6 +23,9 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
       <div className="sidebar-foot">
         {viewer ? (
           <>
+            <Link className="nav-item" href="/feed">
+              <span>Feed</span>
+            </Link>
             <Link className="nav-item" href="/">
               <span>My likes</span>
             </Link>
@@ -32,6 +35,9 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
             <a className="nav-item" href="/api/backup?format=csv" download>
               <span>Download backup</span>
             </a>
+            <Link className="nav-item" href="/invite">
+              <span>Invite family &amp; friends</span>
+            </Link>
             <Link className="nav-item" href="/people">
               <span>People</span>
               {viewer.pendingRequests > 0 && <span className="nav-badge">{viewer.pendingRequests}</span>}

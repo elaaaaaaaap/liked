@@ -1,8 +1,7 @@
-import { addLike, userByClipToken } from "@/lib/server/data";
+import { userByClipToken } from "@/lib/server/data";
 import { fail, handleError, json } from "@/lib/server/http";
-import { googlePlace, isGooglePlaceLink } from "@/lib/server/google";
-import { instagramLike, isInstagramLink } from "@/lib/server/instagram";
-import { parsePage } from "@/lib/unfurl";
+import { saveLink } from "@/lib/server/save";
+import { UnfurlError } from "@/lib/unfurl";
 
 const MAX_HTML = 1_500_000;
 
@@ -33,7 +32,9 @@ export function OPTIONS() {
 export async function POST(req: Request) {
   try {
     // Sent as text/plain so browsers don't need to ask permission first.
-    const raw = await req.text();
+    let raw = await req.text();
+    // The phone shortcut may send its link with the text shared alongside it ("Look at this https://…").
+    if (!raw.trim().startsWith("{")) raw = JSON.stringify({ token: new URL(req.url).searchParams.get("token"), url: raw.match(/https?:\/\/\S+/)?.[0] });
     if (raw.length > MAX_HTML + 10_000) return withCors(fail("That page was too big to read."));
     let data: { token?: unknown; url?: unknown; html?: unknown };
     try {
@@ -50,14 +51,11 @@ export async function POST(req: Request) {
       return withCors(fail("That page has no address we can save."));
     }
     if (page.protocol !== "http:" && page.protocol !== "https:") return withCors(fail("Only web pages can be saved."));
+    // From the button: the page as the browser saw it. From the phone shortcut: just the link.
     const html = typeof data.html === "string" ? data.html : "";
-    const place = isGooglePlaceLink(page.href)
-      ? await googlePlace(page.href, html).catch(() => null)
-      : isInstagramLink(page.href)
-        ? await instagramLike(user.id, page.href, html).catch(() => null)
-        : null;
-    return withCors(json(await addLike(user.id, place ?? parsePage(html, page))));
+    return withCors(json(await saveLink(user.id, page.href, html)));
   } catch (e) {
+    if (e instanceof UnfurlError) return withCors(fail(e.message, 422));
     return withCors(handleError(e));
   }
 }

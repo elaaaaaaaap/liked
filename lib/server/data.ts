@@ -1,4 +1,7 @@
 import "server-only";
+import { uncropped } from "@/lib/imageUrl";
+import type { FeedPost } from "@/lib/feed";
+import { rankGroup, rankedIn, scoreAt } from "@/lib/types";
 import { randomBytes, randomUUID } from "node:crypto";
 import { CATEGORIES, type Category, type Like, type LinkPreview } from "../types";
 import { one, query } from "./db";
@@ -89,6 +92,7 @@ export async function allLikesFor(userId: string): Promise<Like[]> {
 }
 
 export async function addLike(userId: string, p: LinkPreview): Promise<Like> {
+  p = { ...p, image: uncropped(p.image), images: (p.images ?? []).map((x) => uncropped(x) ?? x) };
   const row = await one(
     `insert into likes (id, user_id, url, title, image, images, description, site, category, kind, brand, location, price)
      values ($1, $2, $3, $4, $5, $13, $6, $7, $8, $9, $10, $11, $12)
@@ -327,4 +331,93 @@ export async function savePhoto(userId: string, dataUrl: string): Promise<string
   const id = randomUUID();
   await query("insert into photos (id, user_id, data) values ($1, $2, $3)", [id, userId, dataUrl]);
   return id;
+}
+
+/** People whose likes you can see: you, and everyone who accepted your follow. */
+const VISIBLE_TO = `(l.user_id = $1 or l.user_id in (select following_id from follows where follower_id = $1 and status = 'accepted'))`;
+
+/**
+ * The feed: what you and the people you follow added or ticked, newest first.
+ * Lots added at once (a Goodreads import) becomes one post you can swipe through.
+ */
+export async function feedFor(viewerId: string, before?: number): Promise<{ posts: FeedPost[]; next: number | null }> {
+  const rows = await query<Record<string, unknown>>(
+    `select ${LIKE_COLUMNS.split(", ").map((c) => `l.${c}`).join(", ")}, l.user_id, u.username, u.name as user_name, u.avatar_v,
+       extract(epoch from greatest(l.created_at, coalesce(l.done_at, l.created_at))) * 1000 as at,
+       (l.done_at is not null and l.done_at > l.created_at + interval '2 minutes') as ticked_later
+     from likes l join users u on u.id = l.user_id
+     where l.deleted_at is null and not l.hidden and ${VISIBLE_TO}
+       and greatest(l.created_at, coalesce(l.done_at, l.created_at)) < to_timestamp($2 / 1000.0)
+     order by at desc
+     limit 300`,
+    [viewerId, before ?? Date.now() + 60_000],
+  );
+  if (!rows.length) return { posts: [], next: null };
+
+  // Scores, from each person's own rankings.
+  const owners = [...new Set(rows.map((r) => r.user_id as string))];
+  const ranked = await query<Record<string, unknown>>(
+    `select ${LIKE_COLUMNS} , user_id from likes where user_id = any(string_to_array($1::text, ',')) and rank_pos is not null and deleted_at is null`,
+    [owners.join(",")],
+  );
+  const score = new Map<string, number>();
+  for (const owner of owners) {
+    const mine = ranked.filter((r) => r.user_id === owner).map(toLike);
+    for (const group of new Set(mine.map(rankGroup))) {
+      const list = rankedIn(mine, group);
+      list.forEach((l, i) => score.set(l.id, scoreAt(i, list.length)));
+    }
+  }
+
+  const posts: FeedPost[] = [];
+  let last = 0;
+  for (const r of rows) {
+    const like = { ...toLike(r), score: score.get(r.id as string) ?? null };
+    const at = Number(r.at);
+    const action = r.ticked_later ? "ticked" : "added";
+    const prev = posts[posts.length - 1];
+    // Same person, same kind of thing, same action, within half an hour: one post.
+    if (prev && prev.user.username === r.username && prev.action === action && prev.likes[0].category === like.category && prev.at - at < 30 * 60_000 && prev.likes.length < 50) {
+      prev.likes.push(like);
+    } else {
+      if (posts.length === 20) break;
+      posts.push({
+        key: `${r.user_id}-${like.id}-${action}`,
+        user: { username: r.username as string, name: r.user_name as string, avatarV: r.avatar_v == null ? null : Number(r.avatar_v) },
+        action,
+        at,
+        likes: [like],
+      });
+    }
+    last = at;
+  }
+  const more = rows.length === 300 || posts.length === 20;
+  return { posts, next: more ? last : null };
+}
+
+/** Saves a copy of something from the feed into your own Liked. */
+export async function saveFromFeed(viewerId: string, likeId: string): Promise<Like | null> {
+  const row = await one<Record<string, unknown>>(
+    `select ${LIKE_COLUMNS.split(", ").map((c) => `l.${c}`).join(", ")} from likes l where l.id = $2 and l.deleted_at is null and not l.hidden and ${VISIBLE_TO}`,
+    [viewerId, likeId],
+  );
+  if (!row) return null;
+  const l = toLike(row);
+  return addLike(viewerId, {
+    url: l.url,
+    title: l.title,
+    image: l.image,
+    images: l.images ?? [],
+    description: l.description ?? null,
+    site: l.site,
+    category: l.category,
+    kind: l.kind,
+    brand: l.brand,
+    location: l.location,
+    price: l.price,
+  });
+}
+
+export async function hasEmail(userId: string) {
+  return !!(await one<{ email: string | null }>("select email from users where id = $1", [userId]))?.email;
 }

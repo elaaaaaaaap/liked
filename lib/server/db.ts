@@ -49,6 +49,13 @@ create table if not exists photos (
 alter table users add column if not exists clip_token text;
 alter table users add column if not exists avatar text;
 alter table users add column if not exists avatar_v double precision;
+alter table users add column if not exists email text;
+create unique index if not exists users_email on users (lower(email)) where email is not null;
+create table if not exists password_resets (
+  token_hash text primary key,
+  user_id text not null references users(id) on delete cascade,
+  expires_at timestamptz not null
+);
 create index if not exists likes_user_created on likes (user_id, created_at desc);
 create table if not exists follows (
   follower_id text not null references users(id) on delete cascade,

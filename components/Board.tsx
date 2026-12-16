@@ -405,7 +405,9 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     const mode =
       view === "Books"
         ? "books"
-        : view === "Places"
+        : view === "Film & TV"
+          ? "films"
+          : view === "Places"
           ? "places"
           : view === "Restaurants"
             ? "venues?type=restaurants&"
@@ -433,7 +435,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
         )
           .then((r) => (r.ok ? r.json() : []))
           .then((hits: BookHit[] | PlaceHit[]) => {
-            if (mode === "books") setBooks(hits as BookHit[]);
+            if (mode === "books" || mode === "films") setBooks(hits as BookHit[]);
             else setPlaces(hits as PlaceHit[]);
             setBooksLoading(false);
           })
@@ -454,7 +456,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     setBooksLoading(false);
     setError(null);
     try {
-      const res = await fetch("/api/books", {
+      const res = await fetch(view === "Film & TV" ? "/api/films" : "/api/books", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(b),
@@ -463,7 +465,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
       if ("error" in data) throw new Error(data.error);
       setLikes((prev) => [data, ...prev.filter((l) => l.id !== data.id)]);
       setUrl("");
-      if (view !== "All" && view !== "Books") setView("Books");
+      if (view !== "All" && view !== "Books" && view !== "Film & TV") setView("Books");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t add that book.");
     } finally {
@@ -563,7 +565,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               className="paste"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (view === "Books" && !isLink(url)) {
+                if ((view === "Books" || view === "Film & TV") && !isLink(url)) {
                   if (books?.length) addBook(books[0]);
                 } else if (searchesNames && !isLink(url)) {
                   if (places?.length) addPlace(places[0]);
@@ -579,6 +581,8 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 placeholder={
                   view === "Books"
                     ? "Paste a link — or type a book’s name"
+                    : view === "Film & TV"
+                      ? "Search a film or show — or paste a link"
                     : view === "Places"
                       ? "Search a town, city or spot — or paste a link"
                       : view === "Restaurants"
@@ -646,14 +650,14 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                     ))}
                 </div>
               )}
-              {view === "Books" && (books || booksLoading) && (
-                <div className="booklist" role="listbox" aria-label="Books">
+              {(view === "Books" || view === "Film & TV") && (books || booksLoading) && (
+                <div className="booklist" role="listbox" aria-label={view}>
                   {booksLoading && (
-                    <p className="booklist-empty">Searching books…</p>
+                    <p className="booklist-empty">{view === "Books" ? "Searching books…" : "Searching films and shows…"}</p>
                   )}
                   {!booksLoading && books?.length === 0 && (
                     <p className="booklist-empty">
-                      No books found. Paste a link instead.
+                      Nothing found. Paste a link instead.
                     </p>
                   )}
                   {!booksLoading &&
@@ -679,7 +683,7 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                         <span className="book-text">
                           <span className="book-title">{b.title}</span>
                           <span className="book-meta">
-                            {[b.author, b.year].filter(Boolean).join(" · ")}
+                            {[(b as { kind?: string }).kind, b.author, b.year].filter(Boolean).join(" · ")}
                           </span>
                         </span>
                         <span className="book-add">Add</span>

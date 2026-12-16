@@ -55,20 +55,77 @@ async function startSession(userId: string) {
   });
 }
 
-export async function signUp(username: string, name: string, password: string): Promise<User> {
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function cleanEmail(raw: unknown): string | null {
+  const e = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  return e.length <= 254 && EMAIL.test(e) ? e : null;
+}
+
+export async function signUp(username: string, name: string, password: string, rawEmail: unknown, invitedBy?: string): Promise<User> {
   const u = validateUsername(username);
   if (!u) throw new AuthError("Usernames are 3–24 letters, numbers, dots or underscores.");
+  const email = cleanEmail(rawEmail);
+  if (!email) throw new AuthError("Add your email, so you can reset your password if you forget it.");
   if (password.length < 8) throw new AuthError("Use at least 8 characters for your password.");
   if (await one("select 1 from users where username = $1", [u])) throw new AuthError("That username is taken.");
+  if (await one("select 1 from users where lower(email) = $1", [email])) throw new AuthError("There’s already an account with that email. Try signing in.");
   const user: User = { id: randomUUID(), username: u, name: name.trim().slice(0, 60) || u };
-  await query("insert into users (id, username, name, password_hash) values ($1, $2, $3, $4)", [user.id, user.username, user.name, await hashPassword(password)]);
+  await query("insert into users (id, username, name, password_hash, email) values ($1, $2, $3, $4, $5)", [user.id, user.username, user.name, await hashPassword(password), email]);
+  // Joined from someone's invite link: you follow each other straight away.
+  const inviter = invitedBy ? await one<{ id: string }>("select id from users where username = $1", [invitedBy.toLowerCase()]) : null;
+  if (inviter && inviter.id !== user.id) {
+    await query(
+      "insert into follows (follower_id, following_id, status) values ($1, $2, 'accepted'), ($2, $1, 'accepted') on conflict (follower_id, following_id) do update set status = 'accepted'",
+      [user.id, inviter.id],
+    );
+  }
   await startSession(user.id);
   return user;
 }
 
+export async function setEmail(userId: string, rawEmail: unknown) {
+  const email = cleanEmail(rawEmail);
+  if (!email) throw new AuthError("That doesn’t look like an email address.");
+  const taken = await one<{ id: string }>("select id from users where lower(email) = $1", [email]);
+  if (taken && taken.id !== userId) throw new AuthError("Another account already uses that email.");
+  await query("update users set email = $2 where id = $1", [userId, email]);
+  return email;
+}
+
+/** Starts a password reset: returns a one-time token (valid for an hour) and where to send it. */
+export async function startReset(rawEmail: unknown): Promise<{ token: string; email: string; name: string } | null> {
+  const email = cleanEmail(rawEmail);
+  if (!email) return null;
+  const user = await one<{ id: string; name: string }>("select id, name from users where lower(email) = $1", [email]);
+  if (!user) return null;
+  const token = randomBytes(32).toString("base64url");
+  await query("delete from password_resets where user_id = $1 or expires_at < now()", [user.id]);
+  await query("insert into password_resets (token_hash, user_id, expires_at) values ($1, $2, now() + interval '1 hour')", [hashToken(token), user.id]);
+  return { token, email, name: user.name };
+}
+
+export async function finishReset(token: string, password: string): Promise<User> {
+  if (password.length < 8) throw new AuthError("Use at least 8 characters for your password.");
+  const row = await one<User>(
+    "select u.id, u.username, u.name from password_resets r join users u on u.id = r.user_id where r.token_hash = $1 and r.expires_at > now()",
+    [hashToken(token)],
+  );
+  if (!row) throw new AuthError("That reset link has expired. Ask for a new one.");
+  await query("update users set password_hash = $2 where id = $1", [row.id, await hashPassword(password)]);
+  await query("delete from password_resets where user_id = $1", [row.id]);
+  await query("delete from sessions where user_id = $1", [row.id]);
+  await startSession(row.id);
+  return row;
+}
+
 export async function logIn(username: string, password: string): Promise<User> {
   const u = username.trim().toLowerCase().replace(/^@/, "");
-  const row = await one<User & { password_hash: string }>("select id, username, name, avatar_v as \"avatarV\", password_hash from users where username = $1", [u]);
+  // Sign in with your username or your email.
+  const row = await one<User & { password_hash: string }>(
+    "select id, username, name, avatar_v as \"avatarV\", password_hash from users where username = $1 or lower(email) = $1",
+    [u],
+  );
   if (!row || !(await verifyPassword(password, row.password_hash))) throw new AuthError("Wrong username or password.");
   await startSession(row.id);
   return { id: row.id, username: row.username, name: row.name };
