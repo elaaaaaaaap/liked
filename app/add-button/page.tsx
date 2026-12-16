@@ -1,7 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AddButton } from "@/components/AddButton";
-import { CopyBox } from "@/components/CopyBox";
 import { Sidebar } from "@/components/Sidebar";
 import { bookmarkletHref } from "@/lib/bookmarklet";
 import { clipToken } from "@/lib/server/data";
@@ -16,8 +15,7 @@ export default async function AddButtonPage() {
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "liked-two.vercel.app";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const origin = `${proto}://${host}`;
-  const token = await clipToken(me.id);
-  const href = bookmarkletHref(origin, token);
+  const href = bookmarkletHref(origin, await clipToken(me.id));
   return (
     <div className="shell">
       <Sidebar viewer={me} />
@@ -52,31 +50,33 @@ export default async function AddButtonPage() {
           </p>
           <h3 className="prose-sub">Android: share straight to Liked</h3>
           <p>Once Liked is on your home screen, it appears in the Share menu. In any app, tap Share and choose Liked.</p>
-          <h3 className="prose-sub">iPhone: make a “Liked” share shortcut (about 2 minutes, once)</h3>
+          <h3 className="prose-sub">iPhone: make a “Liked” share shortcut (2 minutes, once)</h3>
+          <p>First, sign in to Liked in <strong>Safari</strong> on your iPhone (the shortcut uses that sign-in). Then:</p>
           <ol className="steps">
-            <li>Open the <strong>Shortcuts</strong> app, tap <strong>+</strong>, and name the shortcut <em>Liked</em>.</li>
             <li>
-              Tap the <strong>ⓘ</strong> at the bottom and turn on <em>Show in Share Sheet</em>. Back in the shortcut, tap the blue
-              word after <em>Receive</em> and leave only <em>URLs</em> and <em>Safari web pages</em> ticked.
+              Open the <strong>Shortcuts</strong> app, tap <strong>+</strong> (top right). Tap the name at the top, choose{" "}
+              <em>Rename</em>, and call it <em>Liked</em>.
             </li>
             <li>
-              Add the action <strong>Get Contents of URL</strong>. Set the address to <code>{origin}/api/clip</code>, tap{" "}
-              <em>Show More</em>, set Method to <strong>POST</strong> and Request Body to <strong>JSON</strong>.
+              Tap the name again, choose <em>Details</em> (or tap ⓘ at the bottom), turn on <strong>Show in Share Sheet</strong>,
+              then tap Done.
             </li>
             <li>
-              Add two fields to the body, both <em>Text</em>: <code>token</code> with your phone key below, and <code>url</code> set
-              to <em>Shortcut Input</em> (pick it from the variables above the keyboard).
+              Tap <em>Search Actions</em>, find <strong>URL Encode</strong> and tap it. It should say <em>URL Encode Shortcut Input</em>
+              (if it says something else, tap that blue word and pick <em>Shortcut Input</em>).
             </li>
             <li>
-              Add the action <strong>Show Notification</strong> and type <em>Saved to Liked</em>. Done: now, in Safari or any app,
-              tap Share, then <em>Liked</em>.
+              Search for <strong>Open URLs</strong> and tap it. Tap its blue <em>URL</em> box and type{" "}
+              <code>{origin}/share?url=</code> then, straight after the <code>=</code>, tap <em>URL Encoded Text</em> in the bar
+              above the keyboard.
             </li>
+            <li>Tap Done. Now in Safari, or any app with a Share button: tap Share, scroll the apps along, then tap <strong>Liked</strong>.</li>
           </ol>
-          <CopyBox label="Your phone key" value={token} secret />
           <p className="muted">
-            Your phone key works like the button: it’s private to your account, so don’t share it. Instagram is the one app this
-            can’t read, because Instagram hides its pages from anything that isn’t signed in. For those, use the button in Chrome
-            on a computer.
+            Liked opens for a second and says “Saved to Liked”. If it asks you to sign in, sign in once in Safari and try again.
+            Don’t see Liked in the Share menu? Scroll to the end of the row of apps, tap <em>More</em>, and add it. Instagram is
+            the one app this can’t read, because Instagram hides its pages from anything that isn’t signed in. For those, use the
+            button in Chrome on a computer.
           </p>
         </div>
       </main>
