@@ -1,13 +1,12 @@
 import { notFound, redirect } from "next/navigation";
 import { Board } from "@/components/Board";
 import { FollowButton } from "@/components/FollowButton";
+import { ProfileHead } from "@/components/ProfileHead";
 import { Sidebar } from "@/components/Sidebar";
 import { canView, counts, likesFor, relation, userByUsername } from "@/lib/server/data";
 import { viewer } from "@/lib/server/viewer";
 
 export const dynamic = "force-dynamic";
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default async function Profile({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
@@ -17,15 +16,9 @@ export default async function Profile({ params }: { params: Promise<{ username: 
 
   const [rel, stats] = await Promise.all([relation(me?.id ?? null, person.id), counts(person.id)]);
   const header = (
-    <div className="profile-head">
-      <div>
-        <p className="profile-name">{person.name}</p>
-        <p className="profile-meta">
-          @{person.username} · {plural(stats.likes, "like")} · {plural(stats.followers, "follower")} · {stats.following} following
-        </p>
-      </div>
+    <ProfileHead person={person} stats={stats}>
       {me && <FollowButton username={person.username} initial={rel} />}
-    </div>
+    </ProfileHead>
   );
 
   if (await canView(me?.id ?? null, person.id)) {

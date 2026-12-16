@@ -171,7 +171,7 @@ export async function clipToken(userId: string): Promise<string> {
 }
 
 export function userByUsername(username: string) {
-  return one<User>("select id, username, name from users where username = $1", [username.toLowerCase()]);
+  return one<User>("select id, username, name, avatar_v as \"avatarV\" from users where username = $1", [username.toLowerCase()]);
 }
 
 export async function relation(viewerId: string | null, targetId: string): Promise<Relation> {
@@ -223,7 +223,7 @@ export async function removeFollower(viewerId: string, followerId: string) {
 }
 
 const PERSON = (viewer: string) => `
-  u.id, u.username, u.name,
+  u.id, u.username, u.name, u.avatar_v as "avatarV",
   case when u.id = '${viewer}' then 'self'
        when mine.status = 'accepted' then 'following'
        when mine.status = 'pending' then 'requested'
@@ -255,4 +255,20 @@ export async function people(viewerId: string) {
     query<Person>(`select ${PERSON(v)} where theirs.status = 'accepted' order by u.username`, []),
   ]);
   return { requests, following, followers };
+}
+
+const AVATAR = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+/** Saves a profile photo (already resized in the browser), or removes it with null. */
+export async function setAvatar(userId: string, dataUrl: string | null) {
+  if (dataUrl !== null && (!AVATAR.test(dataUrl) || dataUrl.length > 400_000)) throw new Error("bad avatar");
+  const row = await one<{ v: number | null }>(
+    "update users set avatar = $2, avatar_v = case when $2::text is null then null else extract(epoch from clock_timestamp()) * 1000 end where id = $1 returning avatar_v as v",
+    [userId, dataUrl],
+  );
+  return row?.v ?? null;
+}
+
+export async function avatarOf(username: string) {
+  return (await one<{ avatar: string | null }>("select avatar from users where username = $1", [username.toLowerCase()]))?.avatar ?? null;
 }

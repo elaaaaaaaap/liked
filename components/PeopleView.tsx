@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Avatar } from "./Avatar";
 
 interface Person {
   id: string;
@@ -10,6 +11,7 @@ interface Person {
   name: string;
   relation: "self" | "following" | "requested" | "none";
   followsYou: boolean;
+  avatarV?: number | null;
 }
 
 interface Lists {
@@ -116,7 +118,7 @@ function Row({ person, children }: { person: Person; children: React.ReactNode }
   return (
     <li className="person">
       <Link href={`/${person.username}`} className="person-link">
-        <span className="person-initial">{person.name.charAt(0)}</span>
+        <Avatar username={person.username} name={person.name} v={person.avatarV} size={40} />
         <span>
           <span className="person-name">{person.name}</span>
           <span className="person-handle">@{person.username}</span>

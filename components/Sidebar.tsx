@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { Avatar } from "./Avatar";
 
 export interface Viewer {
   username: string;
   name: string;
   pendingRequests: number;
+  avatarV?: number | null;
 }
 
 export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?: ReactNode }) {
@@ -44,7 +46,10 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
             >
               <span>Sign out</span>
             </button>
-            <p className="sidebar-handle">@{viewer.username}</p>
+            <Link className="sidebar-handle" href="/">
+              <Avatar username={viewer.username} name={viewer.name} v={viewer.avatarV} size={26} />
+              @{viewer.username}
+            </Link>
           </>
         ) : (
           <Link className="nav-item" href="/welcome">

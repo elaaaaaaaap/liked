@@ -12,6 +12,8 @@ export interface User {
   id: string;
   username: string;
   name: string;
+  /** Changes whenever the profile photo does; null when there isn't one. */
+  avatarV?: number | null;
 }
 
 /** Words that can't be usernames because they are pages. */
@@ -66,7 +68,7 @@ export async function signUp(username: string, name: string, password: string): 
 
 export async function logIn(username: string, password: string): Promise<User> {
   const u = username.trim().toLowerCase().replace(/^@/, "");
-  const row = await one<User & { password_hash: string }>("select id, username, name, password_hash from users where username = $1", [u]);
+  const row = await one<User & { password_hash: string }>("select id, username, name, avatar_v as \"avatarV\", password_hash from users where username = $1", [u]);
   if (!row || !(await verifyPassword(password, row.password_hash))) throw new AuthError("Wrong username or password.");
   await startSession(row.id);
   return { id: row.id, username: row.username, name: row.name };
@@ -83,7 +85,7 @@ export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   return one<User>(
-    "select u.id, u.username, u.name from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()",
+    "select u.id, u.username, u.name, u.avatar_v as \"avatarV\" from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()",
     [hashToken(token)],
   );
 }
