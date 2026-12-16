@@ -64,7 +64,47 @@ export const GET = authed(async (_user, req) => {
   const q = new URL(req.url).searchParams.get("q")?.trim() ?? "";
   if (q.length < 2) return json([]);
   try {
-    const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=10&lang=en`, {
+    let hits = await search(q);
+    // "deia mallorca": search the name alone, then keep the ones in that area.
+    const words = q.split(/\s+/);
+    for (let cut = words.length - 1; !hits.length && cut >= 1; cut--) {
+      const rest = plain(words.slice(cut).join(" "));
+      const alts = [rest, ...(ALIASES[rest]?.split(" ") ?? [])];
+      hits = (await search(words.slice(0, cut).join(" "), 20)).filter((h) => alts.some((a) => plain(`${h.area} ${h.country}`).includes(a)));
+    }
+    const out = json(hits.slice(0, 6));
+    out.headers.set("Cache-Control", "private, max-age=3600");
+    return out;
+  } catch {
+    return fail("Place search is busy. Try again in a moment.", 502);
+  }
+});
+
+const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+// Some islands and towns have local names English search misses (Mallorca = Majorca).
+const ALIASES: Record<string, string> = {
+  mallorca: "majorca balearic",
+  majorca: "mallorca balearic",
+  ibiza: "balearic",
+  menorca: "balearic",
+  sicily: "sicilia",
+  sardinia: "sardegna",
+  tuscany: "toscana",
+  puglia: "apulia",
+  amalfi: "campania",
+  capri: "campania",
+  crete: "kriti",
+  corsica: "corse",
+  provence: "provence-alpes",
+  bali: "indonesia",
+  uk: "united kingdom",
+  usa: "united states",
+  us: "united states",
+};
+
+async function search(q: string, limit = 10): Promise<PlaceHit[]> {
+    const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=${limit}&lang=en`, {
       headers: UA,
       signal: AbortSignal.timeout(8000),
       next: { revalidate: 86400 },
@@ -72,7 +112,7 @@ export const GET = authed(async (_user, req) => {
     if (!res.ok) throw new Error(String(res.status));
     const data = (await res.json()) as { features?: PhotonFeature[] };
     const seen = new Set<string>();
-    const hits: PlaceHit[] = (data.features ?? [])
+    return (data.features ?? [])
       .filter((f) => f.properties.name && (RANK[f.properties.osm_key ?? ""] ?? 9) < 9)
       .sort((a, b) => (RANK[a.properties.osm_key ?? ""] ?? 9) - (RANK[b.properties.osm_key ?? ""] ?? 9))
       .map((f) => {
@@ -92,15 +132,8 @@ export const GET = authed(async (_user, req) => {
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
-      })
-      .slice(0, 6);
-    const out = json(hits);
-    out.headers.set("Cache-Control", "private, max-age=3600");
-    return out;
-  } catch {
-    return fail("Place search is busy. Try again in a moment.", 502);
-  }
-});
+      });
+}
 
 /** A photo of the place: the lead photo of its Wikipedia article, else a photo from Wikimedia Commons. */
 async function photoOf(name: string, country: string | null, lat: number, lon: number): Promise<string | null> {
