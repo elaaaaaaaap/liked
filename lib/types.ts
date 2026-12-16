@@ -148,3 +148,7 @@ export function positionBetween(better: number | null, worse: number | null): nu
   if (worse == null) return better - 1;
   return (better + worse) / 2;
 }
+
+/** Categories with no tick (no "seen / to see"): everything in them is simply liked. */
+export const NO_TICK: readonly Category[] = ["Art"];
+export const hasTick = (c: Category) => !NO_TICK.includes(c);

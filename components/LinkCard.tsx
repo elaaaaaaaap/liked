@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { DONE_LABEL, type Like } from "@/lib/types";
+import { DONE_LABEL, hasTick, type Like } from "@/lib/types";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
 
@@ -73,7 +73,7 @@ export function LinkCard({
           </span>
         )}
         <div className="card-image">
-          {done && !selectable && (
+          {done && !selectable && hasTick(like.category) && (
             <span className="card-badge" style={{ background: tick.color }}>
               ✓ {tick.label}
             </span>
@@ -164,7 +164,7 @@ export function LinkCard({
       ) : (
         like.note && <p className="card-note">{like.note}</p>
       )}
-      {onToggleDone && (
+      {onToggleDone && hasTick(like.category) && (
         <button
           className={`card-tick ${done ? "is-done" : ""}`}
           onClick={onToggleDone}

@@ -1,7 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CATEGORIES, DONE_LABEL, FASHION_SECTIONS, fashionSection, rankGroup, rankedIn, scoreAt, type Category, type FashionSection, type Like } from "@/lib/types";
+import {
+  CATEGORIES,
+  DONE_LABEL,
+  FASHION_SECTIONS,
+  fashionSection,
+  hasTick,
+  rankGroup,
+  rankedIn,
+  scoreAt,
+  type Category,
+  type FashionSection,
+  type Like,
+} from "@/lib/types";
 import { RankDialog } from "./RankDialog";
 import { resizeJpeg } from "@/lib/resize";
 import { LinkCard, LoadingCard } from "./LinkCard";
@@ -43,7 +55,8 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   const [books, setBooks] = useState<BookHit[] | null>(null);
   const [booksLoading, setBooksLoading] = useState(false);
   const [places, setPlaces] = useState<PlaceHit[] | null>(null);
-  const isLink = (t: string) => /^(https?:\/\/|www\.)\S+$|^\S+\.[a-z]{2,}(\/\S*)?$/i.test(t.trim());
+  const isLink = (t: string) =>
+    /^(https?:\/\/|www\.)\S+$|^\S+\.[a-z]{2,}(\/\S*)?$/i.test(t.trim());
   const [rates, setRates] = useState<Rates | null>(null);
   useEffect(() => {
     fetch("/api/rates")
@@ -51,11 +64,16 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
       .then((r: Rates) => setRates(r))
       .catch(() => {});
   }, []);
-  const [sort, setSort] = useState<"recent" | "low" | "high" | "ranked">("recent");
+  const [sort, setSort] = useState<"recent" | "low" | "high" | "ranked">(
+    "recent",
+  );
   // Likes waiting to be ranked, first one is being ranked now.
   const [rankQueue, setRankQueue] = useState<string[]>([]);
   const [doneFilter, setDoneFilter] = useState<"all" | "done" | "todo">("all");
-  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
+  const [toast, setToast] = useState<{
+    text: string;
+    undo?: () => void;
+  } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -109,15 +127,22 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   async function removeMany(ids: string[]) {
     if (!ids.length) return;
     const set = new Set(ids);
-    const moving = likes.filter((l) => set.has(l.id)).map((l) => ({ ...l, deletedAt: Date.now() }));
+    const moving = likes
+      .filter((l) => set.has(l.id))
+      .map((l) => ({ ...l, deletedAt: Date.now() }));
     setLikes((prev) => prev.filter((l) => !set.has(l.id)));
     setDeleted((prev) => [...moving, ...prev]);
     stopSelecting();
     try {
       await batch("delete", ids);
-      setToast({ text: `Moved ${plural(ids.length)} to Recently deleted`, undo: () => restoreMany(ids) });
+      setToast({
+        text: `Moved ${plural(ids.length)} to Recently deleted`,
+        undo: () => restoreMany(ids),
+      });
     } catch (e) {
-      setLikes((prev) => [...moving, ...prev].sort((a, b) => b.addedAt - a.addedAt));
+      setLikes((prev) =>
+        [...moving, ...prev].sort((a, b) => b.addedAt - a.addedAt),
+      );
       setDeleted((prev) => prev.filter((l) => !set.has(l.id)));
       setToast({ text: e instanceof Error ? e.message : "Couldn’t delete." });
     }
@@ -126,9 +151,15 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   async function restoreMany(ids: string[]) {
     if (!ids.length) return;
     const set = new Set(ids);
-    const back = deletedRef.current.filter((l) => set.has(l.id)).map((l) => ({ ...l, deletedAt: null }));
+    const back = deletedRef.current
+      .filter((l) => set.has(l.id))
+      .map((l) => ({ ...l, deletedAt: null }));
     setDeleted((prev) => prev.filter((l) => !set.has(l.id)));
-    setLikes((prev) => [...back, ...prev.filter((l) => !set.has(l.id))].sort((a, b) => b.addedAt - a.addedAt));
+    setLikes((prev) =>
+      [...back, ...prev.filter((l) => !set.has(l.id))].sort(
+        (a, b) => b.addedAt - a.addedAt,
+      ),
+    );
     stopSelecting();
     try {
       await batch("restore", ids);
@@ -157,39 +188,82 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
 
   const counts = useMemo(() => {
     const m = new Map<Category, number>();
-    for (const l of likes) for (const c of cats(l)) m.set(c, (m.get(c) ?? 0) + 1);
+    for (const l of likes)
+      for (const c of cats(l)) m.set(c, (m.get(c) ?? 0) + 1);
     return m;
   }, [likes]);
 
   const sectionCounts = useMemo(() => {
     const m = new Map<FashionSection, number>();
-    for (const l of likes) if (cats(l).includes("Fashion")) m.set(fashionSection(l.kind), (m.get(fashionSection(l.kind)) ?? 0) + 1);
+    for (const l of likes)
+      if (cats(l).includes("Fashion"))
+        m.set(fashionSection(l.kind), (m.get(fashionSection(l.kind)) ?? 0) + 1);
     return m;
   }, [likes]);
 
   // Score out of 10 and place for every ranked like, within its own category.
   const scores = useMemo(() => {
-    const m = new Map<string, { score: number; place: number; of: number; group: string }>();
-    for (const group of new Set(likes.filter((l) => l.rankPos != null).map(rankGroup))) {
+    const m = new Map<
+      string,
+      { score: number; place: number; of: number; group: string }
+    >();
+    for (const group of new Set(
+      likes.filter((l) => l.rankPos != null).map(rankGroup),
+    )) {
       const list = rankedIn(likes, group);
-      list.forEach((l, i) => m.set(l.id, { score: scoreAt(i, list.length), place: i + 1, of: list.length, group }));
+      list.forEach((l, i) =>
+        m.set(l.id, {
+          score: scoreAt(i, list.length),
+          place: i + 1,
+          of: list.length,
+          group,
+        }),
+      );
     }
     return m;
   }, [likes]);
   const rankable = view !== "All" && view !== "Deleted";
   const unranked = rankable
-    ? likes.filter((l) => l.category === view && l.doneAt && l.rankPos == null && (view !== "Fashion" || !section || fashionSection(l.kind) === section))
+    ? likes.filter(
+        (l) =>
+          l.category === view &&
+          (l.doneAt || !hasTick(view)) &&
+          l.rankPos == null &&
+          (view !== "Fashion" ||
+            !section ||
+            fashionSection(l.kind) === section),
+      )
     : [];
   const sortBy = sort === "ranked" && view === "Deleted" ? "recent" : sort;
 
-  const inView = view === "Deleted" ? deleted : view === "All" ? likes : likes.filter((l) => cats(l).includes(view));
-  const inSection = view === "Fashion" && section ? inView.filter((l) => fashionSection(l.kind) === section) : inView;
+  const inView =
+    view === "Deleted"
+      ? deleted
+      : view === "All"
+        ? likes
+        : likes.filter((l) => cats(l).includes(view));
+  const inSection =
+    view === "Fashion" && section
+      ? inView.filter((l) => fashionSection(l.kind) === section)
+      : inView;
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const filtered = inSection.filter((l) => {
-    if (doneFilter === "done" && !l.doneAt) return false;
-    if (doneFilter === "todo" && l.doneAt) return false;
+    const ticks = view === "All" || view === "Deleted" || hasTick(view);
+    if (ticks && doneFilter === "done" && !l.doneAt) return false;
+    if (ticks && doneFilter === "todo" && l.doneAt) return false;
     if (!terms.length) return true;
-    const hay = [l.title, l.brand, l.kind, l.site, l.location, l.category, l.price].filter(Boolean).join(" ").toLowerCase();
+    const hay = [
+      l.title,
+      l.brand,
+      l.kind,
+      l.site,
+      l.location,
+      l.category,
+      l.price,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
     return terms.every((t) => hay.includes(t));
   });
   const shown =
@@ -206,19 +280,31 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
             return b.addedAt - a.addedAt;
           })
         : [...filtered].sort((a, b) => {
-          const pa = usdValue(a.price, rates);
-          const pb = usdValue(b.price, rates);
-          if (pa === null && pb === null) return 0;
-          if (pa === null) return 1; // no price: always last
-          if (pb === null) return -1;
-          return sortBy === "low" ? pa - pb : pb - pa;
-        });
-  const doneWord = view !== "All" && view !== "Deleted" ? DONE_LABEL[view].label : "Ticked";
-  const todoWord = view !== "All" && view !== "Deleted" ? DONE_LABEL[view].todo : "Not ticked";
+            const pa = usdValue(a.price, rates);
+            const pb = usdValue(b.price, rates);
+            if (pa === null && pb === null) return 0;
+            if (pa === null) return 1; // no price: always last
+            if (pb === null) return -1;
+            return sortBy === "low" ? pa - pb : pb - pa;
+          });
+  const doneWord =
+    view !== "All" && view !== "Deleted" ? DONE_LABEL[view].label : "Ticked";
+  const todoWord =
+    view !== "All" && view !== "Deleted" ? DONE_LABEL[view].todo : "Not ticked";
 
   async function toggleDone(l: Like) {
     const done = !l.doneAt;
-    setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, doneAt: done ? Date.now() : null, rankPos: done ? x.rankPos : null } : x)));
+    setLikes((prev) =>
+      prev.map((x) =>
+        x.id === l.id
+          ? {
+              ...x,
+              doneAt: done ? Date.now() : null,
+              rankPos: done ? x.rankPos : null,
+            }
+          : x,
+      ),
+    );
     // Ticking something rankable asks where it goes, Beli-style.
     if (done) setRankQueue((q) => (q.includes(l.id) ? q : [...q, l.id]));
     if (!done) setRankQueue((q) => q.filter((id) => id !== l.id));
@@ -228,7 +314,11 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
       body: JSON.stringify({ done }),
     }).catch(() => null);
     if (!res?.ok) {
-      setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, doneAt: l.doneAt, rankPos: l.rankPos } : x)));
+      setLikes((prev) =>
+        prev.map((x) =>
+          x.id === l.id ? { ...x, doneAt: l.doneAt, rankPos: l.rankPos } : x,
+        ),
+      );
       setRankQueue((q) => q.filter((id) => id !== l.id));
       setToast({ text: "Couldn’t save that tick. Please try again." });
     }
@@ -269,23 +359,36 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     }
   }
 
-  async function placeRanked(l: Like, rankPos: number, index: number, of: number) {
+  async function placeRanked(
+    l: Like,
+    rankPos: number,
+    index: number,
+    of: number,
+  ) {
     setRankQueue((q) => q.filter((id) => id !== l.id));
-    setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, rankPos } : x)));
-    setToast({ text: `${l.title} is #${index + 1} of ${of} · ${scoreAt(index, of).toFixed(1)}` });
+    setLikes((prev) =>
+      prev.map((x) => (x.id === l.id ? { ...x, rankPos } : x)),
+    );
+    setToast({
+      text: `${l.title} is #${index + 1} of ${of} · ${scoreAt(index, of).toFixed(1)}`,
+    });
     const res = await fetch(`/api/likes/${l.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ rankPos }),
     }).catch(() => null);
     if (!res?.ok) {
-      setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, rankPos: l.rankPos } : x)));
+      setLikes((prev) =>
+        prev.map((x) => (x.id === l.id ? { ...x, rankPos: l.rankPos } : x)),
+      );
       setToast({ text: "Couldn’t save that ranking. Please try again." });
     }
   }
 
   const ranking = likes.find((l) => l.id === rankQueue[0]) ?? null;
-  const rankingAgainst = ranking ? rankedIn(likes, rankGroup(ranking)).filter((l) => l.id !== ranking.id) : [];
+  const rankingAgainst = ranking
+    ? rankedIn(likes, rankGroup(ranking)).filter((l) => l.id !== ranking.id)
+    : [];
   // The first one ranked in a category needs no questions.
   useEffect(() => {
     if (ranking && rankingAgainst.length === 0) placeRanked(ranking, 0, 0, 1);
@@ -299,25 +402,45 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
   // Typed a name instead of a link: look it up as a book.
   useEffect(() => {
     const q = url.trim();
-    const mode = view === "Books" ? "books" : view === "Places" ? "places" : view === "Restaurants" ? "venues?type=restaurants&" : view === "Hotels" ? "venues?type=hotels&" : null;
+    const mode =
+      view === "Books"
+        ? "books"
+        : view === "Places"
+          ? "places"
+          : view === "Restaurants"
+            ? "venues?type=restaurants&"
+            : view === "Hotels"
+              ? "venues?type=hotels&"
+              : null;
     setBooks(null);
     setPlaces(null);
-    if (!editable || !mode || q.length < (mode === "places" ? 2 : 3) || isLink(q)) {
+    if (
+      !editable ||
+      !mode ||
+      q.length < (mode === "places" ? 2 : 3) ||
+      isLink(q)
+    ) {
       setBooksLoading(false);
       return;
     }
     const ctrl = new AbortController();
     setBooksLoading(true);
-    const t = setTimeout(() => {
-      fetch(`/api/${mode.includes("?") ? mode : `${mode}?`}q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
-        .then((r) => (r.ok ? r.json() : []))
-        .then((hits: BookHit[] | PlaceHit[]) => {
-          if (mode === "books") setBooks(hits as BookHit[]);
-          else setPlaces(hits as PlaceHit[]);
-          setBooksLoading(false);
-        })
-        .catch(() => {});
-    }, mode === "books" ? 400 : 300);
+    const t = setTimeout(
+      () => {
+        fetch(
+          `/api/${mode.includes("?") ? mode : `${mode}?`}q=${encodeURIComponent(q)}`,
+          { signal: ctrl.signal },
+        )
+          .then((r) => (r.ok ? r.json() : []))
+          .then((hits: BookHit[] | PlaceHit[]) => {
+            if (mode === "books") setBooks(hits as BookHit[]);
+            else setPlaces(hits as PlaceHit[]);
+            setBooksLoading(false);
+          })
+          .catch(() => {});
+      },
+      mode === "books" ? 400 : 300,
+    );
     return () => {
       clearTimeout(t);
       ctrl.abort();
@@ -331,7 +454,11 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     setBooksLoading(false);
     setError(null);
     try {
-      const res = await fetch("/api/books", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+      const res = await fetch("/api/books", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(b),
+      });
       const data = (await res.json()) as Like | { error: string };
       if ("error" in data) throw new Error(data.error);
       setLikes((prev) => [data, ...prev.filter((l) => l.id !== data.id)]);
@@ -344,7 +471,8 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     }
   }
 
-  const searchesNames = view === "Places" || view === "Restaurants" || view === "Hotels";
+  const searchesNames =
+    view === "Places" || view === "Restaurants" || view === "Hotels";
 
   async function addPlace(p: PlaceHit) {
     setPending(p.name);
@@ -352,8 +480,17 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     setBooksLoading(false);
     setError(null);
     try {
-      const endpoint = view === "Restaurants" ? "/api/venues?type=restaurants" : view === "Hotels" ? "/api/venues?type=hotels" : "/api/places";
-      const res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
+      const endpoint =
+        view === "Restaurants"
+          ? "/api/venues?type=restaurants"
+          : view === "Hotels"
+            ? "/api/venues?type=hotels"
+            : "/api/places";
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(p),
+      });
       const data = (await res.json()) as Like | { error: string };
       if ("error" in data) throw new Error(data.error);
       setLikes((prev) => [data, ...prev.filter((l) => l.id !== data.id)]);
@@ -386,15 +523,33 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     <div className="shell">
       <Sidebar viewer={viewer}>
         <nav className="nav">
-          <NavItem label="Everything" count={likes.length} active={view === "All"} onClick={() => setView("All")} always />
+          <NavItem
+            label="Everything"
+            count={likes.length}
+            active={view === "All"}
+            onClick={() => setView("All")}
+            always
+          />
           <div className="nav-rule" />
           {CATEGORIES.filter((c) => c !== "Other" || counts.has(c)).map((c) => (
-            <NavItem key={c} label={c} count={counts.get(c) ?? 0} active={view === c} onClick={() => setView(c)} />
+            <NavItem
+              key={c}
+              label={c}
+              count={counts.get(c) ?? 0}
+              active={view === c}
+              onClick={() => setView(c)}
+            />
           ))}
           {editable && (
             <>
               <div className="nav-rule" />
-              <NavItem label="Recently deleted" count={deleted.length} active={view === "Deleted"} onClick={() => setView("Deleted")} always />
+              <NavItem
+                label="Recently deleted"
+                count={deleted.length}
+                active={view === "Deleted"}
+                onClick={() => setView("Deleted")}
+                always
+              />
             </>
           )}
         </nav>
@@ -419,10 +574,12 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 ref={inputRef}
                 className="paste-input"
                 type="text"
-                                autoComplete="off"
+                autoComplete="off"
                 spellCheck={false}
                 placeholder={
-                  view === "Books" ? "Paste a link — or type a book’s name" : view === "Places"
+                  view === "Books"
+                    ? "Paste a link — or type a book’s name"
+                    : view === "Places"
                       ? "Search a town, city or spot — or paste a link"
                       : view === "Restaurants"
                         ? "Search a restaurant, café or bar — or paste a link"
@@ -441,24 +598,48 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 }}
                 disabled={!!pending}
               />
-              <button className="paste-button" type="submit" disabled={!url.trim() || !!pending}>
+              <button
+                className="paste-button"
+                type="submit"
+                disabled={!url.trim() || !!pending}
+              >
                 {pending ? "Liking…" : "Like"}
               </button>
               {searchesNames && (places || booksLoading) && (
                 <div className="booklist" role="listbox" aria-label={view}>
-                  {booksLoading && <p className="booklist-empty">Searching {view.toLowerCase()}…</p>}
+                  {booksLoading && (
+                    <p className="booklist-empty">
+                      Searching {view.toLowerCase()}…
+                    </p>
+                  )}
                   {!booksLoading && places?.length === 0 && (
-                    <p className="booklist-empty">{view === "Places" ? "No places found. Try adding the country." : "Nothing found. Try adding the town, or paste a link."}</p>
+                    <p className="booklist-empty">
+                      {view === "Places"
+                        ? "No places found. Try adding the country."
+                        : "Nothing found. Try adding the town, or paste a link."}
+                    </p>
                   )}
                   {!booksLoading &&
                     places?.map((p) => (
-                      <button type="button" role="option" aria-selected={false} key={`${p.name}|${p.lat}|${p.lon}`} className="book" onClick={() => addPlace(p)}>
-                        <span className="book-cover place-pin" aria-hidden="true">
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        key={`${p.name}|${p.lat}|${p.lon}`}
+                        className="book"
+                        onClick={() => addPlace(p)}
+                      >
+                        <span
+                          className="book-cover place-pin"
+                          aria-hidden="true"
+                        >
                           ⌖
                         </span>
                         <span className="book-text">
                           <span className="book-title">{p.name}</span>
-                          <span className="book-meta">{[p.kind, p.area].filter(Boolean).join(" · ")}</span>
+                          <span className="book-meta">
+                            {[p.kind, p.area].filter(Boolean).join(" · ")}
+                          </span>
                         </span>
                         <span className="book-add">Add</span>
                       </button>
@@ -467,37 +648,69 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               )}
               {view === "Books" && (books || booksLoading) && (
                 <div className="booklist" role="listbox" aria-label="Books">
-                  {booksLoading && <p className="booklist-empty">Searching books…</p>}
-                  {!booksLoading && books?.length === 0 && <p className="booklist-empty">No books found. Paste a link instead.</p>}
-                  {!booksLoading && books?.map((b) => (
-                    <button type="button" role="option" aria-selected={false} key={b.url} className="book" onClick={() => addBook(b)}>
-                      <span className="book-cover">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {b.cover && <img src={b.cover.replace("-L.jpg", "-M.jpg")} alt="" loading="lazy" />}
-                      </span>
-                      <span className="book-text">
-                        <span className="book-title">{b.title}</span>
-                        <span className="book-meta">{[b.author, b.year].filter(Boolean).join(" · ")}</span>
-                      </span>
-                      <span className="book-add">Add</span>
-                    </button>
-                  ))}
+                  {booksLoading && (
+                    <p className="booklist-empty">Searching books…</p>
+                  )}
+                  {!booksLoading && books?.length === 0 && (
+                    <p className="booklist-empty">
+                      No books found. Paste a link instead.
+                    </p>
+                  )}
+                  {!booksLoading &&
+                    books?.map((b) => (
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        key={b.url}
+                        className="book"
+                        onClick={() => addBook(b)}
+                      >
+                        <span className="book-cover">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {b.cover && (
+                            <img
+                              src={b.cover.replace("-L.jpg", "-M.jpg")}
+                              alt=""
+                              loading="lazy"
+                            />
+                          )}
+                        </span>
+                        <span className="book-text">
+                          <span className="book-title">{b.title}</span>
+                          <span className="book-meta">
+                            {[b.author, b.year].filter(Boolean).join(" · ")}
+                          </span>
+                        </span>
+                        <span className="book-add">Add</span>
+                      </button>
+                    ))}
                 </div>
               )}
             </form>
             <p className={`paste-note ${error ? "is-error" : ""}`}>
-              {error ?? "Shoes, a hotel, a little town, a perfume — anything. We’ll sort it for you."}
+              {error ??
+                "Shoes, a hotel, a little town, a perfume — anything. We’ll sort it for you."}
             </p>
           </>
         )}
 
         <header className="view-head">
           <h1 className="view-title">
-            {view === "All" ? (owner ? `${owner.name}’s likes` : "Everything") : view === "Deleted" ? "Recently deleted" : section ?? view}
+            {view === "All"
+              ? owner
+                ? `${owner.name}’s likes`
+                : "Everything"
+              : view === "Deleted"
+                ? "Recently deleted"
+                : (section ?? view)}
           </h1>
           <span className="view-count">{shown.length || ""}</span>
           {editable && shown.length > 0 && (
-            <button className="text-button view-action" onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+            <button
+              className="text-button view-action"
+              onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+            >
               {selecting ? "Done" : "Select"}
             </button>
           )}
@@ -512,37 +725,67 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search"
             />
-            <select className="sort" value={sortBy} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort by">
+            <select
+              className="sort"
+              value={sortBy}
+              onChange={(e) => setSort(e.target.value as typeof sort)}
+              aria-label="Sort by"
+            >
               <option value="recent">Most recent</option>
               <option value="low">Price: low to high</option>
               <option value="high">Price: high to low</option>
               <option value="ranked">My ranking</option>
             </select>
             {editable && unranked.length > 0 && (
-              <button className="text-button rank-start" onClick={() => setRankQueue(unranked.map((l) => l.id))}>
-                Rank {unranked.length} {DONE_LABEL[view as Category].label.toLowerCase()}
+              <button
+                className="text-button rank-start"
+                onClick={() => setRankQueue(unranked.map((l) => l.id))}
+              >
+                Rank {unranked.length}
+                {hasTick(view as Category)
+                  ? ` ${DONE_LABEL[view as Category].label.toLowerCase()}`
+                  : ""}
               </button>
             )}
-            <div className="seg" role="group" aria-label="Show">
-              {(["all", "done", "todo"] as const).map((f) => (
-                <button key={f} className={`seg-item ${doneFilter === f ? "is-active" : ""}`} aria-pressed={doneFilter === f} onClick={() => setDoneFilter(f)}>
-                  {f === "all" ? "All" : f === "done" ? doneWord : todoWord}
-                </button>
-              ))}
-            </div>
+            {(view === "All" || hasTick(view as Category)) && (
+              <div className="seg" role="group" aria-label="Show">
+                {(["all", "done", "todo"] as const).map((f) => (
+                  <button
+                    key={f}
+                    className={`seg-item ${doneFilter === f ? "is-active" : ""}`}
+                    aria-pressed={doneFilter === f}
+                    onClick={() => setDoneFilter(f)}
+                  >
+                    {f === "all" ? "All" : f === "done" ? doneWord : todoWord}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {view === "Deleted" && (
-          <p className="view-note">Removed items stay here until you delete them forever. Select some to restore them.</p>
+          <p className="view-note">
+            Removed items stay here until you delete them forever. Select some
+            to restore them.
+          </p>
         )}
 
         {view === "Fashion" && sectionCounts.size > 0 && (
           <nav className="subnav" aria-label="Fashion sections">
-            <button className={`subnav-item ${section === null ? "is-active" : ""}`} aria-pressed={section === null} onClick={() => setSection(null)}>
+            <button
+              className={`subnav-item ${section === null ? "is-active" : ""}`}
+              aria-pressed={section === null}
+              onClick={() => setSection(null)}
+            >
               All fashion<span className="subnav-count">{inView.length}</span>
             </button>
             {FASHION_SECTIONS.filter((s) => sectionCounts.has(s)).map((s) => (
-              <button key={s} className={`subnav-item ${section === s ? "is-active" : ""}`} aria-pressed={section === s} onClick={() => setSection(s)}>
+              <button
+                key={s}
+                className={`subnav-item ${section === s ? "is-active" : ""}`}
+                aria-pressed={section === s}
+                onClick={() => setSection(s)}
+              >
                 {s}
                 <span className="subnav-count">{sectionCounts.get(s)}</span>
               </button>
@@ -564,7 +807,11 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
             </button>
           </div>
         ) : shown.length === 0 && !pending ? (
-          <Empty view={view} editable={editable} onStart={() => inputRef.current?.focus()} />
+          <Empty
+            view={view}
+            editable={editable}
+            onStart={() => inputRef.current?.focus()}
+          />
         ) : (
           <section className="grid">
             {pending && <LoadingCard />}
@@ -572,13 +819,37 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               <LinkCard
                 key={l.id}
                 like={l}
-                onEdit={editable && view !== "Deleted" && !selecting ? () => setEditing(l) : undefined}
-                onDelete={editable && view !== "Deleted" && !selecting ? () => removeMany([l.id]) : undefined}
-                onToggleDone={editable && view !== "Deleted" && !selecting ? () => toggleDone(l) : undefined}
-                onSaveNote={editable && view !== "Deleted" ? (note) => save(l.id, { note }) : undefined}
+                onEdit={
+                  editable && view !== "Deleted" && !selecting
+                    ? () => setEditing(l)
+                    : undefined
+                }
+                onDelete={
+                  editable && view !== "Deleted" && !selecting
+                    ? () => removeMany([l.id])
+                    : undefined
+                }
+                onToggleDone={
+                  editable && view !== "Deleted" && !selecting
+                    ? () => toggleDone(l)
+                    : undefined
+                }
+                onSaveNote={
+                  editable && view !== "Deleted"
+                    ? (note) => save(l.id, { note })
+                    : undefined
+                }
                 priceLabel={usdLabel(l.price, rates)}
                 rank={scores.get(l.id)}
-                onRerank={editable && view !== "Deleted" && !selecting ? () => setRankQueue((q) => [l.id, ...q.filter((id) => id !== l.id)]) : undefined}
+                onRerank={
+                  editable && view !== "Deleted" && !selecting
+                    ? () =>
+                        setRankQueue((q) => [
+                          l.id,
+                          ...q.filter((id) => id !== l.id),
+                        ])
+                    : undefined
+                }
                 selectable={selecting}
                 selected={selected.has(l.id)}
                 onToggle={() => toggle(l.id)}
@@ -590,32 +861,56 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
 
       {selecting && (
         <div className="selectbar" role="toolbar" aria-label="Selected items">
-          <span className="selectbar-count">{selected.size ? `${selected.size} selected` : "Tap items to select"}</span>
+          <span className="selectbar-count">
+            {selected.size
+              ? `${selected.size} selected`
+              : "Tap items to select"}
+          </span>
           <button
             className="text-button"
             onClick={() => {
               setConfirmPurge(false);
-              setSelected(selected.size === shown.length ? new Set() : new Set(shown.map((l) => l.id)));
+              setSelected(
+                selected.size === shown.length
+                  ? new Set()
+                  : new Set(shown.map((l) => l.id)),
+              );
             }}
           >
-            {selected.size === shown.length ? "Clear" : `Select all ${shown.length}`}
+            {selected.size === shown.length
+              ? "Clear"
+              : `Select all ${shown.length}`}
           </button>
           <span className="spacer" />
           {view === "Deleted" ? (
             <>
-              <button className="outline-button small" disabled={!selected.size} onClick={() => restoreMany([...selected])}>
+              <button
+                className="outline-button small"
+                disabled={!selected.size}
+                onClick={() => restoreMany([...selected])}
+              >
                 Restore
               </button>
               <button
                 className={`solid-button small ${confirmPurge ? "is-danger" : ""}`}
                 disabled={!selected.size}
-                onClick={() => (confirmPurge ? purgeMany([...selected]) : setConfirmPurge(true))}
+                onClick={() =>
+                  confirmPurge
+                    ? purgeMany([...selected])
+                    : setConfirmPurge(true)
+                }
               >
-                {confirmPurge ? `Really delete ${selected.size} forever?` : "Delete forever"}
+                {confirmPurge
+                  ? `Really delete ${selected.size} forever?`
+                  : "Delete forever"}
               </button>
             </>
           ) : (
-            <button className="solid-button small" disabled={!selected.size} onClick={() => removeMany([...selected])}>
+            <button
+              className="solid-button small"
+              disabled={!selected.size}
+              onClick={() => removeMany([...selected])}
+            >
               Delete{selected.size ? ` ${selected.size}` : ""}
             </button>
           )}
@@ -649,7 +944,9 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
           subject={ranking}
           ranked={rankingAgainst}
           left={rankQueue.length - 1}
-          onPlace={(pos, index) => placeRanked(ranking, pos, index, rankingAgainst.length + 1)}
+          onPlace={(pos, index) =>
+            placeRanked(ranking, pos, index, rankingAgainst.length + 1)
+          }
           onSkip={() => setRankQueue((q) => q.slice(1))}
           onClose={() => setRankQueue([])}
         />
@@ -659,10 +956,16 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
         <EditDialog
           like={editing}
           onClose={() => setEditing(null)}
-          onUpdated={(l) => setLikes((prev) => prev.map((x) => (x.id === l.id ? l : x)))}
+          onUpdated={(l) =>
+            setLikes((prev) => prev.map((x) => (x.id === l.id ? l : x)))
+          }
           onSave={(patch) => {
             // A new main category starts a new ranking.
-            const moved = rankGroup({ category: patch.category ?? editing.category, kind: patch.kind ?? null }) !== rankGroup(editing);
+            const moved =
+              rankGroup({
+                category: patch.category ?? editing.category,
+                kind: patch.kind ?? null,
+              }) !== rankGroup(editing);
             save(editing.id, moved ? { ...patch, rankPos: null } : patch);
             setEditing(null);
           }}
@@ -677,7 +980,10 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
 }
 
 /** Every category a like shows up in. */
-const cats = (l: Like): Category[] => [l.category, ...(l.alsoIn ?? []).filter((c) => c !== l.category)];
+const cats = (l: Like): Category[] => [
+  l.category,
+  ...(l.alsoIn ?? []).filter((c) => c !== l.category),
+];
 
 function NavItem({
   label,
@@ -693,34 +999,56 @@ function NavItem({
   onClick: () => void;
 }) {
   return (
-    <button className={`nav-item ${active ? "is-active" : ""} ${count === 0 && !always ? "is-empty" : ""}`} onClick={onClick}>
+    <button
+      className={`nav-item ${active ? "is-active" : ""} ${count === 0 && !always ? "is-empty" : ""}`}
+      onClick={onClick}
+    >
       <span>{label}</span>
       {count > 0 && <span className="nav-count">{count}</span>}
     </button>
   );
 }
 
-function Empty({ view, editable, onStart }: { view: View; editable: boolean; onStart: () => void }) {
+function Empty({
+  view,
+  editable,
+  onStart,
+}: {
+  view: View;
+  editable: boolean;
+  onStart: () => void;
+}) {
   if (view === "Deleted") {
     return (
       <div className="empty">
         <p className="empty-title">Nothing here.</p>
-        <p className="empty-text">Things you delete wait here, so you can put them back.</p>
+        <p className="empty-text">
+          Things you delete wait here, so you can put them back.
+        </p>
       </div>
     );
   }
   if (!editable) {
     return (
       <div className="empty">
-        <p className="empty-title">{view === "All" ? "Nothing liked yet." : `No ${view.toLowerCase()} yet.`}</p>
+        <p className="empty-title">
+          {view === "All"
+            ? "Nothing liked yet."
+            : `No ${view.toLowerCase()} yet.`}
+        </p>
       </div>
     );
   }
   return (
     <div className="empty">
-      <p className="empty-title">{view === "All" ? "Nothing liked yet." : `No ${view.toLowerCase()} yet.`}</p>
+      <p className="empty-title">
+        {view === "All"
+          ? "Nothing liked yet."
+          : `No ${view.toLowerCase()} yet.`}
+      </p>
       <p className="empty-text">
-        Paste a link above — or anywhere on this page — and it will appear here with its photo, name and details.
+        Paste a link above — or anywhere on this page — and it will appear here
+        with its photo, name and details.
       </p>
       <button className="text-button" onClick={onStart}>
         Paste your first link
@@ -757,13 +1085,21 @@ function EditDialog({
       setUploading((n) => n + 1);
       try {
         const image = await resizeJpeg(file);
-        const res = await fetch(`/api/likes/${like.id}/photos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
+        const res = await fetch(`/api/likes/${like.id}/photos`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image }),
+        });
         const data = (await res.json()) as Like & { error?: string };
         if (!res.ok) throw new Error(data.error);
         setPhotos(data.photos ?? []);
         onUpdated(data);
       } catch (e) {
-        setPhotoError(e instanceof Error && e.message ? e.message : "Couldn’t add that photo. Try a JPEG or PNG.");
+        setPhotoError(
+          e instanceof Error && e.message
+            ? e.message
+            : "Couldn’t add that photo. Try a JPEG or PNG.",
+        );
       } finally {
         setUploading((n) => n - 1);
       }
@@ -772,19 +1108,31 @@ function EditDialog({
 
   async function keepPhotos(next: string[]) {
     setPhotos(next);
-    const res = await fetch(`/api/likes/${like.id}/photos`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ photos: next }) });
+    const res = await fetch(`/api/likes/${like.id}/photos`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ photos: next }),
+    });
     if (res.ok) onUpdated((await res.json()) as Like);
   }
 
   const field = (key: "title", label: string) => (
     <label className="field">
       <span>{label}</span>
-      <input value={draft[key] ?? ""} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} />
+      <input
+        value={draft[key] ?? ""}
+        onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+      />
     </label>
   );
 
   return (
-    <dialog ref={ref} className="dialog" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog
+      ref={ref}
+      className="dialog"
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && onClose()}
+    >
       <form
         className="dialog-body"
         onSubmit={(e) => {
@@ -807,10 +1155,18 @@ function EditDialog({
                   className={`chip ${on ? "is-on" : ""}`}
                   aria-pressed={on}
                   onClick={() => {
-                    if (!on) return setDraft({ ...draft, alsoIn: [...(draft.alsoIn ?? []), c] });
+                    if (!on)
+                      return setDraft({
+                        ...draft,
+                        alsoIn: [...(draft.alsoIn ?? []), c],
+                      });
                     const rest = chosen.filter((x) => x !== c);
                     if (!rest.length) return; // keep at least one
-                    setDraft({ ...draft, category: rest[0], alsoIn: rest.slice(1) });
+                    setDraft({
+                      ...draft,
+                      category: rest[0],
+                      alsoIn: rest.slice(1),
+                    });
                   }}
                 >
                   {c}
@@ -824,7 +1180,15 @@ function EditDialog({
             <span>Section</span>
             <select
               value={fashionSection(draft.kind)}
-              onChange={(e) => setDraft({ ...draft, kind: fashionSection(draft.kind) === e.target.value ? draft.kind : e.target.value })}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  kind:
+                    fashionSection(draft.kind) === e.target.value
+                      ? draft.kind
+                      : e.target.value,
+                })
+              }
             >
               {FASHION_SECTIONS.map((s) => (
                 <option key={s}>{s}</option>
@@ -840,11 +1204,23 @@ function EditDialog({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/api/photo/${id}`} alt="" />
                 {i > 0 && (
-                  <button type="button" className="own-photo-first" title="Make this the cover" onClick={() => keepPhotos([id, ...photos.filter((x) => x !== id)])}>
+                  <button
+                    type="button"
+                    className="own-photo-first"
+                    title="Make this the cover"
+                    onClick={() =>
+                      keepPhotos([id, ...photos.filter((x) => x !== id)])
+                    }
+                  >
                     Cover
                   </button>
                 )}
-                <button type="button" className="own-photo-remove" aria-label="Remove photo" onClick={() => keepPhotos(photos.filter((x) => x !== id))}>
+                <button
+                  type="button"
+                  className="own-photo-remove"
+                  aria-label="Remove photo"
+                  onClick={() => keepPhotos(photos.filter((x) => x !== id))}
+                >
                   ×
                 </button>
               </span>
@@ -853,12 +1229,21 @@ function EditDialog({
               <span key={`up${i}`} className="own-photo is-loading" />
             ))}
             {photos.length + uploading < 10 && (
-              <button type="button" className="own-photo-add" onClick={() => fileRef.current?.click()}>
+              <button
+                type="button"
+                className="own-photo-add"
+                onClick={() => fileRef.current?.click()}
+              >
                 + Add
               </button>
             )}
           </div>
-          <small className="field-hint">{photoError ?? (photos.length ? "Your photos show instead of the shop’s picture. Swipe through them on the card." : "Use your own pictures as the cover. Add a few to swipe through.")}</small>
+          <small className="field-hint">
+            {photoError ??
+              (photos.length
+                ? "Your photos show instead of the shop’s picture. Swipe through them on the card."
+                : "Use your own pictures as the cover. Add a few to swipe through.")}
+          </small>
           <input
             ref={fileRef}
             type="file"
@@ -873,10 +1258,21 @@ function EditDialog({
         </div>
         <label className="field">
           <span>Note (public)</span>
-          <textarea rows={2} maxLength={500} value={draft.note ?? ""} onChange={(e) => setDraft({ ...draft, note: e.target.value || null })} />
+          <textarea
+            rows={2}
+            maxLength={500}
+            value={draft.note ?? ""}
+            onChange={(e) =>
+              setDraft({ ...draft, note: e.target.value || null })
+            }
+          />
         </label>
         <label className="toggle">
-          <input type="checkbox" checked={!!draft.hidden} onChange={(e) => setDraft({ ...draft, hidden: e.target.checked })} />
+          <input
+            type="checkbox"
+            checked={!!draft.hidden}
+            onChange={(e) => setDraft({ ...draft, hidden: e.target.checked })}
+          />
           <span className="toggle-track" aria-hidden="true" />
           <span>
             Hide from my profile
@@ -884,7 +1280,11 @@ function EditDialog({
           </span>
         </label>
         <div className="dialog-actions">
-          <button type="button" className="text-button danger" onClick={onDelete}>
+          <button
+            type="button"
+            className="text-button danger"
+            onClick={onDelete}
+          >
             Remove
           </button>
           <span className="spacer" />
