@@ -1,7 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AddButton } from "@/components/AddButton";
-import { CopyBox } from "@/components/CopyBox";
 import { Sidebar } from "@/components/Sidebar";
 import { bookmarkletHref } from "@/lib/bookmarklet";
 import { clipToken } from "@/lib/server/data";
@@ -16,8 +15,7 @@ export default async function AddButtonPage() {
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "liked-two.vercel.app";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const origin = `${proto}://${host}`;
-  const token = await clipToken(me.id);
-  const href = bookmarkletHref(origin, token);
+  const href = bookmarkletHref(origin, await clipToken(me.id));
   return (
     <div className="shell">
       <Sidebar viewer={me} />
@@ -80,14 +78,6 @@ export default async function AddButtonPage() {
             the one app this can’t read, because Instagram hides its pages from anything that isn’t signed in. For those, use the
             button in Chrome on a computer.
           </p>
-          <h3 className="prose-sub">Save without opening anything (optional)</h3>
-          <p>
-            In the shortcut, replace <strong>Open URLs</strong> with <strong>Get Contents of URL</strong>, and set its address to
-            the line below followed straight away by <em>URL Encoded Text</em>. Then add <strong>Show Notification</strong> with{" "}
-            <em>Contents of URL</em>, so you see “Saved to Liked ♥” and the name. This version doesn’t need Safari’s sign-in: your
-            phone key does that job, so keep it private.
-          </p>
-          <CopyBox label="Your shortcut address (includes your private key)" value={`${origin}/api/save?key=${token}&url=`} secret />
         </div>
       </main>
     </div>
