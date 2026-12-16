@@ -20,6 +20,8 @@ export function LinkCard({
   selectable,
   selected,
   onToggle,
+  rank,
+  onRerank,
 }: {
   like: Like;
   onEdit?: () => void;
@@ -31,6 +33,9 @@ export function LinkCard({
   selectable?: boolean;
   selected?: boolean;
   onToggle?: () => void;
+  /** Score out of 10 and place in its category's ranking. */
+  rank?: { score: number; place: number; of: number };
+  onRerank?: () => void;
 }) {
   // Try the photo directly; if the shop blocks that, retry through our server, then give up.
   const [source, setSource] = useState<"direct" | "proxy" | "none">(
@@ -100,6 +105,18 @@ export function LinkCard({
           </p>
         </div>
       </a>
+      {rank && !selectable && (
+        <button
+          type="button"
+          className="card-score"
+          onClick={onRerank}
+          disabled={!onRerank}
+          title={`#${rank.place} of ${rank.of} in ${like.category}${onRerank ? " · click to re-rank" : ""}`}
+          aria-label={`Score ${rank.score.toFixed(1)}, number ${rank.place} of ${rank.of}${onRerank ? ". Re-rank" : ""}`}
+        >
+          {rank.score.toFixed(1)}
+        </button>
+      )}
       {onSaveNote && !selectable && !noting && (
         <button
           className={`card-note-btn ${like.note ? "has-note" : ""}`}

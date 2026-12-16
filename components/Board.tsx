@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CATEGORIES, DONE_LABEL, FASHION_SECTIONS, fashionSection, type Category, type FashionSection, type Like } from "@/lib/types";
+import { CATEGORIES, DONE_LABEL, FASHION_SECTIONS, RANKED, fashionSection, rankedIn, scoreAt, type Category, type FashionSection, type Like } from "@/lib/types";
+import { RankDialog } from "./RankDialog";
 import { LinkCard, LoadingCard } from "./LinkCard";
 import type { BookHit } from "@/app/api/books/route";
 import { type Rates, usdLabel, usdValue } from "@/lib/price";
@@ -47,7 +48,9 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
       .then((r: Rates) => setRates(r))
       .catch(() => {});
   }, []);
-  const [sort, setSort] = useState<"recent" | "low" | "high">("recent");
+  const [sort, setSort] = useState<"recent" | "low" | "high" | "ranked">("recent");
+  // Likes waiting to be ranked, first one is being ranked now.
+  const [rankQueue, setRankQueue] = useState<string[]>([]);
   const [doneFilter, setDoneFilter] = useState<"all" | "done" | "todo">("all");
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -161,6 +164,19 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     return m;
   }, [likes]);
 
+  // Score out of 10 and place for every ranked like, within its own category.
+  const scores = useMemo(() => {
+    const m = new Map<string, { score: number; place: number; of: number }>();
+    for (const c of RANKED) {
+      const list = rankedIn(likes, c);
+      list.forEach((l, i) => m.set(l.id, { score: scoreAt(i, list.length), place: i + 1, of: list.length }));
+    }
+    return m;
+  }, [likes]);
+  const rankable = view !== "All" && view !== "Deleted" && RANKED.includes(view);
+  const unranked = rankable ? likes.filter((l) => l.category === view && l.doneAt && l.rankPos == null) : [];
+  const sortBy = sort === "ranked" && !rankable ? "recent" : sort;
+
   const inView = view === "Deleted" ? deleted : view === "All" ? likes : likes.filter((l) => cats(l).includes(view));
   const inSection = view === "Fashion" && section ? inView.filter((l) => fashionSection(l.kind) === section) : inView;
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -172,29 +188,43 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
     return terms.every((t) => hay.includes(t));
   });
   const shown =
-    sort === "recent"
+    sortBy === "recent"
       ? filtered
-      : [...filtered].sort((a, b) => {
+      : sortBy === "ranked"
+        ? [...filtered].sort((a, b) => {
+            // Ranked first, best at the top; then the rest, most recent first.
+            const ra = a.category === view ? a.rankPos : null;
+            const rb = b.category === view ? b.rankPos : null;
+            if (ra != null && rb != null) return rb - ra;
+            if (ra != null) return -1;
+            if (rb != null) return 1;
+            return b.addedAt - a.addedAt;
+          })
+        : [...filtered].sort((a, b) => {
           const pa = usdValue(a.price, rates);
           const pb = usdValue(b.price, rates);
           if (pa === null && pb === null) return 0;
           if (pa === null) return 1; // no price: always last
           if (pb === null) return -1;
-          return sort === "low" ? pa - pb : pb - pa;
+          return sortBy === "low" ? pa - pb : pb - pa;
         });
   const doneWord = view !== "All" && view !== "Deleted" ? DONE_LABEL[view].label : "Ticked";
   const todoWord = view !== "All" && view !== "Deleted" ? DONE_LABEL[view].todo : "Not ticked";
 
   async function toggleDone(l: Like) {
     const done = !l.doneAt;
-    setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, doneAt: done ? Date.now() : null } : x)));
+    setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, doneAt: done ? Date.now() : null, rankPos: done ? x.rankPos : null } : x)));
+    // Ticking something rankable asks where it goes, Beli-style.
+    if (done && RANKED.includes(l.category)) setRankQueue((q) => (q.includes(l.id) ? q : [...q, l.id]));
+    if (!done) setRankQueue((q) => q.filter((id) => id !== l.id));
     const res = await fetch(`/api/likes/${l.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ done }),
     }).catch(() => null);
     if (!res?.ok) {
-      setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, doneAt: l.doneAt } : x)));
+      setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, doneAt: l.doneAt, rankPos: l.rankPos } : x)));
+      setRankQueue((q) => q.filter((id) => id !== l.id));
       setToast({ text: "Couldn’t save that tick. Please try again." });
     }
   }
@@ -233,6 +263,29 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
       setLikes((prev) => prev.map((l) => (l.id === id ? updated : l)));
     }
   }
+
+  async function placeRanked(l: Like, rankPos: number, index: number, of: number) {
+    setRankQueue((q) => q.filter((id) => id !== l.id));
+    setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, rankPos } : x)));
+    setToast({ text: `${l.title} is #${index + 1} of ${of} · ${scoreAt(index, of).toFixed(1)}` });
+    const res = await fetch(`/api/likes/${l.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rankPos }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setLikes((prev) => prev.map((x) => (x.id === l.id ? { ...x, rankPos: l.rankPos } : x)));
+      setToast({ text: "Couldn’t save that ranking. Please try again." });
+    }
+  }
+
+  const ranking = likes.find((l) => l.id === rankQueue[0]) ?? null;
+  const rankingAgainst = ranking ? rankedIn(likes, ranking.category).filter((l) => l.id !== ranking.id) : [];
+  // The first one ranked in a category needs no questions.
+  useEffect(() => {
+    if (ranking && rankingAgainst.length === 0) placeRanked(ranking, 0, 0, 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ranking?.id, rankingAgainst.length]);
 
   function remove(id: string) {
     removeMany([id]);
@@ -398,11 +451,17 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search"
             />
-            <select className="sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort by">
+            <select className="sort" value={sortBy} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort by">
               <option value="recent">Most recent</option>
               <option value="low">Price: low to high</option>
               <option value="high">Price: high to low</option>
+              {rankable && <option value="ranked">My ranking</option>}
             </select>
+            {editable && unranked.length > 0 && (
+              <button className="text-button rank-start" onClick={() => setRankQueue(unranked.map((l) => l.id))}>
+                Rank {unranked.length} {DONE_LABEL[view as Category].label.toLowerCase()}
+              </button>
+            )}
             <div className="seg" role="group" aria-label="Show">
               {(["all", "done", "todo"] as const).map((f) => (
                 <button key={f} className={`seg-item ${doneFilter === f ? "is-active" : ""}`} aria-pressed={doneFilter === f} onClick={() => setDoneFilter(f)}>
@@ -457,6 +516,8 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
                 onToggleDone={editable && view !== "Deleted" && !selecting ? () => toggleDone(l) : undefined}
                 onSaveNote={editable && view !== "Deleted" ? (note) => save(l.id, { note }) : undefined}
                 priceLabel={usdLabel(l.price, rates)}
+                rank={scores.get(l.id)}
+                onRerank={editable && view !== "Deleted" && !selecting ? () => setRankQueue((q) => [l.id, ...q.filter((id) => id !== l.id)]) : undefined}
                 selectable={selecting}
                 selected={selected.has(l.id)}
                 onToggle={() => toggle(l.id)}
@@ -521,12 +582,25 @@ export function Board({ initialLikes, viewer, owner, header }: Props) {
         </div>
       )}
 
+      {ranking && rankingAgainst.length > 0 && (
+        <RankDialog
+          key={ranking.id}
+          subject={ranking}
+          ranked={rankingAgainst}
+          left={rankQueue.length - 1}
+          onPlace={(pos, index) => placeRanked(ranking, pos, index, rankingAgainst.length + 1)}
+          onSkip={() => setRankQueue((q) => q.slice(1))}
+          onClose={() => setRankQueue([])}
+        />
+      )}
+
       {editing && (
         <EditDialog
           like={editing}
           onClose={() => setEditing(null)}
           onSave={(patch) => {
-            save(editing.id, patch);
+            // A new main category starts a new ranking.
+            save(editing.id, patch.category && patch.category !== editing.category ? { ...patch, rankPos: null } : patch);
             setEditing(null);
           }}
           onDelete={() => {

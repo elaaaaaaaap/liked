@@ -37,6 +37,7 @@ alter table likes add column if not exists deleted_at timestamptz;
 alter table likes add column if not exists done_at timestamptz;
 alter table likes add column if not exists also_in text;
 alter table likes add column if not exists note text;
+alter table likes add column if not exists rank_pos double precision;
 alter table users add column if not exists clip_token text;
 create index if not exists likes_user_created on likes (user_id, created_at desc);
 create table if not exists follows (

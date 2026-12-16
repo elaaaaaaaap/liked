@@ -11,7 +11,7 @@ export interface Person extends User {
   followsYou: boolean;
 }
 
-const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at, also_in, note";
+const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at, also_in, note, rank_pos";
 
 function toLike(r: Record<string, unknown>): Like {
   return {
@@ -32,6 +32,7 @@ function toLike(r: Record<string, unknown>): Like {
     doneAt: r.done_at ? new Date(r.done_at as string).getTime() : null,
     alsoIn: parseCategories(r.also_in, r.category),
     note: (r.note as string) || null,
+    rankPos: r.rank_pos == null ? null : Number(r.rank_pos),
   };
 }
 
@@ -118,7 +119,13 @@ export async function updateLike(userId: string, id: string, patch: Partial<Like
     sets.push(`also_in = $${params.length}`);
   }
   // Ticked: read, been, own…
-  if ("done" in patch) sets.push(patch.done ? "done_at = coalesce(done_at, now())" : "done_at = null");
+  if ("done" in patch) sets.push(patch.done ? "done_at = coalesce(done_at, now())" : "done_at = null, rank_pos = null");
+  // Where it sits in its category's ranking (higher is better).
+  if ("rankPos" in patch && patch.done !== false) {
+    const pos = patch.rankPos;
+    params.push(typeof pos === "number" && Number.isFinite(pos) ? pos : null);
+    sets.push(`rank_pos = $${params.length}`);
+  }
   if (sets.length === 0) return null;
   const row = await one(`update likes set ${sets.join(", ")} where id = $1 and user_id = $2 returning ${LIKE_COLUMNS}`, params);
   return row ? toLike(row) : null;

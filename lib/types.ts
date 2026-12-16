@@ -46,6 +46,8 @@ export interface Like extends LinkPreview {
   note?: string | null;
   /** Other categories it also shows up in. */
   alsoIn?: Category[];
+  /** Its place in the category's ranking; higher is better. */
+  rankPos?: number | null;
   /** Only sent when ticking or unticking. */
   done?: boolean;
 }
@@ -111,3 +113,25 @@ export const DONE_LABEL: Record<Category, { label: string; todo: string; color: 
   Places: { label: "Been", todo: "To visit", color: "#a3542f" },
   Other: { label: "Done", todo: "To do", color: "#5f5f5f" },
 };
+
+/** Categories where ticked things get ranked against each other, Beli-style. */
+export const RANKED: readonly Category[] = ["Restaurants", "Books", "Film & TV", "Hotels"];
+
+/** Ranked likes in a category, best first. */
+export function rankedIn<T extends Like>(likes: T[], category: Category): T[] {
+  return likes.filter((l) => l.category === category && l.rankPos != null && !l.deletedAt).sort((a, b) => b.rankPos! - a.rankPos!);
+}
+
+/** Score out of 10 from a place in the ranking: the best is 10.0, the last 5.0. */
+export function scoreAt(index: number, count: number): number {
+  if (count <= 1) return 10;
+  return Math.round((10 - (5 * index) / (count - 1)) * 10) / 10;
+}
+
+/** A rank position that sits between two neighbours (either may be missing). */
+export function positionBetween(better: number | null, worse: number | null): number {
+  if (better == null && worse == null) return 0;
+  if (better == null) return worse! + 1;
+  if (worse == null) return better - 1;
+  return (better + worse) / 2;
+}
