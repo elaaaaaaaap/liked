@@ -2462,3 +2462,63 @@ kbd {
   font: inherit;
   font-size: 15px;
 }
+
+.card-comments,
+.post-comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.comment-icon {
+  flex: none;
+  color: var(--ink);
+}
+
+.comment-reply {
+  flex: none;
+  margin-top: 4px;
+  border: 0;
+  background: none;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.comment-preview {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.comment-preview li + li {
+  margin-top: 4px;
+}
+
+.comment-preview strong {
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.composer-caption {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.composer-caption input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  font: inherit;
+  font-size: 14px;
+}

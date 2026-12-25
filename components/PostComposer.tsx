@@ -56,6 +56,9 @@ export function PostComposer({
   const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
+  // Just added: write a note right away (it shows under the thing, on your page and in the feed).
+  const [added, setAdded] = useState<Like | null>(null);
+  const [caption, setCaption] = useState("");
 
   useEffect(() => {
     const q = text.trim();
@@ -88,6 +91,8 @@ export function PostComposer({
     setText("");
     setHits(null);
     setNote({ text: `Added: ${data.title ?? "saved"} ♥` });
+    setAdded(data);
+    setCaption("");
     onPosted(data);
   }
 
@@ -170,6 +175,30 @@ export function PostComposer({
       </form>
       {!title && modes}
       {note && <p className={`paste-note ${note.error ? "is-error" : ""}`}>{note.text}</p>}
+      {added && !note?.error && (
+        <form
+          className="composer-caption"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!caption.trim()) return setAdded(null);
+            const res = await fetch(`/api/likes/${added.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ note: caption.trim() }),
+            }).catch(() => null);
+            if (res?.ok) {
+              onPosted((await res.json()) as Like);
+              setNote({ text: "Note added ♥" });
+              setAdded(null);
+            }
+          }}
+        >
+          <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Add a note (optional). It shows right under it." maxLength={500} />
+          <button className="text-button" type="submit">
+            {caption.trim() ? "Save note" : "Skip"}
+          </button>
+        </form>
+      )}
     </section>
   );
 }

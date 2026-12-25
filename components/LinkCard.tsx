@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { DONE_LABEL, hasTick, type Like } from "@/lib/types";
 import { uncropped } from "@/lib/imageUrl";
 import { InstagramMark, isInstagram } from "./InstagramMark";
+import { CommentIcon } from "./CommentIcon";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
 
@@ -143,9 +144,11 @@ export function LinkCard({
           {like.addedAt > 0 && <p className="card-date">Added {addedOn(like.addedAt)}</p>}
         </div>
       </a>
-      {onComments && !selectable && (
+      {/* Your own things only show comments when there are some; other people's can always be commented on. */}
+      {onComments && !selectable && (commentCount > 0 || !onEdit) && (
         <button type="button" className={`card-comments ${commentCount ? "has-comments" : ""}`} onClick={onComments}>
-          {commentCount ? `💬 ${commentCount} comment${commentCount === 1 ? "" : "s"}` : "💬 Comment"}
+          <CommentIcon />
+          {onEdit ? `See comments (${commentCount})` : commentCount ? `${commentCount} comment${commentCount === 1 ? "" : "s"}` : "Comment"}
         </button>
       )}
       {rank && !selectable && (

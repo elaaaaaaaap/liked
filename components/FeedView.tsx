@@ -8,7 +8,8 @@ import { DONE_LABEL, hasTick } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { InstagramMark, isInstagram } from "./InstagramMark";
 import { PostComposer } from "./PostComposer";
-import { CommentsDialog } from "./CommentsDialog";
+import { CommentsDialog, CommentsPreview } from "./CommentsDialog";
+import { CommentIcon } from "./CommentIcon";
 import { useEvery } from "@/lib/useEvery";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
@@ -224,9 +225,18 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
             </button>
           )}
         </div>
-        <button type="button" className="post-comments" onClick={() => setCommenting(true)}>
-          {counts[current.id] ? `💬 View ${counts[current.id]} comment${counts[current.id] === 1 ? "" : "s"}` : "💬 Add a comment"}
-        </button>
+        {current.note && (
+          <p className="post-note">
+            <strong>{mine ? "You" : post.user.name}</strong> {current.note}
+          </p>
+        )}
+        {counts[current.id] > 0 && <CommentsPreview key={`${current.id}-${counts[current.id]}`} likeId={current.id} onOpen={() => setCommenting(true)} />}
+        {(counts[current.id] > 0 || !mine) && (
+          <button type="button" className="post-comments" onClick={() => setCommenting(true)}>
+            <CommentIcon />
+            {counts[current.id] > 2 ? `View all ${counts[current.id]} comments` : counts[current.id] > 0 ? (mine ? "Reply" : "Add a comment") : "Add a comment"}
+          </button>
+        )}
         {commenting && (
           <CommentsDialog
             likeId={current.id}
@@ -234,11 +244,6 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
             onClose={() => setCommenting(false)}
             onCount={(n) => setCounts((c) => ({ ...c, [current.id]: n }))}
           />
-        )}
-        {current.note && (
-          <p className="post-note">
-            <strong>{mine ? "You" : post.user.name}</strong> {current.note}
-          </p>
         )}
       </div>
     </article>

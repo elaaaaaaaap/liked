@@ -78,6 +78,9 @@ export function CommentsDialog({ likeId, title, onClose, onCount }: { likeId: st
                 </Link>{" "}
                 {c.body} <span className="comment-time">{ago(c.at)}</span>
               </p>
+              <button type="button" className="comment-reply" onClick={() => setText((t) => (t.startsWith(`@${c.author.username} `) ? t : `@${c.author.username} ${t}`))}>
+                Reply
+              </button>
               {c.canDelete && (
                 <button type="button" className="comment-delete" aria-label="Delete comment" onClick={() => remove(c.id)}>
                   ×
@@ -107,5 +110,26 @@ export function CommentsDialog({ likeId, title, onClose, onCount }: { likeId: st
         </div>
       </div>
     </dialog>
+  );
+}
+
+/** The latest two comments, shown under a post in the feed. */
+export function CommentsPreview({ likeId, onOpen }: { likeId: string; onOpen: () => void }) {
+  const [list, setList] = useState<Comment[] | null>(null);
+  useEffect(() => {
+    fetch(`/api/likes/${likeId}/comments`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((l: Comment[]) => setList(l))
+      .catch(() => setList([]));
+  }, [likeId]);
+  if (!list?.length) return null;
+  return (
+    <ul className="comment-preview" onClick={onOpen}>
+      {list.slice(-2).map((c) => (
+        <li key={c.id}>
+          <strong>{c.author.name}</strong> {c.body}
+        </li>
+      ))}
+    </ul>
   );
 }
