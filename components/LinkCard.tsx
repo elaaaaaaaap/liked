@@ -117,7 +117,7 @@ export function LinkCard({
               alt=""
               loading="lazy"
               referrerPolicy="no-referrer"
-              className={wide || WHOLE.has(like.category) ? "is-whole" : undefined}
+              className={WHOLE.has(like.category) ? "is-whole" : undefined}
               onLoad={(e) => {
                 // A wide picture (a banner, a room shot) shows whole rather than cut down to a sliver.
                 const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
