@@ -42,6 +42,9 @@ alter table likes add column if not exists hidden boolean not null default false
 update likes set category = 'Stays' where category = 'Hotels';
 update likes set also_in = replace(also_in, '"Hotels"', '"Stays"') where also_in like '%"Hotels"%';
 alter table users add column if not exists category_visibility text;
+alter table users add column if not exists bio text;
+alter table users add column if not exists instagram text;
+alter table users add column if not exists tiktok text;
 alter table likes add column if not exists own_photos text;
 create table if not exists photos (
   id text primary key,
@@ -64,6 +67,11 @@ create table if not exists notifications (
   read_at timestamptz
 );
 create index if not exists notifications_user on notifications (user_id, created_at desc);
+create table if not exists login_failures (
+  account text not null,
+  at timestamptz not null
+);
+create index if not exists login_failures_account on login_failures (account, at);
 create table if not exists password_resets (
   token_hash text primary key,
   user_id text not null references users(id) on delete cascade,

@@ -17,7 +17,7 @@ export interface User {
 }
 
 /** Words that can't be usernames because they are pages. */
-const RESERVED = new Set(["api", "welcome", "login", "signup", "logout", "people", "settings", "about", "help", "admin", "liked", "everything", "_next", "clip", "add", "button", "deleted", "backup"]);
+const RESERVED = new Set(["api", "feed", "notifications", "invite", "join", "share", "reset", "new", "add-button", "manifest.webmanifest", "welcome", "login", "signup", "logout", "people", "settings", "about", "help", "admin", "liked", "everything", "_next", "clip", "add", "button", "deleted", "backup"]);
 
 export function validateUsername(raw: string): string | null {
   const u = raw.trim().toLowerCase().replace(/^@/, "");
@@ -128,9 +128,16 @@ export async function logIn(username: string, password: string): Promise<User> {
     "select id, username, name, avatar_v as \"avatarV\", password_hash from users where username = $1 or lower(email) = $1",
     [u],
   );
-  if (!row || !(await verifyPassword(password, row.password_hash))) throw new AuthError("Wrong username or password.");
+  // Ten wrong passwords for an account in 15 minutes and it waits, so nobody can keep guessing.
+  const recent = await one<{ n: number }>("select count(*)::int as n from login_failures where account = $1 and at > now() - interval '15 minutes'", [u]);
+  if ((recent?.n ?? 0) >= 10) throw new AuthError("Too many tries. Wait 15 minutes, or reset your password.");
+  if (!row || !(await verifyPassword(password, row.password_hash))) {
+    await query("insert into login_failures (account, at) values ($1, now())", [u]);
+    throw new AuthError("Wrong username or password.");
+  }
+  await query("delete from login_failures where account = $1 or at < now() - interval '1 day'", [u]);
   await startSession(row.id);
-  return { id: row.id, username: row.username, name: row.name };
+  return { id: row.id, username: row.username, name: row.name, avatarV: row.avatarV };
 }
 
 export async function logOut() {
@@ -150,3 +157,56 @@ export async function currentUser(): Promise<User | null> {
 }
 
 export class AuthError extends Error {}
+
+/** Your profile details: name, a little about you, and your Instagram and TikTok handles. */
+export interface ProfileDetails {
+  name: string;
+  bio: string | null;
+  instagram: string | null;
+  tiktok: string | null;
+}
+
+const handle = (raw: unknown) => {
+  // Accepts "@name", "name" or a full profile link.
+  const s = typeof raw === "string" ? raw.trim() : "";
+  const m = s.match(/(?:instagram\.com|tiktok\.com)\/@?([A-Za-z0-9._]{1,30})/) ?? s.match(/^@?([A-Za-z0-9._]{1,30})$/);
+  return m ? m[1] : null;
+};
+
+export async function updateProfile(userId: string, p: Partial<ProfileDetails>) {
+  const name = typeof p.name === "string" ? p.name.trim().slice(0, 60) : undefined;
+  const bio = typeof p.bio === "string" ? p.bio.trim().slice(0, 300) || null : undefined;
+  if (typeof p.instagram === "string" && p.instagram.trim() && !handle(p.instagram)) throw new AuthError("That doesn’t look like an Instagram handle.");
+  if (typeof p.tiktok === "string" && p.tiktok.trim() && !handle(p.tiktok)) throw new AuthError("That doesn’t look like a TikTok handle.");
+  await query(
+    `update users set
+       name = coalesce($2, name),
+       bio = case when $3::boolean then $4 else bio end,
+       instagram = case when $5::boolean then $6 else instagram end,
+       tiktok = case when $7::boolean then $8 else tiktok end
+     where id = $1`,
+    [userId, name || null, bio !== undefined, bio ?? null, p.instagram !== undefined, handle(p.instagram), p.tiktok !== undefined, handle(p.tiktok)],
+  );
+}
+
+export async function profileDetails(userId: string): Promise<ProfileDetails> {
+  return (
+    (await one<ProfileDetails>("select name, bio, instagram, tiktok from users where id = $1", [userId])) ?? { name: "", bio: null, instagram: null, tiktok: null }
+  );
+}
+
+export async function changeUsername(userId: string, raw: string) {
+  const u = validateUsername(raw);
+  if (!u) throw new AuthError("Usernames are 3–24 letters, numbers, dots or underscores, and can’t start or end with a dot.");
+  const taken = await one<{ id: string }>("select id from users where username = $1", [u]);
+  if (taken && taken.id !== userId) throw new AuthError("That username is taken.");
+  await query("update users set username = $2 where id = $1", [userId, u]);
+  return u;
+}
+
+/** Deletes the account and everything in it (likes, photos, follows, notifications). Needs the password. */
+export async function deleteAccount(userId: string, password: string) {
+  const row = await one<{ password_hash: string }>("select password_hash from users where id = $1", [userId]);
+  if (!row || !(await verifyPassword(password, row.password_hash))) throw new AuthError("That password isn’t right.");
+  await query("delete from users where id = $1", [userId]);
+}

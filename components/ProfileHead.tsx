@@ -25,7 +25,7 @@ export function ProfileHead({
   editable,
   children,
 }: {
-  person: { username: string; name: string; avatarV?: number | null };
+  person: { username: string; name: string; avatarV?: number | null; bio?: string | null; instagram?: string | null; tiktok?: string | null };
   stats: { likes: number; followers: number; following: number };
   /** Your own profile: the photo can be changed. */
   editable?: boolean;
@@ -93,6 +93,26 @@ export function ProfileHead({
           <p className="profile-meta">
             @{person.username} · {plural(stats.likes, "like")} · {followLink(stats.followers, "follower")} · {followLink(stats.following, "following")}
           </p>
+          {person.bio && <p className="profile-bio">{person.bio}</p>}
+          {(person.instagram || person.tiktok) && (
+            <p className="profile-links">
+              {person.instagram && (
+                <a href={`https://www.instagram.com/${person.instagram}/`} target="_blank" rel="noopener noreferrer">
+                  Instagram
+                </a>
+              )}
+              {person.tiktok && (
+                <a href={`https://www.tiktok.com/@${person.tiktok}`} target="_blank" rel="noopener noreferrer">
+                  TikTok
+                </a>
+              )}
+            </p>
+          )}
+          {editable && !person.bio && (
+            <a className="text-button profile-remove" href="/settings">
+              Add a bio
+            </a>
+          )}
           {editable && v && (
             <button type="button" className="text-button profile-remove" onClick={removePhoto} disabled={busy}>
               Remove photo

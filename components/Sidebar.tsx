@@ -66,6 +66,9 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
             <Link className="nav-item" href="/invite">
               <span>Invite family &amp; friends</span>
             </Link>
+            <Link className="nav-item" href="/settings">
+              <span>Settings</span>
+            </Link>
             <Link className="nav-item" href="/people">
               <span>People</span>
               {badges.pendingRequests > 0 && <span className="nav-badge">{badges.pendingRequests}</span>}

@@ -17,6 +17,7 @@ import {
   type FashionSection,
   type Like,
   type Visibility,
+  ARTIST_TYPES,
   DEFAULT_VISIBILITY,
 } from "@/lib/types";
 import { RankDialog } from "./RankDialog";
@@ -1209,6 +1210,23 @@ function EditDialog({
             })}
           </div>
         </div>
+        {cats(draft).includes("Art") && (
+          <label className="field">
+            <span>Tag (shown above the name)</span>
+            <input
+              list="art-tags"
+              value={draft.kind ?? ""}
+              placeholder="Painter, Ceramicist, Print, Exhibition…"
+              onChange={(e) => setDraft({ ...draft, kind: e.target.value || null })}
+            />
+            <datalist id="art-tags">
+              {[...ARTIST_TYPES, "Artwork", "Painting", "Print", "Photograph", "Sculpture", "Exhibition"].map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+            <small className="field-hint">An artist’s tag (Painter, Ceramicist…) files them under Artists.</small>
+          </label>
+        )}
         {cats(draft).includes("Film & TV") && (
           <label className="field">
             <span>Film or TV</span>

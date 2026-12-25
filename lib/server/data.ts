@@ -231,7 +231,10 @@ export async function clipToken(userId: string): Promise<string> {
 }
 
 export function userByUsername(username: string) {
-  return one<User>("select id, username, name, avatar_v as \"avatarV\" from users where username = $1", [username.toLowerCase()]);
+  return one<User & { bio: string | null; instagram: string | null; tiktok: string | null }>(
+    "select id, username, name, avatar_v as \"avatarV\", bio, instagram, tiktok from users where username = $1",
+    [username.toLowerCase()],
+  );
 }
 
 export async function relation(viewerId: string | null, targetId: string): Promise<Relation> {

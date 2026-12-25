@@ -111,3 +111,13 @@ test("unreachable site falls back to the URL", () => {
   assert.equal(p.title, "Gypsy Water Eau De Parfum 100ml");
   assert.equal(p.category, "Perfume");
 });
+
+test("an artist's own site goes to Art, tagged with what they do", async () => {
+  const { parsePage } = await import("../lib/unfurl");
+  const p = parsePage(
+    `<html><head><title>Maya Hart — Painter</title><meta name="description" content="Maya Hart is a painter based in Margate, working in oil on linen."></head><body></body></html>`,
+    new URL("https://mayahart.studio/"),
+  );
+  assert.equal(p.category, "Art");
+  assert.equal(p.kind, "Painter");
+});

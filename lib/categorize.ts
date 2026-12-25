@@ -348,6 +348,15 @@ export function categorize(s: PageSignals): Result {
   // Perfume pages mention "notes" and beauty words; a clear fragrance word should win.
   if (/\beau de (parfum|toilette)\b|\bparfum\b|\bfragrance\b|\bperfume\b/i.test(title)) add("Perfume", 6);
 
+  // An artist's own site (or their page on a gallery): "Jane Doe — Painter", "Ceramicist based in Lisbon".
+  const role = artistRole(`${title} \n ${desc} \n ${s.keywords ?? ""}`);
+  const notAProduct = !isProduct;
+  const shallow = s.path.split("/").filter(Boolean).length <= 2;
+  if (role && notAProduct && (shallow || score.has("Art"))) {
+    add("Art", 20);
+    forcedKind = role;
+  }
+
   let category: Category = "Other";
   let best = 2; // need a little evidence before we commit
   for (const [c, n] of score) {
@@ -357,7 +366,10 @@ export function categorize(s: PageSignals): Result {
     }
   }
 
-  const kind = forcedKind && OG_TYPES.some(([, c, k]) => k === forcedKind && c === category) ? forcedKind : findKind(category, title, crumbs, body);
+  const kind =
+    forcedKind && (OG_TYPES.some(([, c, k]) => k === forcedKind && c === category) || (category === "Art" && forcedKind === role))
+      ? forcedKind
+      : findKind(category, title, crumbs, body);
 
   return {
     category,
@@ -405,5 +417,25 @@ function findLocation(s: PageSignals): string | null {
   for (const city of CITIES) {
     if (has(text, city)) return city;
   }
+  return null;
+}
+
+/** The kind of artist a page says someone is, if it says so ("painter", "ceramicist"…). */
+const ROLES: [string, RegExp][] = [
+  ["Painter", /\b(painter|paintings by)\b/i],
+  ["Ceramicist", /\b(ceramicist|ceramic artist|potter)\b/i],
+  ["Sculptor", /\bsculptor\b/i],
+  ["Photographer", /\b(photographer|photo artist)\b/i],
+  ["Illustrator", /\billustrator\b/i],
+  ["Printmaker", /\bprintmaker\b/i],
+  ["Textile artist", /\b(textile artist|weaver)\b/i],
+  ["Muralist", /\bmuralist\b/i],
+  ["Filmmaker", /\b(filmmaker|film maker|director of photography)\b/i],
+  ["Designer", /\b(furniture designer|product designer|object designer)\b/i],
+  ["Artist", /\b(visual artist|contemporary artist|multidisciplinary artist|artist based in|is an artist|an artist working)\b/i],
+];
+
+export function artistRole(text: string): string | null {
+  for (const [role, re] of ROLES) if (re.test(text)) return role;
   return null;
 }

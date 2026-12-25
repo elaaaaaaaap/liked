@@ -2281,3 +2281,62 @@ kbd {
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
+
+.profile-bio {
+  margin: 8px 0 0;
+  max-width: 46ch;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.profile-links {
+  display: flex;
+  gap: 14px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.profile-links a {
+  color: inherit;
+}
+
+.settings {
+  max-width: 520px;
+}
+
+.settings-block {
+  margin-bottom: 48px;
+}
+
+.settings-block form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.settings-block .field {
+  align-self: stretch;
+}
+
+.settings-block textarea {
+  width: 100%;
+  font: inherit;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  resize: vertical;
+}
+
+.solid-button.danger {
+  background: #a3352f;
+  border-color: #a3352f;
+}
+
+.danger-zone .prose-head {
+  color: #a3352f;
+}

@@ -169,13 +169,19 @@ export const isTv = (kind: string | null) => /\b(tv|show|series|season|docuserie
 
 /** The sections a category is split into, if any. */
 export function sectionsOf(category: Category | string): readonly string[] | null {
-  return category === "Fashion" ? FASHION_SECTIONS : category === "Film & TV" ? FILM_SECTIONS : null;
+  return category === "Fashion" ? FASHION_SECTIONS : category === "Film & TV" ? FILM_SECTIONS : category === "Art" ? ART_SECTIONS : null;
 }
+
+/** Art splits into artists (people) and artworks (pieces, prints, shows). */
+export const ART_SECTIONS = ["Artworks", "Artists"] as const;
+export const ARTIST_TYPES = ["Artist", "Painter", "Ceramicist", "Sculptor", "Photographer", "Illustrator", "Printmaker", "Textile artist", "Muralist", "Filmmaker", "Designer"];
+export const isArtist = (kind: string | null) => !!kind && ARTIST_TYPES.some((t) => t.toLowerCase() === kind.toLowerCase());
 
 /** Which section of its category a like is in (tops, shoes… films, TV); null when the category has none. */
 export function subsectionOf(l: Pick<Like, "category" | "kind">, category: Category | string = l.category): string | null {
   if (category === "Fashion") return fashionSection(l.kind);
   if (category === "Film & TV") return isTv(l.kind) ? "TV" : "Films";
+  if (category === "Art") return isArtist(l.kind) ? "Artists" : "Artworks";
   return null;
 }
 
