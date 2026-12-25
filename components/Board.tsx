@@ -45,6 +45,9 @@ interface Props {
   header?: React.ReactNode;
 }
 
+/** In Edit, categories are listed A to Z so they're easy to find. */
+const ALPHABETICAL = [...CATEGORIES].sort((a, b) => a.localeCompare(b));
+
 export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibility }: Props) {
   const editable = owner === null;
   const [hearts, setHearts] = useState(() => new Set(viewerSaved ?? []));
@@ -589,8 +592,11 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
             always
           />
           <div className="nav-rule" />
-          {/* Lists with things in them first; the empty ones after, lighter, so new people see everything they can add to. */}
-          {[...CATEGORIES.filter((c) => counts.has(c)), ...(editable ? CATEGORIES.filter((c) => !counts.has(c) && c !== "Other") : [])].map((c) => (
+          {/* Most-liked lists first; on your own page the empty ones follow, lighter. */}
+          {[
+            ...CATEGORIES.filter((c) => counts.has(c)).sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0)),
+            ...(editable ? CATEGORIES.filter((c) => !counts.has(c) && c !== "Other") : []),
+          ].map((c) => (
             <NavItem
               key={c}
               label={c}
@@ -1100,7 +1106,7 @@ function EditDialog({
         <div className="field">
           <span>Categories</span>
           <div className="chips" role="group" aria-label="Categories">
-            {CATEGORIES.map((c) => {
+            {ALPHABETICAL.map((c) => {
               const chosen = cats(draft);
               const on = chosen.includes(c);
               return (

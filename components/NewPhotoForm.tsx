@@ -37,7 +37,7 @@ export function NewPhotoForm({ like }: { like: Like }) {
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. The bag from the market in Lisbon" />
       </label>
       <div className="new-photo-cats" role="group" aria-label="Category">
-        {CATEGORIES.map((c) => (
+        {[...CATEGORIES].sort((a, b) => a.localeCompare(b)).map((c) => (
           <button
             key={c}
             type="button"
