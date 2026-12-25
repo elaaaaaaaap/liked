@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AddButton } from "@/components/AddButton";
+import { CopyBox } from "@/components/CopyBox";
 import { Sidebar } from "@/components/Sidebar";
 import { bookmarkletHref } from "@/lib/bookmarklet";
 import { clipToken } from "@/lib/server/data";
@@ -15,7 +16,8 @@ export default async function AddButtonPage() {
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "liked-two.vercel.app";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const origin = `${proto}://${host}`;
-  const href = bookmarkletHref(origin, await clipToken(me.id));
+  const token = await clipToken(me.id);
+  const href = bookmarkletHref(origin, token);
   return (
     <div className="shell">
       <Sidebar viewer={me} />
@@ -78,6 +80,28 @@ export default async function AddButtonPage() {
             the one app this can’t read, because Instagram hides its pages from anything that isn’t signed in. For those, use the
             button in Chrome on a computer.
           </p>
+          <h3 className="prose-sub">iPhone: share photos from your camera roll too</h3>
+          <p>
+            Add these to the same shortcut so a photo becomes a like and Liked asks you which category it is. In the shortcut’s
+            first line, tap the blue types and tick <em>Images</em> too. Then, at the top of the shortcut:
+          </p>
+          <ol className="steps">
+            <li>
+              Add <strong>Get Images from Input</strong>, then <strong>If</strong> <em>Images</em> <em>has any value</em>.
+            </li>
+            <li>
+              Inside the If: <strong>Resize Image</strong> to width 1600, then <strong>Convert Image</strong> to JPEG.
+            </li>
+            <li>
+              Then <strong>Get Contents of URL</strong>: paste your photo address below, Method <strong>POST</strong>, Request Body{" "}
+              <strong>Form</strong>, and add a <em>File</em> field called <code>photo</code> set to the converted image.
+            </li>
+            <li>
+              Then <strong>Open URLs</strong> with <em>Contents of URL</em>, and <strong>Stop This Shortcut</strong>.
+            </li>
+            <li>Move your existing URL Encode and Open URLs actions under <em>Otherwise</em>, so links still work as before.</li>
+          </ol>
+          <CopyBox label="Your photo address (includes your private key)" value={`${origin}/api/upload?key=${token}`} secret />
         </div>
       </main>
     </div>

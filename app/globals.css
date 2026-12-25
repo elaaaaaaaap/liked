@@ -2173,3 +2173,30 @@ kbd {
   height: 55px;
   object-fit: cover;
 }
+
+/* Naming a photo from the phone shortcut */
+.new-photo-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.new-photo-img {
+  width: 100%;
+  max-height: 46vh;
+  object-fit: contain;
+  background: var(--tile);
+}
+
+.new-photo-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.new-photo-cats .chip {
+  padding: 9px 14px;
+  font-size: 13px;
+}

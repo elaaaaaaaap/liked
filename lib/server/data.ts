@@ -310,10 +310,11 @@ export async function addPhoto(userId: string, likeId: string, dataUrl: string):
 }
 
 /** Removes or reorders your photos on a like: pass the ids to keep, in order. */
-export async function setPhotos(userId: string, likeId: string, keep: unknown): Promise<Like | null> {
+export async function setPhotos(userId: string, likeId: string, keep: unknown, { adopt = false } = {}): Promise<Like | null> {
   const like = await one<{ own_photos: string | null }>("select own_photos from likes where id = $1 and user_id = $2", [likeId, userId]);
   if (!like) return null;
-  const current = parsePhotoIds(like.own_photos);
+  // adopt: attach photos already saved with savePhoto (the shortcut's upload).
+  const current = adopt && Array.isArray(keep) ? [...parsePhotoIds(like.own_photos), ...keep.filter((x): x is string => typeof x === "string")] : parsePhotoIds(like.own_photos);
   const next = Array.isArray(keep) ? keep.filter((x): x is string => typeof x === "string" && current.includes(x)) : [];
   const gone = current.filter((x) => !next.includes(x));
   if (gone.length) await query("delete from photos where user_id = $1 and id = any(string_to_array($2::text, ','))", [userId, gone.join(",")]);
@@ -482,4 +483,10 @@ export async function markNotificationsRead(userId: string) {
 /** The links you've already saved, so other people's cards can show a filled heart. */
 export async function savedUrls(userId: string): Promise<string[]> {
   return (await query<{ url: string }>("select url from likes where user_id = $1 and deleted_at is null", [userId])).map((r) => r.url);
+}
+
+export async function likeById(userId: string, id: string): Promise<Like | null> {
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) return null;
+  const row = await one(`select ${LIKE_COLUMNS} from likes where id = $1 and user_id = $2 and deleted_at is null`, [id, userId]);
+  return row ? toLike(row) : null;
 }
