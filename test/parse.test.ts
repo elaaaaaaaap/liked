@@ -121,3 +121,17 @@ test("an artist's own site goes to Art, tagged with what they do", async () => {
   assert.equal(p.category, "Art");
   assert.equal(p.kind, "Painter");
 });
+
+test("an artist is filed in Art and People; a shop's home page is a brand", async () => {
+  const { parsePage } = await import("../lib/unfurl");
+  const artist = parsePage(
+    `<html><head><title>Maya Hart — Painter</title><meta name="description" content="Maya Hart is a painter based in Margate."></head></html>`,
+    new URL("https://mayahart.studio/"),
+  );
+  assert.deepEqual(artist.alsoIn, ["People"]);
+  const brand = parsePage(
+    `<html><head><title>Toteme</title><meta name="description" content="Toteme. Shop women's clothing, coats, knitwear and bags."></head></html>`,
+    new URL("https://toteme.com/"),
+  );
+  assert.equal(brand.category, "Brands");
+});

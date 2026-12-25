@@ -761,7 +761,6 @@ button:disabled {
     white-space: nowrap;
   }
 
-  .nav-item.is-empty,
   .nav-rule {
     display: none;
   }
@@ -1762,8 +1761,10 @@ kbd {
   color: var(--muted);
 }
 
-.card-image img.is-wide {
+/* Shown whole: product shots sit on the card's background (white backgrounds blend into it). */
+.card-image img.is-whole {
   object-fit: contain;
+  mix-blend-mode: multiply;
 }
 
 /* Feed */
@@ -2345,4 +2346,119 @@ kbd {
   margin: 0 0 12px;
   font-size: 13px;
   color: var(--muted);
+}
+
+.composer-form + .composer-modes {
+  margin: 14px 0 0;
+}
+
+.post-slide img.is-whole {
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.card-date {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--faint);
+}
+
+/* Comments */
+.card-comments,
+.post-comments {
+  display: block;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.card-comments:hover,
+.post-comments:hover,
+.card-comments.has-comments {
+  color: var(--ink);
+}
+
+.comments-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.comments-on {
+  margin: -6px 0 0;
+  font-family: var(--serif);
+  font-size: 17px;
+  color: var(--muted);
+}
+
+.comment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.comment {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.comment-avatar {
+  flex: none;
+  line-height: 0;
+}
+
+.comment-text {
+  flex: 1;
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.comment-text a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.comment-time {
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.comment-delete {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.comment-empty {
+  padding: 12px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.comment-form {
+  display: flex;
+  gap: 10px;
+}
+
+.comment-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  background: none;
+  font: inherit;
+  font-size: 15px;
 }

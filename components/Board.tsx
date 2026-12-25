@@ -21,6 +21,8 @@ import {
   DEFAULT_VISIBILITY,
 } from "@/lib/types";
 import { RankDialog } from "./RankDialog";
+import { PostComposer } from "./PostComposer";
+import { CommentsDialog } from "./CommentsDialog";
 import { VisibilityPicker } from "./VisibilityPicker";
 import { resizeJpeg } from "@/lib/resize";
 import { LinkCard, LoadingCard } from "./LinkCard";
@@ -46,6 +48,17 @@ interface Props {
 export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibility }: Props) {
   const editable = owner === null;
   const [hearts, setHearts] = useState(() => new Set(viewerSaved ?? []));
+  // Comments: how many each like has, and which one's comments are open.
+  const [commentCount, setCommentCount] = useState<Record<string, number>>({});
+  const [commenting, setCommenting] = useState<Like | null>(null);
+  useEffect(() => {
+    if (!viewer) return;
+    fetch("/api/comments/counts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: initialLikes.map((l) => l.id) }) })
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((m: Record<string, number>) => setCommentCount(m))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   async function heart(l: Like) {
     setHearts((h) => new Set(h).add(l.url));
     const res = await fetch("/api/likes/save-from", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: l.id }) }).catch(() => null);
@@ -558,7 +571,8 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
             always
           />
           <div className="nav-rule" />
-          {CATEGORIES.filter((c) => c !== "Other" || counts.has(c)).map((c) => (
+          {/* Lists with things in them first; the empty ones after, lighter, so new people see everything they can add to. */}
+          {[...CATEGORIES.filter((c) => counts.has(c)), ...(editable ? CATEGORIES.filter((c) => !counts.has(c) && c !== "Other") : [])].map((c) => (
             <NavItem
               key={c}
               label={c}
@@ -586,141 +600,18 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
         {header}
         {editable && (
           <>
-            <form
-              className="paste"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if ((view === "Books" || view === "Film & TV") && !isLink(url)) {
-                  if (books?.length) addBook(books[0]);
-                } else if (searchesNames && !isLink(url)) {
-                  if (places?.length) addPlace(places[0]);
-                } else like(url);
+            <PostComposer
+              key={view}
+              title={null}
+              startMode={view === "Books" ? "book" : view === "Film & TV" ? "film" : view === "Places" ? "place" : view === "Restaurants" ? "restaurant" : view === "Stays" ? "hotel" : "link"}
+              pending={pending}
+              onPosted={(l) => {
+                if (!l) return;
+                setLikes((prev) => [l, ...prev.filter((x) => x.id !== l.id)]);
+                if (view !== "All" && view !== "Deleted" && l.category !== view && !(l.alsoIn ?? []).includes(view)) setView("All");
               }}
-            >
-              <input
-                ref={inputRef}
-                className="paste-input"
-                type="text"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder={
-                  view === "Books"
-                    ? "Paste a link — or type a book’s name"
-                    : view === "Film & TV"
-                      ? "Search a film or show — or paste a link"
-                    : view === "Places"
-                      ? "Search a town, city or spot — or paste a link"
-                      : view === "Restaurants"
-                        ? "Search a restaurant, café or bar — or paste a link"
-                        : view === "Stays"
-                          ? "Search a hotel — or paste a link (Airbnb too)"
-                          : "Paste a link to something you like"
-                }
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    setBooks(null);
-                    setPlaces(null);
-                    setBooksLoading(false);
-                  }
-                }}
-                disabled={!!pending}
-              />
-              <button
-                className="paste-button"
-                type="submit"
-                disabled={!url.trim() || !!pending}
-              >
-                {pending ? "Liking…" : "Like"}
-              </button>
-              {searchesNames && (places || booksLoading) && (
-                <div className="booklist" role="listbox" aria-label={view}>
-                  {booksLoading && (
-                    <p className="booklist-empty">
-                      Searching {view.toLowerCase()}…
-                    </p>
-                  )}
-                  {!booksLoading && places?.length === 0 && (
-                    <p className="booklist-empty">
-                      {view === "Places"
-                        ? "No places found. Try adding the country."
-                        : "Nothing found. Try adding the town, or paste a link."}
-                    </p>
-                  )}
-                  {!booksLoading &&
-                    places?.map((p) => (
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={false}
-                        key={`${p.name}|${p.lat}|${p.lon}`}
-                        className="book"
-                        onClick={() => addPlace(p)}
-                      >
-                        <span
-                          className="book-cover place-pin"
-                          aria-hidden="true"
-                        >
-                          ⌖
-                        </span>
-                        <span className="book-text">
-                          <span className="book-title">{p.name}</span>
-                          <span className="book-meta">
-                            {[p.kind, p.area].filter(Boolean).join(" · ")}
-                          </span>
-                        </span>
-                        <span className="book-add">Add</span>
-                      </button>
-                    ))}
-                </div>
-              )}
-              {(view === "Books" || view === "Film & TV") && (books || booksLoading) && (
-                <div className="booklist" role="listbox" aria-label={view}>
-                  {booksLoading && (
-                    <p className="booklist-empty">{view === "Books" ? "Searching books…" : "Searching films and shows…"}</p>
-                  )}
-                  {!booksLoading && books?.length === 0 && (
-                    <p className="booklist-empty">
-                      Nothing found. Paste a link instead.
-                    </p>
-                  )}
-                  {!booksLoading &&
-                    books?.map((b) => (
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={false}
-                        key={b.url}
-                        className="book"
-                        onClick={() => addBook(b)}
-                      >
-                        <span className="book-cover">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          {b.cover && (
-                            <img
-                              src={b.cover.replace("-L.jpg", "-M.jpg")}
-                              alt=""
-                              loading="lazy"
-                            />
-                          )}
-                        </span>
-                        <span className="book-text">
-                          <span className="book-title">{b.title}</span>
-                          <span className="book-meta">
-                            {[(b as { kind?: string }).kind, b.author, b.year].filter(Boolean).join(" · ")}
-                          </span>
-                        </span>
-                        <span className="book-add">Add</span>
-                      </button>
-                    ))}
-                </div>
-              )}
-            </form>
-            <p className={`paste-note ${error ? "is-error" : ""}`}>
-              {error ??
-                "Shoes, a hotel, a little town, a perfume — anything. We’ll sort it for you."}
-            </p>
+            />
+            {error && <p className="paste-note is-error">{error}</p>}
           </>
         )}
 
@@ -868,6 +759,8 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
                     : undefined
                 }
                 onHeart={!editable && viewer ? () => heart(l) : undefined}
+                onComments={viewer && view !== "Deleted" ? () => setCommenting(l) : undefined}
+                commentCount={commentCount[l.id] ?? 0}
                 hearted={hearts.has(l.url)}
                 onSaveNote={
                   editable && view !== "Deleted"
@@ -971,6 +864,15 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
             </button>
           )}
         </div>
+      )}
+
+      {commenting && (
+        <CommentsDialog
+          likeId={commenting.id}
+          title={commenting.title}
+          onClose={() => setCommenting(null)}
+          onCount={(n) => setCommentCount((m) => ({ ...m, [commenting.id]: n }))}
+        />
       )}
 
       {ranking && rankingAgainst.length > 0 && (

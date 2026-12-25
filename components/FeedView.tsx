@@ -8,6 +8,7 @@ import { DONE_LABEL, hasTick } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { InstagramMark, isInstagram } from "./InstagramMark";
 import { PostComposer } from "./PostComposer";
+import { CommentsDialog } from "./CommentsDialog";
 import { useEvery } from "@/lib/useEvery";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
@@ -149,6 +150,8 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const shown = post.likes.slice(0, 10);
+  const [commenting, setCommenting] = useState(false);
+  const [counts, setCounts] = useState<Record<string, number>>(() => Object.fromEntries(post.likes.map((l) => [l.id, l.comments ?? 0])));
   const current = shown[Math.min(at, shown.length - 1)];
   const go = (step: number) => {
     const el = track.current;
@@ -177,7 +180,7 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
         >
           {shown.map((l) => (
             <a key={l.id} href={l.url} target="_blank" rel="noopener noreferrer" className="post-slide">
-              <PostImage src={l.photos?.length ? `/api/photo/${l.photos[0]}` : l.image} title={l.title} />
+              <PostImage src={l.photos?.length ? `/api/photo/${l.photos[0]}` : l.image} title={l.title} whole={!l.photos?.length && !["Stays", "Restaurants", "Places", "People", "Photos"].includes(l.category)} />
             </a>
           ))}
         </div>
@@ -221,6 +224,17 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
             </button>
           )}
         </div>
+        <button type="button" className="post-comments" onClick={() => setCommenting(true)}>
+          {counts[current.id] ? `💬 View ${counts[current.id]} comment${counts[current.id] === 1 ? "" : "s"}` : "💬 Add a comment"}
+        </button>
+        {commenting && (
+          <CommentsDialog
+            likeId={current.id}
+            title={current.title}
+            onClose={() => setCommenting(false)}
+            onCount={(n) => setCounts((c) => ({ ...c, [current.id]: n }))}
+          />
+        )}
         {current.note && (
           <p className="post-note">
             <strong>{mine ? "You" : post.user.name}</strong> {current.note}
@@ -231,7 +245,7 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
   );
 }
 
-function PostImage({ src, title }: { src: string | null | undefined; title: string }) {
+function PostImage({ src, title, whole }: { src: string | null | undefined; title: string; whole?: boolean }) {
   const [source, setSource] = useState<"direct" | "proxy" | "none">(src ? "direct" : "none");
   const clean = uncropped(src);
   if (!clean || source === "none") return <span className="card-initial">{title.charAt(0)}</span>;
@@ -242,6 +256,7 @@ function PostImage({ src, title }: { src: string | null | undefined; title: stri
       alt=""
       loading="lazy"
       referrerPolicy="no-referrer"
+      className={whole ? "is-whole" : undefined}
       onError={() => setSource(source === "direct" && !clean.startsWith("/") ? "proxy" : "none")}
     />
   );

@@ -151,8 +151,8 @@ export async function allLikesFor(userId: string): Promise<Like[]> {
 export async function addLike(userId: string, p: LinkPreview): Promise<Like> {
   p = { ...p, image: uncropped(p.image), images: (p.images ?? []).map((x) => uncropped(x) ?? x) };
   const row = await one(
-    `insert into likes (id, user_id, url, title, image, images, description, site, category, kind, brand, location, price)
-     values ($1, $2, $3, $4, $5, $13, $6, $7, $8, $9, $10, $11, $12)
+    `insert into likes (id, user_id, url, title, image, images, description, site, category, kind, brand, location, price, also_in)
+     values ($1, $2, $3, $4, $5, $13, $6, $7, $8, $9, $10, $11, $12, $14)
      on conflict (user_id, url) do update set
        created_at = now(),
        deleted_at = null,
@@ -164,7 +164,7 @@ export async function addLike(userId: string, p: LinkPreview): Promise<Like> {
        price = coalesce(likes.price, excluded.price),
        description = coalesce(likes.description, excluded.description)
      returning ${LIKE_COLUMNS}`,
-    [randomUUID(), userId, p.url, p.title, p.image, p.description, p.site, p.category, p.kind, p.brand, p.location, p.price, JSON.stringify(p.images ?? [])],
+    [randomUUID(), userId, p.url, p.title, p.image, p.description, p.site, p.category, p.kind, p.brand, p.location, p.price, JSON.stringify(p.images ?? []), p.alsoIn?.length ? JSON.stringify(p.alsoIn) : null],
   );
   return toLike(row!);
 }
@@ -464,6 +464,8 @@ export async function feedFor(viewerId: string, before?: number): Promise<{ post
     }
     last = at;
   }
+  const counts = await commentCounts(posts.flatMap((p) => p.likes.map((l) => l.id)));
+  for (const p of posts) for (const l of p.likes) l.comments = counts[l.id] ?? 0;
   const more = rows.length === 300 || posts.length === 20;
   return { posts, next: more ? last : null };
 }
@@ -501,12 +503,13 @@ export async function hasEmail(userId: string) {
 
 // Notifications: someone joined from your invite, accepted your request, or saved one of your likes.
 
-export type NotificationType = "joined" | "accepted" | "saved";
+export type NotificationType = "joined" | "accepted" | "saved" | "commented";
 
 export async function notify(userId: string, actorId: string, type: NotificationType, likeId: string | null = null) {
   if (userId === actorId) return;
-  // Saving the same thing twice doesn't notify twice.
-  if (type === "saved" && (await one("select 1 from notifications where user_id = $1 and actor_id = $2 and like_id = $3", [userId, actorId, likeId]))) return;
+  // Saving the same thing twice doesn't notify twice; several comments in a row make one unread notification.
+  if (type === "saved" && (await one("select 1 from notifications where user_id = $1 and actor_id = $2 and like_id = $3 and type = 'saved'", [userId, actorId, likeId]))) return;
+  if (type === "commented" && (await one("select 1 from notifications where user_id = $1 and actor_id = $2 and like_id = $3 and type = 'commented' and read_at is null", [userId, actorId, likeId]))) return;
   await query("insert into notifications (id, user_id, actor_id, type, like_id) values ($1, $2, $3, $4, $5)", [randomUUID(), userId, actorId, type, likeId]);
 }
 
@@ -562,4 +565,72 @@ export async function likeById(userId: string, id: string): Promise<Like | null>
   if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) return null;
   const row = await one(`select ${LIKE_COLUMNS} from likes where id = $1 and user_id = $2 and deleted_at is null`, [id, userId]);
   return row ? toLike(row) : null;
+}
+
+// Comments on likes. You can comment on anything you're allowed to see; the owner gets a notification.
+
+export interface Comment {
+  id: string;
+  body: string;
+  at: number;
+  author: { username: string; name: string; avatarV: number | null };
+  /** You wrote it, or it's on your like: you can delete it. */
+  canDelete: boolean;
+}
+
+async function canSeeLike(viewerId: string, likeId: string): Promise<{ owner: string } | null> {
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(likeId)) return null;
+  const row = await one<{ user_id: string; category: string; hidden: boolean }>(
+    "select user_id, category, hidden from likes where id = $1 and deleted_at is null",
+    [likeId],
+  );
+  if (!row) return null;
+  if (row.user_id === viewerId) return { owner: row.user_id };
+  if (row.hidden || !(await allowedCategories(row.user_id, viewerId)).includes(row.category)) return null;
+  return { owner: row.user_id };
+}
+
+export async function commentsFor(viewerId: string, likeId: string): Promise<Comment[] | null> {
+  const like = await canSeeLike(viewerId, likeId);
+  if (!like) return null;
+  const rows = await query<Record<string, unknown>>(
+    `select c.id, c.body, extract(epoch from c.created_at) * 1000 as at, c.user_id, u.username, u.name, u.avatar_v
+     from comments c join users u on u.id = c.user_id where c.like_id = $1 order by c.created_at asc limit 200`,
+    [likeId],
+  );
+  return rows.map((r) => ({
+    id: r.id as string,
+    body: r.body as string,
+    at: Number(r.at),
+    author: { username: r.username as string, name: r.name as string, avatarV: r.avatar_v == null ? null : Number(r.avatar_v) },
+    canDelete: r.user_id === viewerId || like.owner === viewerId,
+  }));
+}
+
+export async function addComment(viewerId: string, likeId: string, raw: string): Promise<boolean> {
+  const body = raw.trim().slice(0, 1000);
+  if (!body) return false;
+  const like = await canSeeLike(viewerId, likeId);
+  if (!like) return false;
+  await query("insert into comments (id, like_id, user_id, body) values ($1, $2, $3, $4)", [randomUUID(), likeId, viewerId, body]);
+  await notify(like.owner, viewerId, "commented", likeId);
+  return true;
+}
+
+export async function deleteComment(viewerId: string, commentId: string) {
+  await query(
+    "delete from comments c using likes l where c.id = $1 and l.id = c.like_id and (c.user_id = $2 or l.user_id = $2)",
+    [commentId, viewerId],
+  );
+}
+
+/** How many comments each like has (for the counts on cards and posts). */
+export async function commentCounts(likeIds: string[]): Promise<Record<string, number>> {
+  const ids = likeIds.filter((x) => /^[A-Za-z0-9-]{1,64}$/.test(x)).slice(0, 2000);
+  if (!ids.length) return {};
+  const rows = await query<{ like_id: string; n: number }>(
+    "select like_id, count(*)::int as n from comments where like_id = any(string_to_array($1::text, ',')) group by like_id",
+    [ids.join(",")],
+  );
+  return Object.fromEntries(rows.map((r) => [r.like_id, r.n]));
 }

@@ -12,6 +12,19 @@ function subtitle(l: Like): string {
   return [l.kind, where].filter(Boolean).join(" · ");
 }
 
+/**
+ * Things you buy are shown whole, never cropped: shop photos are often square or wide, and cropping
+ * them to the card cut off the product (the "zoomed in" look). Places, stays and people still fill the card.
+ */
+const WHOLE = new Set(["Fashion", "Beauty", "Perfume", "Jewelry", "Home", "Kids", "Gifts", "Brands", "Pantry", "Wine", "Wellness", "Books", "Film & TV", "Podcasts", "Art", "Other"]);
+
+/** "3 Dec", or "3 Dec 2025" when it isn't this year. */
+function addedOn(at: number) {
+  const d = new Date(at);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
+}
+
 export function LinkCard({
   like,
   onEdit,
@@ -26,6 +39,8 @@ export function LinkCard({
   onRerank,
   onHeart,
   hearted,
+  onComments,
+  commentCount = 0,
 }: {
   like: Like;
   onEdit?: () => void;
@@ -43,6 +58,8 @@ export function LinkCard({
   /** On someone else's likes: save it to your own Liked. */
   onHeart?: () => void;
   hearted?: boolean;
+  onComments?: () => void;
+  commentCount?: number;
 }) {
   // Try the photo directly; if the shop blocks that, retry through our server, then give up.
   const [source, setSource] = useState<"direct" | "proxy" | "none">(
@@ -100,7 +117,7 @@ export function LinkCard({
               alt=""
               loading="lazy"
               referrerPolicy="no-referrer"
-              className={wide ? "is-wide" : undefined}
+              className={wide || WHOLE.has(like.category) ? "is-whole" : undefined}
               onLoad={(e) => {
                 // A wide picture (a banner, a room shot) shows whole rather than cut down to a sliver.
                 const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
@@ -123,8 +140,14 @@ export function LinkCard({
               </span>
             )}
           </p>
+          {like.addedAt > 0 && <p className="card-date">Added {addedOn(like.addedAt)}</p>}
         </div>
       </a>
+      {onComments && !selectable && (
+        <button type="button" className={`card-comments ${commentCount ? "has-comments" : ""}`} onClick={onComments}>
+          {commentCount ? `💬 ${commentCount} comment${commentCount === 1 ? "" : "s"}` : "💬 Comment"}
+        </button>
+      )}
       {rank && !selectable && (
         <button
           type="button"

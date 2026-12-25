@@ -330,7 +330,7 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
     person: decode(person),
   };
 
-  let { category, kind, brand, location } = categorize(signals);
+  let { category, kind, brand, location, alsoIn } = categorize(signals);
   // Amazon says it's a book in its page title ("…: Amazon.co.uk: Books").
   if (amazon && /:\s*(Books|Kindle Store)\s*$/i.test($("title").first().text().trim())) {
     category = "Books";
@@ -350,6 +350,7 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
     brand,
     location,
     price,
+    ...(alsoIn?.length ? { alsoIn } : {}),
   };
 }
 

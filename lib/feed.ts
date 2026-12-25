@@ -7,5 +7,5 @@ export interface FeedPost {
   /** "added", or the tick ("been", "read", "own"…) */
   action: "added" | "ticked";
   at: number;
-  likes: (Like & { score: number | null })[];
+  likes: (Like & { score: number | null; comments?: number })[];
 }

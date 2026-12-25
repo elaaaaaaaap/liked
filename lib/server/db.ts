@@ -67,6 +67,14 @@ create table if not exists notifications (
   read_at timestamptz
 );
 create index if not exists notifications_user on notifications (user_id, created_at desc);
+create table if not exists comments (
+  id text primary key,
+  like_id text not null references likes(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists comments_like on comments (like_id, created_at);
 create table if not exists family_members (
   owner_id text not null references users(id) on delete cascade,
   member_id text not null references users(id) on delete cascade,

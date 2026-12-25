@@ -16,6 +16,7 @@ export interface PageSignals {
 
 interface Result {
   category: Category;
+  alsoIn?: Category[];
   kind: string | null;
   brand: string | null;
   location: string | null;
@@ -26,6 +27,9 @@ const DOMAINS: Record<Exclude<Category, "Other">, string[]> = {
   Art: ["artsy.net", "artnet.com", "saatchiart.com", "artfinder.com", "singulart.com", "christies.com", "sothebys.com", "phillips.com", "bonhams.com", "tate.org.uk", "moma.org", "metmuseum.org", "guggenheim.org", "whitney.org", "gagosian.com", "whitecube.com", "hauserwirth.com", "davidzwirner.com", "pacegallery.com", "lissongallery.com", "victoria-miro.com", "serpentinegalleries.org", "royalacademy.org.uk", "nationalgallery.org.uk", "louvre.fr", "centrepompidou.fr", "partnershipeditions.com", "uprisetart.com", "uprise.art", "kingandmcgaw.com", "eyestorm.com", "avantarte.com", "1stdibs.com/art", "wikiart.org"],
   Podcasts: ["podcasts.apple.com", "open.spotify.com/show", "open.spotify.com/episode", "pocketcasts.com", "pca.st", "overcast.fm", "podcasts.google.com", "castbox.fm", "podbean.com", "acast.com", "shows.acast.com", "simplecast.com", "buzzsprout.com", "transistor.fm", "podchaser.com", "listennotes.com"],
   Wellness: ["moonjuice.com", "ritual.com", "drinkag1.com", "athleticgreens.com", "seed.com", "wildnutrition.com", "hum.com", "humnutrition.com", "thenueco.com", "artah.co", "symprove.com", "vitalproteins.com", "bioniq.com", "therabody.com", "hyperice.com", "ouraring.com", "whoop.com", "eightsleep.com", "classpass.com", "barrys.com", "psyclelondon.com", "1rebel.com", "equinox.com", "aloyoga.com/pages/alo-moves", "calm.com", "headspace.com", "drstolbergs.com", "doctorstolberg.com", "lumity.co.uk", "furtherfood.com", "beekeepersnaturals.com", "sakara.com", "thirdspace.london", "akt.com", "frame.co.uk", "bodyism.com", "sunlighten.com", "highersauna.com"],
+  Brands: [],
+  People: ["linkedin.com/in", "imdb.com/name"],
+  Wine: ["vivino.com", "wine-searcher.com", "nakedwines.com", "nakedwines.co.uk", "majestic.co.uk", "laithwaites.co.uk", "bbr.com", "thewinesociety.com", "wine.com", "winelibrary.com", "drinksandco.co.uk", "uvinum.co.uk", "theperfectcellar.com", "noblerot.co.uk", "dreamwines.com", "lescaves.co.uk", "buonvino.co.uk", "flatiron-wines.com", "kermitlynch.com", "winc.com", "primalwine.com", "wineaccess.com"],
   Pantry: ["ocado.com", "waitrose.com", "sainsburys.co.uk", "tesco.com", "wholefoodsmarket.com", "traderjoes.com", "erewhonmarket.com", "thrivemarket.com", "goldbelly.com", "fortnumandmason.com", "eataly.com", "nealsyarddairy.co.uk", "brindisa.com", "souschef.co.uk", "graza.co", "brightland.co", "fishwife.com", "omsom.com", "flybyjing.com", "diasporaco.com", "momofuku.com", "fly-by-jing.com", "mouth.com", "frenchyscafe.com", "laurelandoak.com", "pollen-bakery.com", "drinkolipop.com", "drinkpoppi.com", "partakefoods.com", "sightglasscoffee.com", "bluebottlecoffee.com", "workshopcoffee.com", "squaremilecoffee.com", "postcardteas.com", "jingtea.com", "rococochocolates.com", "pump-street.com", "pumpstreetchocolate.com", "valrhona.com", "laduree.com", "laduree.fr"],
   "Film & TV": ["imdb.com", "letterboxd.com", "boxd.it", "netflix.com", "rottentomatoes.com", "themoviedb.org", "mubi.com", "primevideo.com", "disneyplus.com", "max.com", "hbo.com", "tv.apple.com", "hulu.com", "criterion.com", "justwatch.com", "a24films.com"],
   Books: ["goodreads.com", "thestorygraph.com", "app.thestorygraph.com", "bookshop.org", "uk.bookshop.org", "waterstones.com", "penguinrandomhouse.com", "penguin.co.uk", "barnesandnoble.com", "books.google.com", "blackwells.co.uk", "faber.co.uk", "harpercollins.com", "simonandschuster.com", "audible.com", "audible.co.uk"],
@@ -198,6 +202,14 @@ const KINDS: Partial<Record<Category, [string, string[]][]>> = {
     ["Device", ["massage gun", "red light", "wearable", "tracker", "sleep mask", "acupressure"]],
     ["App", ["meditation app", "meditation", "breathwork"]],
   ],
+  Wine: [
+    ["Orange wine", ["orange wine", "skin contact"]],
+    ["Rosé", ["rosé", "rose wine"]],
+    ["Sparkling", ["champagne", "prosecco", "cava", "crémant", "cremant", "sparkling", "pét-nat", "pet nat"]],
+    ["White wine", ["white wine", "chardonnay", "sauvignon blanc", "riesling", "chenin", "albariño", "pinot grigio", "chablis", "sancerre"]],
+    ["Red wine", ["red wine", "pinot noir", "cabernet", "merlot", "syrah", "shiraz", "malbec", "grenache", "nebbiolo", "barolo", "rioja", "chianti", "beaujolais", "gamay"]],
+    ["Wine", ["wine", "vintage", "vineyard", "domaine", "château", "chateau"]],
+  ],
   Pantry: [
     ["Olive oil", ["olive oil", "extra virgin"]],
     ["Coffee", ["coffee", "espresso", "beans"]],
@@ -253,6 +265,7 @@ const HINTS: Partial<Record<Category, string[]>> = {
   Art: ["artist", "gallery", "exhibition", "edition of", "signed", "canvas", "curated", "artwork"],
   Podcasts: ["podcast", "episode", "listen", "hosted by", "subscribe"],
   Wellness: ["wellness", "wellbeing", "well-being", "supplement", "nutrition", "gut health", "sleep", "stress", "mindfulness", "recovery", "holistic"],
+  Wine: ["wine", "vintage", "vineyard", "winery", "tasting notes", "grape", "abv", "domaine", "appellation", "natural wine"],
   Pantry: ["pantry", "ingredients", "grocery", "groceries", "gourmet", "nutrition", "allergens", "best before", "store in a cool"],
   "Film & TV": ["trailer", "directed by", "starring", "cast", "streaming", "watch now", "cinema"],
   Books: ["author", "isbn", "publisher", "pages", "read", "chapter", "fiction", "non-fiction"],
@@ -371,8 +384,16 @@ export function categorize(s: PageSignals): Result {
       ? forcedKind
       : findKind(category, title, crumbs, body);
 
+  // A shop's own home page (not a product) is the brand itself: file it under Brands.
+  const home = s.path.replace(/^\/(?:[a-z]{2}(?:[-_][a-z]{2})?|shop|home)\/?$/i, "/").replace(/\/+$/, "") === "";
+  if (home && !isProduct && ["Fashion", "Beauty", "Perfume", "Jewelry", "Home", "Kids"].includes(category)) {
+    return { category: "Brands", kind: `${category === "Home" ? "Homeware" : category} brand`, brand: null, location: null };
+  }
+
   return {
     category,
+    // An artist is a person too.
+    alsoIn: category === "Art" && role && kind === role ? ["People"] : undefined,
     kind,
     brand: findBrand(category, s),
     location: ["Stays", "Restaurants", "Places"].includes(category) ? findLocation(s) : null,

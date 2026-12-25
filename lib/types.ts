@@ -7,9 +7,12 @@ export const CATEGORIES = [
   "Kids",
   "Gifts",
   "Styling",
+  "Brands",
   "Art",
   "Photos",
+  "People",
   "Pantry",
+  "Wine",
   "Wellness",
   "Film & TV",
   "Podcasts",
@@ -39,6 +42,8 @@ export interface LinkPreview {
   /** City / country for hotels, restaurants and places. */
   location: string | null;
   price: string | null;
+  /** Other lists it also belongs to (an artist is in Art and in People). */
+  alsoIn?: Category[];
 }
 
 /** A saved like. */
@@ -123,6 +128,9 @@ export const DONE_LABEL: Record<Category, { label: string; todo: string; color: 
   Gifts: { label: "Given", todo: "To give", color: "#9c3d54" },
   Styling: { label: "Worn", todo: "To try", color: "#5f5f5f" },
   Photos: { label: "Done", todo: "To do", color: "#5f5f5f" },
+  Brands: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
+  People: { label: "Met", todo: "To meet", color: "#5f5f5f" },
+  Wine: { label: "Tried", todo: "To try", color: "#7a2e3a" },
   Wellness: { label: "Tried", todo: "To try", color: "#4d7a70" },
   Art: { label: "Seen", todo: "To see", color: "#9c3d54" },
   Podcasts: { label: "Listened", todo: "To listen", color: "#a06a1b" },
@@ -160,7 +168,7 @@ export function positionBetween(better: number | null, worse: number | null): nu
 }
 
 /** Categories with no tick (no "seen / to see"): everything in them is simply liked. */
-export const NO_TICK: readonly Category[] = ["Art", "Photos", "Styling"];
+export const NO_TICK: readonly Category[] = ["Art", "Photos", "Styling", "Brands", "People"];
 export const hasTick = (c: Category) => !NO_TICK.includes(c);
 
 /** Film & TV splits into films and TV, the way Fashion splits into sections. */

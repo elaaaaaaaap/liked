@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { Like } from "@/lib/types";
 
-type Mode = "link" | "book" | "film" | "place" | "restaurant" | "hotel";
+export type Mode = "link" | "book" | "film" | "place" | "restaurant" | "hotel";
 
 const MODES: { id: Mode; label: string; placeholder: string }[] = [
   { id: "link", label: "Link", placeholder: "Paste a link to something you like" },
@@ -36,8 +37,20 @@ interface Hit {
 const withQ = (base: string, q: string) => `${base}${base.includes("?") ? "&" : "?"}q=${encodeURIComponent(q)}`;
 
 /** "Post to Liked" on the feed: add a link, or find a book, film, place, restaurant or hotel by name. */
-export function PostComposer({ onPosted }: { onPosted: () => void }) {
-  const [mode, setMode] = useState<Mode>("link");
+export function PostComposer({
+  onPosted,
+  title = "Post to Liked",
+  startMode = "link",
+  pending,
+}: {
+  onPosted: (like?: Like) => void;
+  /** Heading above the box; null for none (on My likes). */
+  title?: string | null;
+  startMode?: Mode;
+  /** Something being added elsewhere (pasted anywhere on the page). */
+  pending?: string | null;
+}) {
+  const [mode, setMode] = useState<Mode>(startMode);
   const [text, setText] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -69,21 +82,19 @@ export function PostComposer({ onPosted }: { onPosted: () => void }) {
     setBusy(true);
     setNote(null);
     const res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).catch(() => null);
-    const data = (await res?.json().catch(() => ({}))) as { title?: string; error?: string };
+    const data = (await res?.json().catch(() => ({}))) as Like & { error?: string };
     setBusy(false);
     if (!res?.ok) return setNote({ text: data?.error ?? "Couldn’t add that. Try again.", error: true });
     setText("");
     setHits(null);
-    setNote({ text: `Posted: ${data.title ?? "saved"} ♥` });
-    onPosted();
+    setNote({ text: `Added: ${data.title ?? "saved"} ♥` });
+    onPosted(data);
   }
 
   const current = MODES.find((m) => m.id === mode)!;
-
-  return (
-    <section className="composer" aria-label="Post to Liked">
-      <p className="composer-title">Post to Liked</p>
-      <div className="composer-modes" role="group" aria-label="What are you adding?">
+  // On the feed the choices sit above the box; on My likes, underneath it.
+  const modes = (
+        <div className="composer-modes" role="group" aria-label="What are you adding?">
         {MODES.map((m) => (
           <button
             key={m.id}
@@ -99,6 +110,12 @@ export function PostComposer({ onPosted }: { onPosted: () => void }) {
           </button>
         ))}
       </div>
+  );
+
+  return (
+    <section className="composer" aria-label="Post to Liked">
+      {title && <p className="composer-title">{title}</p>}
+      {title && modes}
       <form
         className="paste composer-form"
         onSubmit={(e) => {
@@ -120,7 +137,7 @@ export function PostComposer({ onPosted }: { onPosted: () => void }) {
           disabled={busy}
         />
         <button className="paste-button" type="submit" disabled={busy || !text.trim()}>
-          {busy ? "Posting…" : "Post"}
+          {busy || pending ? "Adding…" : title ? "Post" : "Like"}
         </button>
         {mode !== "link" && (hits || searching) && (
           <div className="booklist" role="listbox" aria-label={current.label}>
@@ -151,6 +168,7 @@ export function PostComposer({ onPosted }: { onPosted: () => void }) {
           </div>
         )}
       </form>
+      {!title && modes}
       {note && <p className={`paste-note ${note.error ? "is-error" : ""}`}>{note.text}</p>}
     </section>
   );

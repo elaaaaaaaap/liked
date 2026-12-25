@@ -20,6 +20,20 @@ function ago(at: number): string {
 function What({ n }: { n: Notification }) {
   if (n.type === "joined") return <>joined Liked from your invite and followed you.</>;
   if (n.type === "accepted") return <>accepted your follow request.</>;
+  if (n.type === "commented")
+    return (
+      <>
+        commented on your{" "}
+        {n.like ? (
+          <a href={n.like.url} target="_blank" rel="noopener noreferrer">
+            {n.like.title}
+          </a>
+        ) : (
+          "like"
+        )}
+        .
+      </>
+    );
   return (
     <>
       saved your{" "}
