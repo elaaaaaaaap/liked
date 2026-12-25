@@ -90,14 +90,13 @@ export default async function AddButtonPage() {
               Add <strong>Get Images from Input</strong>, then <strong>If</strong> <em>Images</em> <em>has any value</em>.
             </li>
             <li>
-              Inside the If: <strong>Resize Image</strong> to width 1600, then <strong>Convert Image</strong> to JPEG.
+              Inside the If: <strong>Convert Image</strong> to JPEG, then <strong>Get Contents of URL</strong>: paste your photo
+              address below, Method <strong>POST</strong>, Request Body <strong>Form</strong>, and add a <em>File</em> field called{" "}
+              <code>photo</code> set to the converted image.
             </li>
             <li>
-              Then <strong>Get Contents of URL</strong>: paste your photo address below, Method <strong>POST</strong>, Request Body{" "}
-              <strong>Form</strong>, and add a <em>File</em> field called <code>photo</code> set to the converted image.
-            </li>
-            <li>
-              Then <strong>Open URLs</strong> with <em>Contents of URL</em>, and <strong>Stop This Shortcut</strong>.
+              Then <strong>Get URLs from Input</strong> (with <em>Contents of URL</em>), then <strong>Open URLs</strong> with{" "}
+              <em>URLs</em>, then <strong>Stop This Shortcut</strong>.
             </li>
             <li>Move your existing URL Encode and Open URLs actions under <em>Otherwise</em>, so links still work as before.</li>
           </ol>

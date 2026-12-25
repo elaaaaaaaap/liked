@@ -1,36 +1,50 @@
+import sharp from "sharp";
 import { addLike, savePhoto, setPhotos, userByClipToken } from "@/lib/server/data";
 
 export const maxDuration = 30;
 
-const text = (body: string, status = 200) =>
-  new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
-
 /**
  * For the iPhone shortcut: a photo from the camera roll becomes a like.
- * POST /api/upload?key=YOUR_KEY with a form field "photo" (a JPEG; the shortcut converts and shrinks it first).
- * Answers with the address of a page where you name it and pick its category; the shortcut opens that page.
+ * POST /api/upload?key=YOUR_KEY with the photo as a form file (any field name) or as the whole request body.
+ * Always answers with a web address, so the shortcut's "Open URLs" can open it: the page to name the photo
+ * and pick its category, or a page explaining what went wrong.
  */
 export async function POST(req: Request) {
   const url = new URL(req.url);
+  const answer = (path: string) =>
+    new Response(`${url.origin}${path}`, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  const problem = (message: string) => answer(`/new/problem?m=${encodeURIComponent(message)}`);
+
   const user = await userByClipToken(url.searchParams.get("key") ?? "");
-  if (!user) return text("Liked couldn’t tell whose account this is. Copy your photo address again from the Add to Liked button page.", 403);
+  if (!user) return problem("Liked couldn’t tell whose account this is. Copy your photo address again from the Add to Liked button page and paste it into the shortcut.");
 
-  let file: File | null = null;
+  let bytes: Buffer | null = null;
+  const type = req.headers.get("content-type") ?? "";
   try {
-    const form = await req.formData();
-    const f = form.get("photo") ?? [...form.values()].find((v) => typeof v !== "string");
-    file = f && typeof f !== "string" ? f : null;
+    if (type.includes("multipart/form-data") || type.includes("application/x-www-form-urlencoded")) {
+      const form = await req.formData();
+      const file = form.get("photo") ?? [...form.values()].find((v) => typeof v !== "string");
+      if (file && typeof file !== "string") bytes = Buffer.from(await file.arrayBuffer());
+    } else {
+      // "Request Body: File" sends the photo itself.
+      const raw = Buffer.from(await req.arrayBuffer());
+      if (raw.length) bytes = raw;
+    }
   } catch {
-    /* not a form */
+    /* handled below */
   }
-  if (!file) return text("No photo arrived. In the shortcut, the request body should be Form, with a File field called photo.", 400);
+  if (!bytes) return problem("No photo arrived. In the shortcut, Get Contents of URL needs the photo in its request body (Form, with a File field).");
+  if (bytes.length > 25_000_000) return problem("That photo is too big to send. Add Resize Image (1600 wide) before uploading.");
 
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
-  if (!jpeg) return text("That photo isn’t a JPEG. Add “Convert Image to JPEG” in the shortcut before uploading.", 415);
-  if (bytes.length > 1_100_000) return text("That photo is too big. Add “Resize Image” to 1600 wide in the shortcut before uploading.", 413);
+  // Turn it the right way up, shrink it, and save it as a JPEG.
+  let jpeg: Buffer;
+  try {
+    jpeg = await sharp(bytes).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+  } catch {
+    return problem("Liked couldn’t read that photo. Add Convert Image to JPEG in the shortcut before uploading.");
+  }
 
-  const photoId = await savePhoto(user.id, `data:image/jpeg;base64,${bytes.toString("base64")}`);
+  const photoId = await savePhoto(user.id, `data:image/jpeg;base64,${jpeg.toString("base64")}`);
   const like = await addLike(user.id, {
     url: `${url.origin}/api/photo/${photoId}`,
     title: "New photo",
@@ -44,7 +58,6 @@ export async function POST(req: Request) {
     location: null,
     price: null,
   });
-  // Shown as your own photo on the card.
   await setPhotos(user.id, like.id, [photoId], { adopt: true });
-  return text(`${url.origin}/new/${like.id}`);
+  return answer(`/new/${like.id}`);
 }
