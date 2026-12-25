@@ -251,6 +251,13 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
     .flatMap((n) => (Array.isArray(n.itemListElement) ? n.itemListElement : []))
     .map((el) => text((el as JsonLd).name) ?? text((el as JsonLd).item))
     .filter((x): x is string => !!x);
+  // What the shop itself calls the product: Shopify's product type, the product's own category, Google's product category.
+  const shopType = [
+    ...[...html.matchAll(/"(?:product_type|productType)"\s*:\s*"([^"]{2,60})"/g)].map((m) => m[1]),
+    text((main as JsonLd | null)?.category),
+    meta("product:category", "og:product:category"),
+  ].filter((x): x is string => !!x && !/^(default|none|null)$/i.test(x));
+  breadcrumbs.push(...[...new Set(shopType)].slice(0, 3));
 
   const host = finalUrl.hostname.replace(/^www\./, "");
   const amazon = /(^|\.)amazon\./.test(host) ? amazonTitle($("title").first().text()) : null;

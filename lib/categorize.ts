@@ -32,7 +32,7 @@ const DOMAINS: Record<Exclude<Category, "Other">, string[]> = {
   Wine: ["vivino.com", "wine-searcher.com", "nakedwines.com", "nakedwines.co.uk", "majestic.co.uk", "laithwaites.co.uk", "bbr.com", "thewinesociety.com", "wine.com", "winelibrary.com", "drinksandco.co.uk", "uvinum.co.uk", "theperfectcellar.com", "noblerot.co.uk", "dreamwines.com", "lescaves.co.uk", "buonvino.co.uk", "flatiron-wines.com", "kermitlynch.com", "winc.com", "primalwine.com", "wineaccess.com"],
   Pantry: ["ocado.com", "waitrose.com", "sainsburys.co.uk", "tesco.com", "wholefoodsmarket.com", "traderjoes.com", "erewhonmarket.com", "thrivemarket.com", "goldbelly.com", "fortnumandmason.com", "eataly.com", "nealsyarddairy.co.uk", "brindisa.com", "souschef.co.uk", "graza.co", "brightland.co", "fishwife.com", "omsom.com", "flybyjing.com", "diasporaco.com", "momofuku.com", "fly-by-jing.com", "mouth.com", "frenchyscafe.com", "laurelandoak.com", "pollen-bakery.com", "drinkolipop.com", "drinkpoppi.com", "partakefoods.com", "sightglasscoffee.com", "bluebottlecoffee.com", "workshopcoffee.com", "squaremilecoffee.com", "postcardteas.com", "jingtea.com", "rococochocolates.com", "pump-street.com", "pumpstreetchocolate.com", "valrhona.com", "laduree.com", "laduree.fr"],
   "Film & TV": ["imdb.com", "letterboxd.com", "boxd.it", "netflix.com", "rottentomatoes.com", "themoviedb.org", "mubi.com", "primevideo.com", "disneyplus.com", "max.com", "hbo.com", "tv.apple.com", "hulu.com", "criterion.com", "justwatch.com", "a24films.com"],
-  Books: ["goodreads.com", "thestorygraph.com", "app.thestorygraph.com", "bookshop.org", "uk.bookshop.org", "waterstones.com", "penguinrandomhouse.com", "penguin.co.uk", "barnesandnoble.com", "books.google.com", "blackwells.co.uk", "faber.co.uk", "harpercollins.com", "simonandschuster.com", "audible.com", "audible.co.uk"],
+  Books: ["openlibrary.org", "goodreads.com", "thestorygraph.com", "app.thestorygraph.com", "bookshop.org", "uk.bookshop.org", "waterstones.com", "penguinrandomhouse.com", "penguin.co.uk", "barnesandnoble.com", "books.google.com", "blackwells.co.uk", "faber.co.uk", "harpercollins.com", "simonandschuster.com", "audible.com", "audible.co.uk"],
   Kids: ["jojomamanbebe.co.uk", "jojomamanbebe.com", "bonpoint.com", "smallable.com", "mamasandpapas.com", "littlegreenradicals.co.uk", "polarnopyret.co.uk", "polarnopyret.com", "petitbateau.co.uk", "petit-bateau.us", "jacadi.com", "jacadi.co.uk", "konges-slojd.com", "lovevery.com", "maisonette.com", "pottery-barn-kids.com", "potterybarnkids.com", "babyshop.com", "alexandalexa.com", "stokke.com", "bugaboo.com"],
   Gifts: ["notonthehighstreet.com", "uncommongoods.com", "giftory.com"],
   Styling: ["pinterest.com", "pinterest.co.uk", "pin.it"],
@@ -208,7 +208,7 @@ const KINDS: Partial<Record<Category, [string, string[]][]>> = {
     ["Sparkling", ["champagne", "prosecco", "cava", "crémant", "cremant", "sparkling", "pét-nat", "pet nat"]],
     ["White wine", ["white wine", "chardonnay", "sauvignon blanc", "riesling", "chenin", "albariño", "pinot grigio", "chablis", "sancerre"]],
     ["Red wine", ["red wine", "pinot noir", "cabernet", "merlot", "syrah", "shiraz", "malbec", "grenache", "nebbiolo", "barolo", "rioja", "chianti", "beaujolais", "gamay"]],
-    ["Wine", ["wine", "vintage", "vineyard", "domaine", "château", "chateau"]],
+    ["Wine", ["wine", "vineyard", "domaine", "château", "chateau"]],
   ],
   Pantry: [
     ["Olive oil", ["olive oil", "extra virgin"]],
@@ -256,6 +256,35 @@ const KINDS: Partial<Record<Category, [string, string[]][]>> = {
 };
 
 /** Extra words that hint at a category without naming a specific kind. */
+/**
+ * Words that give a page away even when it never names the thing ("double-face sheepskin", "dm to order").
+ * Each counts a little; several together tip the balance.
+ */
+const CLUES: Partial<Record<Category, string[]>> = {
+  Fashion: [
+    "sheepskin", "shearling", "leather", "suede", "cashmere", "merino", "wool", "alpaca", "mohair", "cotton", "organic cotton", "linen", "silk",
+    "satin", "denim", "jersey", "knit", "knitted", "crochet", "tweed", "poplin", "viscose", "nylon", "faux fur", "size guide", "size chart",
+    "sizes", "true to size", "fits true", "the model is", "model wears", "model is wearing", "composition", "care instructions", "dry clean",
+    "machine wash", "lining", "fastening", "zip fastening", "drawstring", "waistband", "sleeve", "collar", "hem", "inseam", "heel height",
+    "sole", "insole", "restock", "restocked", "new collection", "collection", "pieces", "styles", "sold out", "pre-order", "preorder",
+    "new in", "dm to order", "dm to place an order", "drop", "lookbook", "ss26", "fw26", "aw26", "ss27", "runway", "vintage", "transeasonal", "wardrobe",
+  ],
+  Jewelry: ["sterling silver", "925", "18k", "14k", "gold vermeil", "vermeil", "gold plated", "gold-plated", "carat", "karat", "gemstone", "pearl", "diamond", "zirconia", "hypoallergenic"],
+  Beauty: ["spf", "serum", "moisturiser", "moisturizer", "cleanser", "toner", "retinol", "niacinamide", "hyaluronic", "dermatologist", "non-comedogenic", "lashes", "brows", "foundation", "concealer", "lipstick"],
+  Pantry: [
+    "dessert", "frozen dessert", "ice cream", "gelato", "sorbet", "plant based", "plant-based", "vegan", "gluten free", "gluten-free", "snack",
+    "baked", "bakery", "pastry", "chocolate", "candy", "sweets", "sauce", "condiment", "spice", "coffee", "espresso", "matcha", "tea",
+    "flavour", "flavor", "recipe", "ingredients", "cuisine", "organic", "small batch", "jar", "tin", "pantry", "grocery",
+  ],
+  Home: ["sofa", "armchair", "cushion", "throw", "duvet", "bedding", "rug", "lamp", "candle", "vase", "ceramic", "stoneware", "tableware", "glassware", "homeware", "interior", "furniture"],
+  Kids: ["baby", "babies", "toddler", "newborn", "kids", "children", "nursery", "months", "years old"],
+  Wellness: ["supplement", "vitamin", "magnesium", "protein", "electrolyte", "gut", "sleep", "sauna", "massage", "meditation", "pilates", "yoga"],
+  Art: ["artist", "artwork", "edition of", "giclée", "giclee", "canvas", "oil on", "acrylic on", "gallery", "exhibition", "print run", "signed and numbered"],
+  Stays: ["rooms", "suites", "check-in", "check in", "guests", "bedroom", "boutique hotel", "hotel", "villa", "retreat", "book your stay", "your stay", "stay with us", "nights", "accommodation", "resort", "lodge", "surf camp", "guesthouse", "guest house", "pool", "breakfast", "bed and breakfast"],
+  Restaurants: ["menu", "reservations", "reserve a table", "book a table", "dinner", "lunch", "brunch", "chef", "tasting menu", "wine list", "cocktails"],
+  Books: ["paperback", "hardcover", "hardback", "isbn", "novel", "memoir", "author of", "pages", "publisher"],
+};
+
 const HINTS: Partial<Record<Category, string[]>> = {
   Fashion: ["clothing", "womenswear", "menswear", "ready-to-wear", "outfit", "apparel", "fashion", "accessories", "designer"],
   Beauty: ["skincare", "skin care", "makeup", "make-up", "cosmetics", "beauty", "complexion", "haircare"],
@@ -265,7 +294,7 @@ const HINTS: Partial<Record<Category, string[]>> = {
   Art: ["artist", "gallery", "exhibition", "edition of", "signed", "canvas", "curated", "artwork"],
   Podcasts: ["podcast", "episode", "listen", "hosted by", "subscribe"],
   Wellness: ["wellness", "wellbeing", "well-being", "supplement", "nutrition", "gut health", "sleep", "stress", "mindfulness", "recovery", "holistic"],
-  Wine: ["wine", "vintage", "vineyard", "winery", "tasting notes", "grape", "abv", "domaine", "appellation", "natural wine"],
+  Wine: ["wine", "vineyard", "winery", "tasting notes", "grape", "abv", "domaine", "appellation", "natural wine"],
   Pantry: ["pantry", "ingredients", "grocery", "groceries", "gourmet", "nutrition", "allergens", "best before", "store in a cool"],
   "Film & TV": ["trailer", "directed by", "starring", "cast", "streaming", "watch now", "cinema"],
   Books: ["author", "isbn", "publisher", "pages", "read", "chapter", "fiction", "non-fiction"],
@@ -310,7 +339,7 @@ export function categorize(s: PageSignals): Result {
   const crumbs = s.breadcrumbs.join(" · ");
   const path = safeDecode(s.path).replace(/[-_/+]/g, " ");
   const desc = s.description ?? "";
-  const body = [desc, s.keywords, crumbs, path].filter(Boolean).join(" \n ");
+  const body = [desc, s.keywords, crumbs, path, s.site].filter(Boolean).join(" \n ");
 
   const score = new Map<Category, number>();
   const add = (c: Category, n: number) => score.set(c, (score.get(c) ?? 0) + n);
@@ -346,6 +375,13 @@ export function categorize(s: PageSignals): Result {
       }
     }
   }
+  for (const [cat, words] of Object.entries(CLUES) as [Category, string[]][]) {
+    let n = 0;
+    for (const w of words) if (has(title, w) || has(desc, w)) n += 3;
+    else if (has(body, w)) n += 1;
+    // Up to 4 points: enough to decide when nothing else does, never enough to overrule a shop or a page type.
+    if (n) add(cat, Math.min(4, n));
+  }
   for (const [cat, words] of Object.entries(HINTS) as [Category, string[]][]) {
     for (const w of words) {
       if (has(title, w)) add(cat, 3);
@@ -365,7 +401,9 @@ export function categorize(s: PageSignals): Result {
   const role = artistRole(`${title} \n ${desc} \n ${s.keywords ?? ""}`);
   const notAProduct = !isProduct;
   const shallow = s.path.split("/").filter(Boolean).length <= 2;
-  if (role && notAProduct && (shallow || score.has("Art"))) {
+  // Not on a shop or catalogue that already says what it is (a book's page naming its illustrator isn't an artist's site).
+  const known = [...score.values()].some((v) => v >= 12);
+  if (role && notAProduct && !known && (shallow || score.has("Art"))) {
     add("Art", 20);
     forcedKind = role;
   }
@@ -386,8 +424,9 @@ export function categorize(s: PageSignals): Result {
 
   // A shop's own home page (not a product) is the brand itself: file it under Brands.
   const home = s.path.replace(/^\/(?:[a-z]{2}(?:[-_][a-z]{2})?|shop|home)\/?$/i, "/").replace(/\/+$/, "") === "";
-  if (home && !isProduct && ["Fashion", "Beauty", "Perfume", "Jewelry", "Home", "Kids"].includes(category)) {
-    return { category: "Brands", kind: `${category === "Home" ? "Homeware" : category} brand`, brand: null, location: null };
+  const travel = (score.get("Stays") ?? 0) + (score.get("Restaurants") ?? 0);
+  if (home && !isProduct && travel < 3 && ["Fashion", "Beauty", "Perfume", "Jewelry", "Kids"].includes(category)) {
+    return { category: "Brands", kind: `${category} brand`, brand: null, location: null };
   }
 
   return {
@@ -428,7 +467,7 @@ function findBrand(category: Category, s: PageSignals): string | null {
     const spotify = s.description.match(/·\s*([^·]+?)\s*·/);
     if (spotify) return spotify[1].trim();
   }
-  if (["Fashion", "Beauty", "Perfume", "Jewelry", "Home", "Pantry"].includes(category)) return s.site;
+  if (["Fashion", "Beauty", "Perfume", "Jewelry", "Home", "Pantry", "Kids", "Wine", "Wellness", "Gifts"].includes(category)) return cleanSite(s.site);
   return null;
 }
 
@@ -459,4 +498,15 @@ const ROLES: [string, RegExp][] = [
 export function artistRole(text: string): string | null {
   for (const [role, re] of ROLES) if (re.test(text)) return role;
   return null;
+}
+
+/** "Mou | Official website" → "Mou"; "TOTEME Official Online Store" → "TOTEME". */
+export function cleanSite(site: string | null): string | null {
+  if (!site) return null;
+  const out = site
+    .replace(/\s*[|–—-]\s*(the\s+)?official\s+(web)?site.*$/i, "")
+    .replace(/\s*[|–—-]?\s*official\s+(online\s+)?(store|shop|boutique|site|website)\b.*$/i, "")
+    .replace(/\s*[|–—-]\s*(shop|store)\s+online.*$/i, "")
+    .trim();
+  return out || site;
 }

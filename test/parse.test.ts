@@ -135,3 +135,13 @@ test("an artist is filed in Art and People; a shop's home page is a brand", asyn
   );
   assert.equal(brand.category, "Brands");
 });
+
+test("pages that never name the thing are still sorted by their clues", async () => {
+  const { categorize } = await import("../lib/categorize");
+  const base = { ogType: null, ldTypes: [], breadcrumbs: [], keywords: null, ldLocation: null, person: null };
+  const boot = categorize({ ...base, host: "mou-online.com", path: "/en-us/shoponline/eskimo-18", title: "Eskimo 18", description: "Handcrafted in warm double-face sheepskin.", site: "Mou | Official website" });
+  assert.equal(boot.category, "Fashion");
+  assert.equal(boot.brand, "Mou");
+  const food = categorize({ ...base, host: "beku.com", path: "/", title: "Beku", description: "We are a plant based frozen dessert company.", site: "Beku" });
+  assert.equal(food.category, "Pantry");
+});
