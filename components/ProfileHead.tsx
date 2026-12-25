@@ -108,15 +108,22 @@ export function ProfileHead({
               )}
             </p>
           )}
-          {editable && !person.bio && (
-            <a className="text-button profile-remove" href="/settings">
-              Add a bio
-            </a>
-          )}
-          {editable && v && (
-            <button type="button" className="text-button profile-remove" onClick={removePhoto} disabled={busy}>
-              Remove photo
-            </button>
+          {editable && (
+            <p className="profile-actions">
+              <a className="text-button" href="/settings">
+                {person.bio ? "Edit profile" : "Add a bio"}
+              </a>
+              {v && (
+                <button
+                  type="button"
+                  className="text-button profile-remove-photo"
+                  disabled={busy}
+                  onClick={() => window.confirm("Remove your profile photo?") && removePhoto()}
+                >
+                  Remove photo
+                </button>
+              )}
+            </p>
           )}
           {error && <p className="profile-error">{error}</p>}
         </div>
