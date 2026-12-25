@@ -29,7 +29,7 @@ export function VisibilityPicker({ category, initial, onChange }: { category: st
             type="button"
             role="radio"
             aria-checked={value === v}
-            className={value === v ? "is-active" : ""}
+            className={`seg-item ${value === v ? "is-active" : ""}`}
             title={VISIBILITY_LABEL[v].hint}
             disabled={saving}
             onClick={() => choose(v)}

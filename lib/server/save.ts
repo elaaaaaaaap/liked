@@ -1,7 +1,8 @@
 import "server-only";
 import type { Like, LinkPreview } from "@/lib/types";
 import { parsePage, unfurl, UnfurlError } from "@/lib/unfurl";
-import { addLike } from "./data";
+import sharp from "sharp";
+import { addLike, savePhoto } from "./data";
 import { googlePlace, isGooglePlaceLink } from "./google";
 import { imdbTitle } from "./imdb";
 import { instagramLike, isInstagramLink } from "./instagram";
@@ -45,10 +46,27 @@ async function airbnbRetry(link: string, p: LinkPreview): Promise<LinkPreview> {
   return p;
 }
 
+/**
+ * Google's photo links (lh3.googleusercontent.com…) stop working after a while,
+ * so Liked keeps its own copy and shows that instead.
+ */
+async function keepGooglePhoto(userId: string, p: LinkPreview): Promise<LinkPreview> {
+  if (!p.image || !/^https:\/\/lh\d\.googleusercontent\.com\//.test(p.image)) return p;
+  try {
+    const res = await fetch(p.image, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return p;
+    const jpeg = await sharp(Buffer.from(await res.arrayBuffer())).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+    const id = await savePhoto(userId, `data:image/jpeg;base64,${jpeg.toString("base64")}`);
+    return { ...p, image: `/api/photo/${id}`, images: [`/api/photo/${id}`] };
+  } catch {
+    return p;
+  }
+}
+
 export async function saveLink(userId: string, link: string, html?: string): Promise<Like> {
   if (isGooglePlaceLink(link)) {
     const place = await googlePlace(link, html || undefined).catch(() => null);
-    if (place) return addLike(userId, place);
+    if (place) return addLike(userId, await keepGooglePhoto(userId, place));
   }
   if (isInstagramLink(link)) {
     const post = await instagramLike(userId, link, html || undefined).catch(() => null);
