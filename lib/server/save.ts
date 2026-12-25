@@ -31,6 +31,20 @@ function fillFromLink(link: string, p: LinkPreview): LinkPreview {
   };
 }
 
+/**
+ * Airbnb sometimes answers servers with its generic home page ("Airbnb: Vacation Rentals…").
+ * The same listing on another of its country sites usually comes through properly.
+ */
+async function airbnbRetry(link: string, p: LinkPreview): Promise<LinkPreview> {
+  const id = link.match(/airbnb\.[a-z.]+\/(?:rooms|h)\/([\w-]+)/)?.[1];
+  if (!id || !/^airbnb\b/i.test(p.title)) return p;
+  for (const host of ["www.airbnb.co.uk", "www.airbnb.ie", "www.airbnb.ca"]) {
+    const again = await unfurl(`https://${host}/${link.includes("/h/") ? "h" : "rooms"}/${id}`).catch(() => null);
+    if (again && !/^airbnb\b/i.test(again.title)) return { ...again, url: p.url, category: "Stays" };
+  }
+  return p;
+}
+
 export async function saveLink(userId: string, link: string, html?: string): Promise<Like> {
   if (isGooglePlaceLink(link)) {
     const place = await googlePlace(link, html || undefined).catch(() => null);
@@ -50,5 +64,5 @@ export async function saveLink(userId: string, link: string, html?: string): Pro
     if (/net-a-porter|mrporter/.test(link)) return { url: link, title: "", image: null, images: [], description: null, site: "Net-a-Porter", category: "Fashion", kind: null, brand: null, location: null, price: null } as LinkPreview;
     throw e;
   });
-  return addLike(userId, fillFromLink(link, preview));
+  return addLike(userId, fillFromLink(link, await airbnbRetry(link, preview)));
 }
