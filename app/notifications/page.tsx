@@ -24,26 +24,14 @@ function What({ n }: { n: Notification }) {
     return (
       <>
         commented on your{" "}
-        {n.like ? (
-          <a href={n.like.url} target="_blank" rel="noopener noreferrer">
-            {n.like.title}
-          </a>
-        ) : (
-          "like"
-        )}
+        {n.like ? <Link href={`/?item=${n.like.id}&comments=1`}>{n.like.title}</Link> : "like"}
         .
       </>
     );
   return (
     <>
       saved your{" "}
-      {n.like ? (
-        <a href={n.like.url} target="_blank" rel="noopener noreferrer">
-          {n.like.title}
-        </a>
-      ) : (
-        "like"
-      )}
+      {n.like ? <Link href={`/?item=${n.like.id}`}>{n.like.title}</Link> : "like"}
       .
     </>
   );
@@ -78,9 +66,15 @@ export default async function Notifications() {
                 </p>
                 {n.type === "joined" && n.actor.relation !== "following" ? (
                   <FollowButton username={n.actor.username} initial={n.actor.relation} />
-                ) : n.like?.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img className="note-thumb" src={n.like.image} alt="" referrerPolicy="no-referrer" />
+                ) : n.like ? (
+                  <Link href={`/?item=${n.like.id}${n.type === "commented" ? "&comments=1" : ""}`} className="note-thumb-link" aria-label={`See ${n.like.title}`}>
+                    {n.like.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img className="note-thumb" src={n.like.image} alt="" referrerPolicy="no-referrer" />
+                    ) : (
+                      <span className="note-thumb note-thumb-empty">{n.like.title.charAt(0)}</span>
+                    )}
+                  </Link>
                 ) : null}
               </li>
             ))}

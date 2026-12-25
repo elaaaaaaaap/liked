@@ -79,6 +79,7 @@ export function LinkCard({
   };
   return (
     <article
+      id={`like-${like.id}`}
       className={`card ${selectable ? "is-selectable" : ""} ${selected ? "is-selected" : ""}`}
     >
       <a

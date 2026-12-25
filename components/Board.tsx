@@ -51,6 +51,24 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
   // Comments: how many each like has, and which one's comments are open.
   const [commentCount, setCommentCount] = useState<Record<string, number>>({});
   const [commenting, setCommenting] = useState<Like | null>(null);
+  // Arriving from a notification (/?item=…&comments=1): show that thing, and open its comments.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("item");
+    if (!id) return;
+    const l = initialLikes.find((x) => x.id === id);
+    if (!l) return;
+    setView("All");
+    setTimeout(() => {
+      const el = document.getElementById(`like-${id}`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.classList.add("is-highlighted");
+      setTimeout(() => el?.classList.remove("is-highlighted"), 2600);
+    }, 150);
+    if (params.get("comments")) setCommenting(l);
+    window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (!viewer) return;
     fetch("/api/comments/counts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: initialLikes.map((l) => l.id) }) })
