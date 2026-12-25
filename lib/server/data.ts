@@ -1,7 +1,7 @@
 import "server-only";
 import { uncropped } from "@/lib/imageUrl";
 import type { FeedPost } from "@/lib/feed";
-import { rankGroup, rankedIn, scoreAt } from "@/lib/types";
+import { DEFAULT_VISIBILITY, rankGroup, rankedIn, scoreAt, type Visibility } from "@/lib/types";
 import { randomBytes, randomUUID } from "node:crypto";
 import { CATEGORIES, type Category, type Like, type LinkPreview } from "../types";
 import { one, query } from "./db";
@@ -71,12 +71,52 @@ function parseImages(raw: unknown, image: unknown): string[] {
 }
 
 /** Someone's likes. Others don't see the ones they hid from their profile. */
-export async function likesFor(userId: string, { includeHidden = true } = {}): Promise<Like[]> {
+export async function likesFor(userId: string, { includeHidden = true, categories }: { includeHidden?: boolean; categories?: string[] } = {}): Promise<Like[]> {
+  if (categories && !categories.length) return [];
   const rows = await query(
-    `select ${LIKE_COLUMNS} from likes where user_id = $1 and deleted_at is null ${includeHidden ? "" : "and not hidden"} order by created_at desc`,
-    [userId],
+    `select ${LIKE_COLUMNS} from likes where user_id = $1 and deleted_at is null ${includeHidden ? "" : "and not hidden"}
+     ${categories ? "and category = any(string_to_array($2::text, '|'))" : ""} order by created_at desc`,
+    categories ? [userId, categories.join("|")] : [userId],
   );
   return rows.map(toLike);
+}
+
+// Who can see each list. Stored per person as {"Gifts": "private", "Fashion": "public"}; anything unset is "family".
+
+const VIS = new Set(["private", "family", "public"]);
+
+function parseVisibility(raw: unknown): Record<string, Visibility> {
+  try {
+    const v = JSON.parse(String(raw ?? "{}"));
+    return Object.fromEntries(Object.entries(v ?? {}).filter(([, x]) => VIS.has(x as string))) as Record<string, Visibility>;
+  } catch {
+    return {};
+  }
+}
+
+export async function visibilityOf(userId: string): Promise<Record<string, Visibility>> {
+  return parseVisibility((await one<{ v: string | null }>("select category_visibility as v from users where id = $1", [userId]))?.v);
+}
+
+export async function setVisibility(userId: string, category: string, visibility: Visibility) {
+  if (!(CATEGORIES as readonly string[]).includes(category) || !VIS.has(visibility)) throw new Error("bad visibility");
+  const now = await visibilityOf(userId);
+  now[category] = visibility;
+  await query("update users set category_visibility = $2 where id = $1", [userId, JSON.stringify(now)]);
+  return now;
+}
+
+const visible = (vis: Record<string, Visibility>, category: string, follower: boolean) => {
+  const v = vis[category] ?? DEFAULT_VISIBILITY;
+  return v === "public" || (v === "family" && follower);
+};
+
+/** The lists of someone's that a viewer may see: all for themselves, family and public for accepted followers, public for everyone else. */
+export async function allowedCategories(ownerId: string, viewerId: string | null): Promise<string[]> {
+  const rel = await relation(viewerId, ownerId);
+  if (rel === "self") return [...CATEGORIES];
+  const vis = await visibilityOf(ownerId);
+  return CATEGORIES.filter((c) => visible(vis, c, rel === "following"));
 }
 
 /** Removed likes, newest removal first. They stay until deleted forever. */
@@ -371,9 +411,13 @@ export async function feedFor(viewerId: string, before?: number): Promise<{ post
     }
   }
 
+  // Nobody else sees what's in someone's private lists.
+  const visByOwner = new Map<string, Record<string, Visibility>>();
+  for (const owner of owners) if (owner !== viewerId) visByOwner.set(owner, await visibilityOf(owner));
   const posts: FeedPost[] = [];
   let last = 0;
   for (const r of rows) {
+    if (r.user_id !== viewerId && !visible(visByOwner.get(r.user_id as string) ?? {}, r.category as string, true)) continue;
     const like = { ...toLike(r), score: score.get(r.id as string) ?? null };
     const at = Number(r.at);
     const action = r.ticked_later ? "ticked" : "added";
@@ -400,12 +444,14 @@ export async function feedFor(viewerId: string, before?: number): Promise<{ post
 /** Saves a copy of something from the feed into your own Liked. */
 export async function saveFromFeed(viewerId: string, likeId: string): Promise<Like | null> {
   const row = await one<Record<string, unknown>>(
-    `select ${LIKE_COLUMNS.split(", ").map((c) => `l.${c}`).join(", ")} from likes l where l.id = $2 and l.deleted_at is null and not l.hidden and ${VISIBLE_TO}`,
-    [viewerId, likeId],
+    `select ${LIKE_COLUMNS}, user_id from likes where id = $1 and deleted_at is null and not hidden`,
+    [likeId],
   );
   if (!row) return null;
+  const owner = row.user_id as string;
+  // Only from lists you're allowed to see.
+  if (owner !== viewerId && !(await allowedCategories(owner, viewerId)).includes(row.category as string)) return null;
   const l = toLike(row);
-  const owner = (await one<{ user_id: string }>("select user_id from likes where id = $1", [likeId]))!.user_id;
   if (owner !== viewerId) await notify(owner, viewerId, "saved", likeId);
   return addLike(viewerId, {
     url: l.url,

@@ -29,7 +29,11 @@ const DOMAINS: Record<Exclude<Category, "Other">, string[]> = {
   Pantry: ["ocado.com", "waitrose.com", "sainsburys.co.uk", "tesco.com", "wholefoodsmarket.com", "traderjoes.com", "erewhonmarket.com", "thrivemarket.com", "goldbelly.com", "fortnumandmason.com", "eataly.com", "nealsyarddairy.co.uk", "brindisa.com", "souschef.co.uk", "graza.co", "brightland.co", "fishwife.com", "omsom.com", "flybyjing.com", "diasporaco.com", "momofuku.com", "fly-by-jing.com", "mouth.com", "frenchyscafe.com", "laurelandoak.com", "pollen-bakery.com", "drinkolipop.com", "drinkpoppi.com", "partakefoods.com", "sightglasscoffee.com", "bluebottlecoffee.com", "workshopcoffee.com", "squaremilecoffee.com", "postcardteas.com", "jingtea.com", "rococochocolates.com", "pump-street.com", "pumpstreetchocolate.com", "valrhona.com", "laduree.com", "laduree.fr"],
   "Film & TV": ["imdb.com", "letterboxd.com", "boxd.it", "netflix.com", "rottentomatoes.com", "themoviedb.org", "mubi.com", "primevideo.com", "disneyplus.com", "max.com", "hbo.com", "tv.apple.com", "hulu.com", "criterion.com", "justwatch.com", "a24films.com"],
   Books: ["goodreads.com", "thestorygraph.com", "app.thestorygraph.com", "bookshop.org", "uk.bookshop.org", "waterstones.com", "penguinrandomhouse.com", "penguin.co.uk", "barnesandnoble.com", "books.google.com", "blackwells.co.uk", "faber.co.uk", "harpercollins.com", "simonandschuster.com", "audible.com", "audible.co.uk"],
-  Hotels: ["booking.com", "hotels.com", "mrandmrssmith.com", "tablethotels.com", "expedia.com", "expedia.co.uk", "marriott.com", "hilton.com", "hyatt.com", "fourseasons.com", "aman.com", "rosewoodhotels.com", "ihg.com", "all.accor.com", "belmond.com", "designhotels.com", "slh.com", "relaischateaux.com", "aubergeresorts.com", "sixsenses.com", "mandarinoriental.com", "peninsula.com", "edition-hotels.com", "thehoxton.com", "acehotel.com", "airbnb.com", "airbnb.co.uk", "vrbo.com", "plumguide.com", "theaces.com", "kayak.com"],
+  Kids: ["jojomamanbebe.co.uk", "jojomamanbebe.com", "bonpoint.com", "smallable.com", "mamasandpapas.com", "littlegreenradicals.co.uk", "polarnopyret.co.uk", "polarnopyret.com", "petitbateau.co.uk", "petit-bateau.us", "jacadi.com", "jacadi.co.uk", "konges-slojd.com", "lovevery.com", "maisonette.com", "pottery-barn-kids.com", "potterybarnkids.com", "babyshop.com", "alexandalexa.com", "stokke.com", "bugaboo.com"],
+  Gifts: ["notonthehighstreet.com", "uncommongoods.com", "giftory.com"],
+  Styling: ["pinterest.com", "pinterest.co.uk", "pin.it"],
+  Photos: ["unsplash.com", "flickr.com", "vsco.co", "500px.com", "glass.photo"],
+  Stays: ["airbnb.com", "airbnb.co.uk", "airbnb.fr", "airbnb.it", "airbnb.es", "airbnb.de", "airbnb.com.au", "airbnb.ca", "abnb.me", "kidandcoe.com", "onefinestay.com", "sonder.com", "homesandvillasbymarriott.com", "lecollectionist.com", "thethinkingtraveller.com", "boutique-homes.com", "uniquehomestays.com", "hipcamp.com", "booking.com", "hotels.com", "mrandmrssmith.com", "tablethotels.com", "expedia.com", "expedia.co.uk", "marriott.com", "hilton.com", "hyatt.com", "fourseasons.com", "aman.com", "rosewoodhotels.com", "ihg.com", "all.accor.com", "belmond.com", "designhotels.com", "slh.com", "relaischateaux.com", "aubergeresorts.com", "sixsenses.com", "mandarinoriental.com", "peninsula.com", "edition-hotels.com", "thehoxton.com", "acehotel.com", "airbnb.com", "airbnb.co.uk", "vrbo.com", "plumguide.com", "theaces.com", "kayak.com"],
   Restaurants: ["opentable.com", "opentable.co.uk", "resy.com", "thefork.com", "thefork.co.uk", "sevenrooms.com", "exploretock.com", "theinfatuation.com", "eater.com", "yelp.com", "quandoo.com", "designmynight.com"],
   Places: ["atlasobscura.com", "maps.google.com", "goo.gl", "maps.app.goo.gl", "maps.apple.com", "tripadvisor.com", "tripadvisor.co.uk", "timeout.com", "visitlondon.com"],
   Beauty: ["sephora.com", "sephora.co.uk", "ulta.com", "cultbeauty.co.uk", "cultbeauty.com", "spacenk.com", "lookfantastic.com", "glossier.com", "charlottetilbury.com", "fentybeauty.com", "rarebeauty.com", "rhodeskin.com", "theordinary.com", "deciem.com", "aesop.com", "drunkelephant.com", "laneige.com", "kiehls.com", "lancome.com", "narscosmetics.com", "maccosmetics.com", "esteelauder.com", "clinique.com", "tatcha.com", "summerfridays.com", "olaplex.com", "dyson.com", "victoriabeckhambeauty.com", "patmcgrath.com", "hourglasscosmetics.com", "ilia.com", "merit.com", "westman-atelier.com", "beautypie.com", "boots.com", "feelunique.com", "dermstore.com", "glowrecipe.com", "lagunabeauty.com", "augustinusbader.com"],
@@ -40,13 +44,13 @@ const DOMAINS: Record<Exclude<Category, "Other">, string[]> = {
 };
 
 const LD_TYPES: Record<string, Category> = {
-  Hotel: "Hotels",
-  LodgingBusiness: "Hotels",
-  Resort: "Hotels",
-  BedAndBreakfast: "Hotels",
-  Hostel: "Hotels",
-  VacationRental: "Hotels",
-  Motel: "Hotels",
+  Hotel: "Stays",
+  LodgingBusiness: "Stays",
+  Resort: "Stays",
+  BedAndBreakfast: "Stays",
+  Hostel: "Stays",
+  VacationRental: "Stays",
+  Motel: "Stays",
   Restaurant: "Restaurants",
   FoodEstablishment: "Restaurants",
   CafeOrCoffeeShop: "Restaurants",
@@ -86,7 +90,7 @@ const OG_TYPES: [RegExp, Category, string | null][] = [
   [/^video\.(tv_show|episode)/, "Film & TV", "Series"],
   [/^books?\b/, "Books", "Book"],
   [/^restaurant/, "Restaurants", "Restaurant"],
-  [/hotel/, "Hotels", "Hotel"],
+  [/hotel/, "Stays", "Hotel"],
 ];
 
 /**
@@ -215,7 +219,7 @@ const KINDS: Partial<Record<Category, [string, string[]][]>> = {
     ["Audiobook", ["audiobook"]],
     ["Book", ["book", "novel", "paperback", "hardcover", "hardback", "memoir", "poetry"]],
   ],
-  Hotels: [
+  Stays: [
     ["Resort", ["resort"]],
     ["Villa", ["villa"]],
     ["Apartment", ["apartment", "flat", "loft"]],
@@ -252,7 +256,7 @@ const HINTS: Partial<Record<Category, string[]>> = {
   Pantry: ["pantry", "ingredients", "grocery", "groceries", "gourmet", "nutrition", "allergens", "best before", "store in a cool"],
   "Film & TV": ["trailer", "directed by", "starring", "cast", "streaming", "watch now", "cinema"],
   Books: ["author", "isbn", "publisher", "pages", "read", "chapter", "fiction", "non-fiction"],
-  Hotels: ["rooms", "suites", "check-in", "check in", "book direct", "nightly", "per night", "accommodation", "boutique hotel", "spa", "guests"],
+  Stays: ["rooms", "suites", "check-in", "check in", "book direct", "nightly", "per night", "accommodation", "boutique hotel", "spa", "guests"],
   Restaurants: ["menu", "reservations", "book a table", "chef", "michelin", "cuisine", "brunch", "lunch", "dinner", "wine list", "small plates"],
   Places: ["opening hours", "admission", "tickets", "visit", "exhibition", "landmark"],
 };
@@ -262,7 +266,7 @@ const CITIES = [
 ];
 
 const HOST_WORDS: [RegExp, Category][] = [
-  [/hotel|resort/, "Hotels"],
+  [/hotel|resort/, "Stays"],
   [/restaurant|bistro|trattoria|brasserie|cafe/, "Restaurants"],
   [/parfum|perfume|fragrance/, "Perfume"],
   [/jewel/, "Jewelry"],
@@ -359,7 +363,7 @@ export function categorize(s: PageSignals): Result {
     category,
     kind,
     brand: findBrand(category, s),
-    location: ["Hotels", "Restaurants", "Places"].includes(category) ? findLocation(s) : null,
+    location: ["Stays", "Restaurants", "Places"].includes(category) ? findLocation(s) : null,
   };
 }
 
@@ -376,7 +380,7 @@ function findKind(category: Category, title: string, crumbs: string, body: strin
 }
 
 const DEFAULT_KIND: Partial<Record<Category, string>> = {
-  Hotels: "Hotel",
+  Stays: "Hotel",
   Restaurants: "Restaurant",
   Books: "Book",
   Perfume: "Perfume",

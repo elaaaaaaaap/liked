@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
+import { useEvery } from "@/lib/useEvery";
 
 export interface Viewer {
   username: string;
@@ -18,6 +19,15 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
   const router = useRouter();
   // On phones the links below live in a menu behind ☰.
   const [open, setOpen] = useState(false);
+  // Counts refresh on their own every half minute, and when you come back to the app.
+  const [badges, setBadges] = useState({ notifications: viewer?.notifications ?? 0, pendingRequests: viewer?.pendingRequests ?? 0 });
+  useEvery(30_000, () => {
+    if (!viewer) return;
+    fetch("/api/me/badges", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => b && setBadges(b))
+      .catch(() => {});
+  });
   return (
     <aside className="sidebar">
       <Link className="logo" href="/feed">
@@ -31,7 +41,7 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
         onClick={() => setOpen(!open)}
       >
         {open ? "×" : "☰"}
-        {!open && viewer && viewer.pendingRequests + (viewer.notifications ?? 0) > 0 && <span className="menu-dot" />}
+        {!open && viewer && badges.pendingRequests + badges.notifications > 0 && <span className="menu-dot" />}
       </button>
       {children}
       <div className={`sidebar-foot ${open ? "is-open" : ""}`} onClick={(e) => (e.target as HTMLElement).closest("a, button") && setOpen(false)}>
@@ -45,7 +55,7 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
             </Link>
             <Link className="nav-item" href="/notifications">
               <span>Notifications</span>
-              {(viewer.notifications ?? 0) > 0 && <span className="nav-badge">{viewer.notifications}</span>}
+              {badges.notifications > 0 && <span className="nav-badge">{badges.notifications}</span>}
             </Link>
             <Link className="nav-item" href="/add-button">
               <span>Add to Liked button</span>
@@ -58,7 +68,7 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
             </Link>
             <Link className="nav-item" href="/people">
               <span>People</span>
-              {viewer.pendingRequests > 0 && <span className="nav-badge">{viewer.pendingRequests}</span>}
+              {badges.pendingRequests > 0 && <span className="nav-badge">{badges.pendingRequests}</span>}
             </Link>
             <button
               className="nav-item"

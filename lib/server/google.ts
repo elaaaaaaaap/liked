@@ -82,16 +82,16 @@ const HOTEL = /\b(hotel|resort|inn|lodge|residences?|suites|villas?|hostel|guest
 const FOOD = /\b(restaurant|ristorante|trattoria|osteria|bistro|brasserie|caf[eé]|coffee|bakery|boulangerie|bar|pub|pizzeria|taqueria|kitchen|grill|diner|izakaya|sushi|ramen|tavern|taverna|cantina|wine|eatery|canteen)\b/i;
 
 function categoryOf(osm: Osm | null, name: string, travelHotel: boolean): { category: Category; kind: string } {
-  if (travelHotel) return { category: "Hotels", kind: "Hotel" };
+  if (travelHotel) return { category: "Stays", kind: "Hotel" };
   const t = osm?.type ?? "";
   const c = osm?.category ?? "";
-  if (c === "tourism" && /hotel|guest_house|hostel|motel|apartment|chalet/.test(t)) return { category: "Hotels", kind: t === "guest_house" ? "B&B" : "Hotel" };
+  if (c === "tourism" && /hotel|guest_house|hostel|motel|apartment|chalet/.test(t)) return { category: "Stays", kind: t === "guest_house" ? "B&B" : "Hotel" };
   if (c === "amenity" && /restaurant|cafe|bar|pub|fast_food|food_court|ice_cream|biergarten/.test(t)) {
     const kind = t === "cafe" ? "Café" : t === "bar" || t === "pub" ? "Bar" : "Restaurant";
     return { category: "Restaurants", kind };
   }
   if (c === "shop" && /bakery|pastry|deli|coffee/.test(t)) return { category: "Restaurants", kind: t === "bakery" ? "Bakery" : "Café" };
-  if (HOTEL.test(name)) return { category: "Hotels", kind: "Hotel" };
+  if (HOTEL.test(name)) return { category: "Stays", kind: "Hotel" };
   if (FOOD.test(name)) return { category: "Restaurants", kind: /caf[eé]|coffee/i.test(name) ? "Café" : /\bbar|pub\b/i.test(name) ? "Bar" : "Restaurant" };
   const kind = c === "shop" ? "Shop" : c === "tourism" && t === "museum" ? "Museum" : c === "leisure" && t === "park" ? "Park" : c === "natural" && t === "beach" ? "Beach" : "Place";
   return { category: "Places", kind };

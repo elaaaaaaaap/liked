@@ -16,8 +16,11 @@ import {
   type Category,
   type FashionSection,
   type Like,
+  type Visibility,
+  DEFAULT_VISIBILITY,
 } from "@/lib/types";
 import { RankDialog } from "./RankDialog";
+import { VisibilityPicker } from "./VisibilityPicker";
 import { resizeJpeg } from "@/lib/resize";
 import { LinkCard, LoadingCard } from "./LinkCard";
 import type { BookHit } from "@/app/api/books/route";
@@ -30,6 +33,8 @@ type View = "All" | Category | "Deleted";
 interface Props {
   initialLikes: Like[];
   viewer: Viewer | null;
+  /** Your own page: who can see each list. */
+  visibility?: Record<string, Visibility>;
   /** On someone else's page: links the viewer has already saved (filled hearts). */
   viewerSaved?: string[];
   /** Whose likes these are; null when they're the viewer's own. */
@@ -37,7 +42,7 @@ interface Props {
   header?: React.ReactNode;
 }
 
-export function Board({ initialLikes, viewer, owner, header, viewerSaved }: Props) {
+export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibility }: Props) {
   const editable = owner === null;
   const [hearts, setHearts] = useState(() => new Set(viewerSaved ?? []));
   async function heart(l: Like) {
@@ -430,7 +435,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved }: Prop
           ? "places"
           : view === "Restaurants"
             ? "venues?type=restaurants&"
-            : view === "Hotels"
+            : view === "Stays"
               ? "venues?type=hotels&"
               : null;
     setBooks(null);
@@ -493,7 +498,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved }: Prop
   }
 
   const searchesNames =
-    view === "Places" || view === "Restaurants" || view === "Hotels";
+    view === "Places" || view === "Restaurants" || view === "Stays";
 
   async function addPlace(p: PlaceHit) {
     setPending(p.name);
@@ -504,7 +509,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved }: Prop
       const endpoint =
         view === "Restaurants"
           ? "/api/venues?type=restaurants"
-          : view === "Hotels"
+          : view === "Stays"
             ? "/api/venues?type=hotels"
             : "/api/places";
       const res = await fetch(endpoint, {
@@ -606,8 +611,8 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved }: Prop
                       ? "Search a town, city or spot — or paste a link"
                       : view === "Restaurants"
                         ? "Search a restaurant, café or bar — or paste a link"
-                        : view === "Hotels"
-                          ? "Search a hotel — or paste a link"
+                        : view === "Stays"
+                          ? "Search a hotel — or paste a link (Airbnb too)"
                           : "Paste a link to something you like"
                 }
                 value={url}
@@ -729,6 +734,9 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved }: Prop
                 : (section ?? view)}
           </h1>
           <span className="view-count">{shown.length || ""}</span>
+          {editable && view !== "All" && view !== "Deleted" && (
+            <VisibilityPicker key={view} category={view} initial={visibility?.[view] ?? DEFAULT_VISIBILITY} onChange={(v) => visibility && (visibility[view] = v)} />
+          )}
           {editable && shown.length > 0 && (
             <button
               className="text-button view-action"

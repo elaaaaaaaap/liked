@@ -39,6 +39,9 @@ alter table likes add column if not exists also_in text;
 alter table likes add column if not exists note text;
 alter table likes add column if not exists rank_pos double precision;
 alter table likes add column if not exists hidden boolean not null default false;
+update likes set category = 'Stays' where category = 'Hotels';
+update likes set also_in = replace(also_in, '"Hotels"', '"Stays"') where also_in like '%"Hotels"%';
+alter table users add column if not exists category_visibility text;
 alter table likes add column if not exists own_photos text;
 create table if not exists photos (
   id text primary key,

@@ -8,6 +8,7 @@ import { DONE_LABEL, hasTick } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { InstagramMark, isInstagram } from "./InstagramMark";
 import { PostComposer } from "./PostComposer";
+import { useEvery } from "@/lib/useEvery";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
 
@@ -27,7 +28,7 @@ const NOUN: Record<string, [string, string]> = {
   Books: ["book", "books"],
   "Film & TV": ["film or show", "films and shows"],
   Podcasts: ["podcast", "podcasts"],
-  Hotels: ["hotel", "hotels"],
+  Stays: ["place to stay", "places to stay"],
   Restaurants: ["restaurant", "restaurants"],
   Places: ["place", "places"],
   Art: ["artwork", "artworks"],
@@ -77,18 +78,50 @@ export function FeedView({ initial, me, savedUrls }: { initial: { posts: FeedPos
       });
   }
 
+  // New posts waiting while you're scrolled down the feed.
+  const [waiting, setWaiting] = useState<{ posts: FeedPost[]; next: number | null } | null>(null);
+
   // After posting, fetch the newest posts so yours shows at the top.
   async function refresh() {
-    const res = await fetch("/api/feed").catch(() => null);
+    const res = await fetch("/api/feed", { cache: "no-store" }).catch(() => null);
     if (!res?.ok) return;
     const data = (await res.json()) as { posts: FeedPost[]; next: number | null };
     setPosts(data.posts);
     setNext(data.next);
+    setWaiting(null);
   }
+
+  // Every half minute (and when you come back to the app), look for new posts.
+  // At the top of the feed they just appear; further down, a button says there are new ones.
+  useEvery(30_000, async () => {
+    const res = await fetch("/api/feed", { cache: "no-store" }).catch(() => null);
+    if (!res?.ok) return;
+    const data = (await res.json()) as { posts: FeedPost[]; next: number | null };
+    const changed = data.posts[0]?.key !== posts[0]?.key || data.posts[0]?.likes.length !== posts[0]?.likes.length;
+    if (!changed) return;
+    if (window.scrollY < 300) {
+      setPosts(data.posts);
+      setNext(data.next);
+      setWaiting(null);
+    } else setWaiting(data);
+  });
 
   return (
     <div className="feed">
       <PostComposer onPosted={refresh} />
+      {waiting && (
+        <button
+          className="feed-new"
+          onClick={() => {
+            setPosts(waiting.posts);
+            setNext(waiting.next);
+            setWaiting(null);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        >
+          ↑ New posts
+        </button>
+      )}
       <header className="view-head">
         <h1 className="view-title">Feed</h1>
       </header>

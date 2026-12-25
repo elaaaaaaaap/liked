@@ -8,7 +8,7 @@ const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
 
 const QUESTION: Record<string, string> = {
   Restaurants: "Which did you like more?",
-  Hotels: "Which stay did you like more?",
+  Stays: "Which stay did you like more?",
   Places: "Which did you like more?",
   Books: "Which book did you like more?",
   "Film & TV": "Which did you enjoy more?",

@@ -10,7 +10,7 @@ const MODES: { id: Mode; label: string; placeholder: string }[] = [
   { id: "film", label: "Film & TV", placeholder: "Search a film or show" },
   { id: "place", label: "Place", placeholder: "Search a town, city or spot" },
   { id: "restaurant", label: "Restaurant", placeholder: "Search a restaurant, café or bar" },
-  { id: "hotel", label: "Hotel", placeholder: "Search a hotel" },
+  { id: "hotel", label: "Stay", placeholder: "Search a hotel (or paste an Airbnb link under Link)" },
 ];
 
 const SEARCH: Record<Exclude<Mode, "link">, string> = {

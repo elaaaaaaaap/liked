@@ -4,13 +4,17 @@ export const CATEGORIES = [
   "Perfume",
   "Jewelry",
   "Home",
+  "Kids",
+  "Gifts",
+  "Styling",
   "Art",
+  "Photos",
   "Pantry",
   "Wellness",
   "Film & TV",
   "Podcasts",
   "Books",
-  "Hotels",
+  "Stays",
   "Restaurants",
   "Places",
   "Other",
@@ -115,10 +119,14 @@ export const DONE_LABEL: Record<Category, { label: string; todo: string; color: 
   Books: { label: "Read", todo: "To read", color: "#3d5a80" },
   "Film & TV": { label: "Watched", todo: "To watch", color: "#6b4a73" },
   Pantry: { label: "Tried", todo: "To try", color: "#8a6d1f" },
+  Kids: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
+  Gifts: { label: "Given", todo: "To give", color: "#9c3d54" },
+  Styling: { label: "Worn", todo: "To try", color: "#5f5f5f" },
+  Photos: { label: "Done", todo: "To do", color: "#5f5f5f" },
   Wellness: { label: "Tried", todo: "To try", color: "#4d7a70" },
   Art: { label: "Seen", todo: "To see", color: "#9c3d54" },
   Podcasts: { label: "Listened", todo: "To listen", color: "#a06a1b" },
-  Hotels: { label: "Been", todo: "To visit", color: "#a3542f" },
+  Stays: { label: "Been", todo: "To visit", color: "#a3542f" },
   Restaurants: { label: "Been", todo: "To visit", color: "#a3542f" },
   Places: { label: "Been", todo: "To visit", color: "#a3542f" },
   Other: { label: "Done", todo: "To do", color: "#5f5f5f" },
@@ -152,7 +160,7 @@ export function positionBetween(better: number | null, worse: number | null): nu
 }
 
 /** Categories with no tick (no "seen / to see"): everything in them is simply liked. */
-export const NO_TICK: readonly Category[] = ["Art"];
+export const NO_TICK: readonly Category[] = ["Art", "Photos", "Styling"];
 export const hasTick = (c: Category) => !NO_TICK.includes(c);
 
 /** Film & TV splits into films and TV, the way Fashion splits into sections. */
@@ -170,3 +178,12 @@ export function subsectionOf(l: Pick<Like, "category" | "kind">, category: Categ
   if (category === "Film & TV") return isTv(l.kind) ? "TV" : "Films";
   return null;
 }
+
+/** Who can see a list: only you, the people you've accepted as followers, or anyone. */
+export type Visibility = "private" | "family" | "public";
+export const DEFAULT_VISIBILITY: Visibility = "family";
+export const VISIBILITY_LABEL: Record<Visibility, { label: string; hint: string }> = {
+  private: { label: "Private", hint: "Only you" },
+  family: { label: "Family", hint: "People you’ve accepted as followers" },
+  public: { label: "Public", hint: "Anyone with your profile link" },
+};

@@ -3,7 +3,7 @@ import { Board } from "@/components/Board";
 import { FollowButton } from "@/components/FollowButton";
 import { ProfileHead } from "@/components/ProfileHead";
 import { Sidebar } from "@/components/Sidebar";
-import { canView, counts, likesFor, relation, savedUrls, userByUsername } from "@/lib/server/data";
+import { allowedCategories, counts, likesFor, relation, savedUrls, userByUsername } from "@/lib/server/data";
 import { viewer } from "@/lib/server/viewer";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +21,33 @@ export default async function Profile({ params }: { params: Promise<{ username: 
     </ProfileHead>
   );
 
-  if (await canView(me?.id ?? null, person.id)) {
-    const [likes, saved] = await Promise.all([likesFor(person.id, { includeHidden: false }), me ? savedUrls(me.id) : Promise.resolve([])]);
-    return <Board initialLikes={likes} viewer={me} owner={person} header={header} viewerSaved={saved} />;
+  // Followers see their family and public lists; everyone else only their public lists; nobody their private ones.
+  const categories = await allowedCategories(person.id, me?.id ?? null);
+  const likes = await likesFor(person.id, { includeHidden: false, categories });
+  if (likes.length) {
+    const saved = me ? await savedUrls(me.id) : [];
+    const note =
+      rel !== "following" ? (
+        <p className="public-note">
+          {rel === "requested"
+            ? `These are ${person.name}’s public lists. You’ll see more once they accept your request.`
+            : `These are ${person.name}’s public lists. Follow to see more.`}
+        </p>
+      ) : null;
+    return (
+      <Board
+        initialLikes={likes}
+        viewer={me}
+        owner={person}
+        header={
+          <>
+            {header}
+            {note}
+          </>
+        }
+        viewerSaved={saved}
+      />
+    );
   }
 
   return (
