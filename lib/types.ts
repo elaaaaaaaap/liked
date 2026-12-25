@@ -185,11 +185,11 @@ export function subsectionOf(l: Pick<Like, "category" | "kind">, category: Categ
   return null;
 }
 
-/** Who can see a list: only you, the people you've accepted as followers, or anyone. */
+/** Who can see a list: only you, the followers you've picked as family, or all your followers. */
 export type Visibility = "private" | "family" | "public";
-export const DEFAULT_VISIBILITY: Visibility = "family";
+export const DEFAULT_VISIBILITY: Visibility = "public";
 export const VISIBILITY_LABEL: Record<Visibility, { label: string; hint: string }> = {
   private: { label: "Private", hint: "Only you" },
-  family: { label: "Family", hint: "People you’ve accepted as followers" },
-  public: { label: "Public", hint: "Anyone with your profile link" },
+  family: { label: "Family", hint: "Only the followers you’ve picked as family (People page)" },
+  public: { label: "Public", hint: "All your followers" },
 };

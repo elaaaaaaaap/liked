@@ -2340,3 +2340,9 @@ kbd {
 .danger-zone .prose-head {
   color: #a3352f;
 }
+
+.people-hint {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}

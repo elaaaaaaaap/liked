@@ -1,7 +1,7 @@
-import { acceptRequest, relation, removeFollower, requestFollow, unfollow, userByUsername } from "@/lib/server/data";
+import { acceptRequest, relation, removeFollower, requestFollow, setFamily, unfollow, userByUsername } from "@/lib/server/data";
 import { authed, body, fail, json } from "@/lib/server/http";
 
-type Action = "follow" | "unfollow" | "accept" | "decline" | "remove";
+type Action = "follow" | "unfollow" | "accept" | "decline" | "remove" | "family" | "unfamily";
 
 /** One endpoint for every follow action: { username, action }. */
 export const POST = authed(async (user, req) => {
@@ -19,6 +19,12 @@ export const POST = authed(async (user, req) => {
       break;
     case "accept":
       await acceptRequest(user.id, other.id);
+      break;
+    case "family":
+      await setFamily(user.id, other.id, true);
+      break;
+    case "unfamily":
+      await setFamily(user.id, other.id, false);
       break;
     case "decline":
     case "remove":

@@ -11,6 +11,7 @@ interface Person {
   name: string;
   relation: "self" | "following" | "requested" | "none";
   followsYou: boolean;
+  inFamily?: boolean;
   avatarV?: number | null;
 }
 
@@ -20,7 +21,7 @@ interface Lists {
   followers: Person[];
 }
 
-type Action = "follow" | "unfollow" | "accept" | "decline" | "remove";
+type Action = "follow" | "unfollow" | "accept" | "decline" | "remove" | "family" | "unfamily";
 
 export function PeopleView({ initial }: { initial: Lists }) {
   const router = useRouter();
@@ -94,8 +95,16 @@ export function PeopleView({ initial }: { initial: Lists }) {
       </Section>
 
       <Section title="Followers" empty="No followers yet.">
+        {lists.followers.length > 0 && (
+          <p className="people-hint">
+            Your Public lists show to all your followers. Pick who’s family to let them see your Family lists too.
+          </p>
+        )}
         {lists.followers.map((p) => (
           <Row key={p.id} person={p}>
+            <Btn solid={p.inFamily} onClick={() => act(p.username, p.inFamily ? "unfamily" : "family")}>
+              {p.inFamily ? "✓ Family" : "Add to family"}
+            </Btn>
             {p.relation === "none" && <Btn onClick={() => act(p.username, "follow")}>Follow back</Btn>}
             <Btn onClick={() => act(p.username, "remove")}>Remove</Btn>
           </Row>

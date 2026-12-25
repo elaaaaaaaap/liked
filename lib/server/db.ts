@@ -67,6 +67,11 @@ create table if not exists notifications (
   read_at timestamptz
 );
 create index if not exists notifications_user on notifications (user_id, created_at desc);
+create table if not exists family_members (
+  owner_id text not null references users(id) on delete cascade,
+  member_id text not null references users(id) on delete cascade,
+  primary key (owner_id, member_id)
+);
 create table if not exists login_failures (
   account text not null,
   at timestamptz not null

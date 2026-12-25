@@ -12,6 +12,8 @@ export type Relation = "self" | "following" | "requested" | "none";
 export interface Person extends User {
   relation: Relation;
   followsYou: boolean;
+  /** You've picked them as family: they see your Family lists. */
+  inFamily: boolean;
 }
 
 const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at, also_in, note, rank_pos, hidden, own_photos";
@@ -106,17 +108,32 @@ export async function setVisibility(userId: string, category: string, visibility
   return now;
 }
 
-const visible = (vis: Record<string, Visibility>, category: string, follower: boolean) => {
+/** Public lists go to all your accepted followers; Family lists only to the followers you've picked as family. */
+const visible = (vis: Record<string, Visibility>, category: string, follower: boolean, family: boolean) => {
+  if (!follower) return false;
   const v = vis[category] ?? DEFAULT_VISIBILITY;
-  return v === "public" || (v === "family" && follower);
+  return v === "public" || (v === "family" && family);
 };
 
-/** The lists of someone's that a viewer may see: all for themselves, family and public for accepted followers, public for everyone else. */
+export async function isFamily(ownerId: string, memberId: string | null) {
+  if (!memberId) return false;
+  return !!(await one("select 1 from family_members where owner_id = $1 and member_id = $2", [ownerId, memberId]));
+}
+
+/** Add someone who follows you to your family (they see your Family lists), or take them off. */
+export async function setFamily(ownerId: string, memberId: string, on: boolean) {
+  if (ownerId === memberId) return;
+  if (on) await query("insert into family_members (owner_id, member_id) values ($1, $2) on conflict do nothing", [ownerId, memberId]);
+  else await query("delete from family_members where owner_id = $1 and member_id = $2", [ownerId, memberId]);
+}
+
+/** The lists of someone's that a viewer may see: all for themselves; Public (and Family, if picked as family) for followers; nothing for anyone else. */
 export async function allowedCategories(ownerId: string, viewerId: string | null): Promise<string[]> {
   const rel = await relation(viewerId, ownerId);
   if (rel === "self") return [...CATEGORIES];
-  const vis = await visibilityOf(ownerId);
-  return CATEGORIES.filter((c) => visible(vis, c, rel === "following"));
+  if (rel !== "following") return [];
+  const [vis, family] = await Promise.all([visibilityOf(ownerId), isFamily(ownerId, viewerId)]);
+  return CATEGORIES.filter((c) => visible(vis, c, true, family));
 }
 
 /** Removed likes, newest removal first. They stay until deleted forever. */
@@ -284,6 +301,7 @@ export async function acceptRequest(viewerId: string, followerId: string) {
 /** Decline a request, or remove someone who already follows you. */
 export async function removeFollower(viewerId: string, followerId: string) {
   await query("delete from follows where follower_id = $1 and following_id = $2", [followerId, viewerId]);
+  await setFamily(viewerId, followerId, false);
 }
 
 const PERSON = (viewer: string) => `
@@ -292,7 +310,8 @@ const PERSON = (viewer: string) => `
        when mine.status = 'accepted' then 'following'
        when mine.status = 'pending' then 'requested'
        else 'none' end as relation,
-  coalesce(theirs.status = 'accepted', false) as "followsYou"
+  coalesce(theirs.status = 'accepted', false) as "followsYou",
+  exists (select 1 from family_members fm where fm.owner_id = '${viewer}' and fm.member_id = u.id) as "inFamily"
   from users u
   left join follows mine on mine.follower_id = '${viewer}' and mine.following_id = u.id
   left join follows theirs on theirs.follower_id = u.id and theirs.following_id = '${viewer}'`;
@@ -416,11 +435,16 @@ export async function feedFor(viewerId: string, before?: number): Promise<{ post
 
   // Nobody else sees what's in someone's private lists.
   const visByOwner = new Map<string, Record<string, Visibility>>();
-  for (const owner of owners) if (owner !== viewerId) visByOwner.set(owner, await visibilityOf(owner));
+  const familyOf = new Set<string>();
+  for (const owner of owners)
+    if (owner !== viewerId) {
+      visByOwner.set(owner, await visibilityOf(owner));
+      if (await isFamily(owner, viewerId)) familyOf.add(owner);
+    }
   const posts: FeedPost[] = [];
   let last = 0;
   for (const r of rows) {
-    if (r.user_id !== viewerId && !visible(visByOwner.get(r.user_id as string) ?? {}, r.category as string, true)) continue;
+    if (r.user_id !== viewerId && !visible(visByOwner.get(r.user_id as string) ?? {}, r.category as string, true, familyOf.has(r.user_id as string))) continue;
     const like = { ...toLike(r), score: score.get(r.id as string) ?? null };
     const at = Number(r.at);
     const action = r.ticked_later ? "ticked" : "added";
