@@ -69,6 +69,8 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
       setTimeout(() => el?.classList.remove("is-highlighted"), 2600);
     }, 150);
     if (params.get("comments")) setCommenting(l);
+    // From the score on one of your feed posts: ask the questions again.
+    if (params.get("rerank") && editable) setRankQueue([l.id]);
     window.history.replaceState(null, "", window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

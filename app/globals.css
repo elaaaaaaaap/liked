@@ -2597,3 +2597,6 @@ kbd {
   text-transform: uppercase; color: var(--muted); text-decoration: none;
 }
 .search-owner:hover { color: var(--ink); }
+
+a.card-score { text-decoration: none; cursor: pointer; }
+a.card-score:hover { background: var(--ink); color: #fff; }

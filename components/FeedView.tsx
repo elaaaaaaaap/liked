@@ -203,7 +203,14 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
             </span>
           </>
         )}
-        {current.score != null && <span className="card-score post-score">{current.score.toFixed(1)}</span>}
+        {current.score != null &&
+          (mine ? (
+            <a className="card-score post-score" href={`/?item=${current.id}&rerank=1`} title="Re-rank" aria-label={`Score ${current.score.toFixed(1)}. Re-rank`}>
+              {current.score.toFixed(1)}
+            </a>
+          ) : (
+            <span className="card-score post-score">{current.score.toFixed(1)}</span>
+          ))}
         {isInstagram(current.url) && <InstagramMark />}
       </div>
 
