@@ -31,8 +31,6 @@ const NOUN: Record<string, [string, string]> = {
   Books: ["book", "books"],
   "Film & TV": ["film or show", "films and shows"],
   Audio: ["thing to listen to", "things to listen to"],
-  Stays: ["place to stay", "places to stay"],
-  Dining: ["place to eat or drink", "places to eat and drink"],
   Places: ["place", "places"],
   Art: ["artwork", "artworks"],
   Pantry: ["pantry find", "pantry finds"],
@@ -209,7 +207,7 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
                 setViewing(l);
               }}
             >
-              <PostImage src={l.photos?.length ? `/api/photo/${l.photos[0]}` : l.image} title={l.title} whole={!l.photos?.length && !["Stays", "Dining", "Places", "People", "Photos"].includes(l.category)} />
+              <PostImage src={l.photos?.length ? `/api/photo/${l.photos[0]}` : l.image} title={l.title} whole={!l.photos?.length && !["Places", "People", "Photos"].includes(l.category)} />
             </a>
           ))}
         </div>

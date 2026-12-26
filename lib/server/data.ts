@@ -2,7 +2,7 @@ import "server-only";
 import { variants } from "@/lib/searchWords";
 import { uncropped } from "@/lib/imageUrl";
 import type { FeedPost } from "@/lib/feed";
-import { DEFAULT_VISIBILITY, rankGroup, rankedIn, scoreAt, type Visibility } from "@/lib/types";
+import { DEFAULT_VISIBILITY, isVenue, rankGroup, rankedIn, scoreAt, type Visibility } from "@/lib/types";
 import { randomBytes, randomUUID } from "node:crypto";
 import { CATEGORIES, type Category, type Like, type LinkPreview } from "../types";
 import { one, query } from "./db";
@@ -790,14 +790,15 @@ export async function searchFollowing(viewerId: string, q: string, category?: st
 }
 
 /**
- * Nicer photos for places already saved: replaces Wikipedia/Commons pictures (never your own photos
- * or a shop's or Google's) with a well-rated Commons photo, a few at a time. `after` continues a pass.
+ * Nicer photos for Places, a few at a time (`after` continues a pass). Towns, culture and nature get a
+ * well-rated Commons photo; restaurants, cafés, bars and stays get their own website's photo, or none
+ * rather than a wrong one. Never touches your own photos, or a shop's or Google's picture.
  */
-export async function nicerPlacePhotos(userId: string, after = "", category = "Places"): Promise<{ updated: number; next: string | null }> {
-  if (category === "Dining" || category === "Stays") return fixVenuePhotos(userId, after, category);
+export async function nicerPlacePhotos(userId: string, after = ""): Promise<{ updated: number; next: string | null }> {
   const { prettyPhotoOf } = await import("./placePhoto");
-  const rows = await query<{ id: string; title: string; location: string | null; image: string | null }>(
-    `select id, title, location, image from likes
+  const { websitePhoto } = await import("./google");
+  const rows = await query<{ id: string; title: string; location: string | null; image: string | null; url: string; kind: string | null }>(
+    `select id, title, location, image, url, kind from likes
      where user_id = $1 and category = 'Places' and deleted_at is null and id > $2
        and (own_photos is null or own_photos = '' or own_photos = '[]')
        and (image is null or image like '%upload.wikimedia.org%')
@@ -806,35 +807,17 @@ export async function nicerPlacePhotos(userId: string, after = "", category = "P
   );
   let updated = 0;
   for (const r of rows) {
-    const country = r.location?.split(",").pop()?.trim() || null;
-    const src = await prettyPhotoOf(r.title.split(",")[0].trim(), country);
-    if (src && src !== r.image) {
-      await query("update likes set image = $2, images = $3 where id = $1 and user_id = $4", [r.id, src, JSON.stringify([src]), userId]);
-      updated++;
+    let src: string | null;
+    if (isVenue(r.kind)) {
+      src = /^https?:\/\//.test(r.url) && !/google\.|goo\.gl|beliapp|apple\.com\/maps|airbnb\./.test(r.url) ? await websitePhoto(r.url) : null;
+      if (!src && !r.image) continue; // nothing to fix
+    } else {
+      src = await prettyPhotoOf(r.title.split(",")[0].trim(), r.location?.split(",").pop()?.trim() || null);
+      if (!src) continue;
     }
-  }
-  return { updated, next: rows.length === 6 ? rows[rows.length - 1].id : null };
-}
-
-/**
- * Restaurants, cafés, bars and stays whose picture came from a Wikipedia/Commons name search
- * (often the wrong thing): use the place's own website photo, or no picture rather than a wrong one.
- */
-async function fixVenuePhotos(userId: string, after: string, category: string): Promise<{ updated: number; next: string | null }> {
-  const { websitePhoto } = await import("./google");
-  const rows = await query<{ id: string; url: string; image: string | null }>(
-    `select id, url, image from likes
-     where user_id = $1 and category = $3 and deleted_at is null and id > $2
-       and (own_photos is null or own_photos = '' or own_photos = '[]')
-       and image like '%upload.wikimedia.org%'
-     order by id limit 8`,
-    [userId, after, category],
-  );
-  let updated = 0;
-  for (const r of rows) {
-    const own = /^https?:\/\//.test(r.url) && !/google\.|goo\.gl|beliapp|apple\.com\/maps/.test(r.url) ? await websitePhoto(r.url) : null;
-    await query("update likes set image = $2, images = $3 where id = $1 and user_id = $4", [r.id, own, JSON.stringify(own ? [own] : []), userId]);
+    if (src === r.image) continue;
+    await query("update likes set image = $2, images = $3 where id = $1 and user_id = $4", [r.id, src, JSON.stringify(src ? [src] : []), userId]);
     updated++;
   }
-  return { updated, next: rows.length === 8 ? rows[rows.length - 1].id : null };
+  return { updated, next: rows.length === 6 ? rows[rows.length - 1].id : null };
 }

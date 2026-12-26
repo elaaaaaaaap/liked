@@ -44,6 +44,7 @@ export function PostComposer({
   title = "Post to Liked",
   startMode = "link",
   fixed = false,
+  only,
   pending,
 }: {
   onPosted: (like?: Like) => void;
@@ -52,6 +53,8 @@ export function PostComposer({
   startMode?: Mode;
   /** Inside a list (Places, Books…): no choice of what to add, it's always that. A pasted link still works. */
   fixed?: boolean;
+  /** Inside a list that holds a few kinds of thing (Places: towns, places to eat, places to stay): just those choices. */
+  only?: Mode[];
   /** Something being added elsewhere (pasted anywhere on the page). */
   pending?: string | null;
 }) {
@@ -126,7 +129,7 @@ export function PostComposer({
   // On the feed the choices sit above the box; on My likes, underneath it.
   const modes = (
         <div className="composer-modes" role="group" aria-label="What are you adding?">
-        {MODES.map((m) => (
+        {MODES.filter((m) => !only || only.includes(m.id)).map((m) => (
           <button
             key={m.id}
             type="button"
@@ -146,7 +149,7 @@ export function PostComposer({
   return (
     <section className="composer" aria-label="Post to Liked">
       {title && <p className="composer-title">{title}</p>}
-      {title && !fixed && modes}
+      {title && (!fixed || only) && modes}
       <form
         className="paste composer-form"
         onSubmit={(e) => {
@@ -207,7 +210,7 @@ export function PostComposer({
           </div>
         )}
       </form>
-      {!title && !fixed && modes}
+      {!title && (!fixed || only) && modes}
       {note && <p className={`paste-note ${note.error ? "is-error" : ""}`}>{note.text}</p>}
       {naming && (
         <PhotoNamer

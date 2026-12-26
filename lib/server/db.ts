@@ -131,6 +131,14 @@ update likes set category = 'Dining' where category = 'Restaurants';
 update likes set also_in = replace(also_in, '"Restaurants"', '"Dining"') where also_in like '%"Restaurants"%';
 update users set category_visibility = replace(category_visibility::text, '"Restaurants"', '"Dining"')
   where category_visibility::text like '%"Restaurants"%';
+-- Stays and Dining are now sections of Places.
+update likes set category = 'Places', kind = 'Restaurant' where category = 'Dining' and (kind is null or kind = '');
+update likes set category = 'Places' where category = 'Dining';
+update likes set category = 'Places',
+  kind = case when kind ~* '(hotel|motel|b&b|bed and breakfast|guest ?house|hostel|inn|lodge|resort|villa|cabin|cottage|chalet|airbnb|apartment|flat|loft|home|house|farm ?stay|agriturismo|masseria|riad|ryokan|retreat|camp|glamping|tent|yurt|treehouse|stay)' then kind else 'Hotel' end
+  where category = 'Stays';
+update likes set also_in = replace(replace(also_in, '"Dining"', '"Places"'), '"Stays"', '"Places"')
+  where also_in ~ '"(Dining|Stays)"';
 -- Everyone follows Liked's founder (@ela).
 insert into follows (follower_id, following_id, status)
   select u.id, e.id, 'accepted' from users u join users e on e.username = 'ela' where u.id <> e.id

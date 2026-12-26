@@ -17,7 +17,7 @@ test("hotel with JSON-LD address", () => {
     ),
     new URL("https://www.the-connaught.co.uk/"),
   );
-  assert.equal(p.category, "Stays");
+  assert.equal(p.category, "Places");
   assert.equal(p.kind, "Hotel");
   assert.equal(p.location, "London, GB");
   assert.equal(p.image, "https://www.the-connaught.co.uk/img/hero.jpg");
@@ -26,7 +26,7 @@ test("hotel with JSON-LD address", () => {
 
 test("hotel with only a title finds the city", () => {
   const p = parsePage(page("<title>Hotel Il Pellicano – Porto Ercole, Tuscany</title>"), new URL("https://hotelilpellicano.com/"));
-  assert.equal(p.category, "Stays");
+  assert.equal(p.category, "Places");
   assert.equal(p.location, "Tuscany");
 });
 
@@ -103,7 +103,7 @@ test("restaurant", () => {
     page(og({ "og:title": "Brat", "og:description": "Restaurant in Shoreditch, London. Book a table." })),
     new URL("https://www.bratrestaurant.com/"),
   );
-  assert.equal(p.category, "Dining");
+  assert.equal(p.category, "Places");
   assert.equal(p.location, "London");
 });
 

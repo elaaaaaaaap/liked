@@ -96,6 +96,9 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
   const [likes, setLikes] = useState(initialLikes);
   const [view, setViewState] = useState<View>("All");
   const [section, setSection] = useState<string | null>(null);
+  // Inside Places, what the add bar searches: places to stay, places to eat and drink, or towns and spots.
+  const placeMode: "place" | "restaurant" | "hotel" | null =
+    view !== "Places" ? null : section === "Stays" ? "hotel" : section && ["Restaurants", "Cafés", "Bars"].includes(section) ? "restaurant" : "place";
   const setView = (v: View) => {
     setViewState(v);
     setSection(null);
@@ -136,7 +139,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
     let after = "";
     let total = 0;
     for (let i = 0; i < 30; i++) {
-      const res = await fetch("/api/me/nicer-photos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ after, category: view }) }).catch(() => null);
+      const res = await fetch("/api/me/nicer-photos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ after }) }).catch(() => null);
       if (!res?.ok) break;
       const out = (await res.json()) as { updated: number; next: string | null };
       total += out.updated;
@@ -145,7 +148,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
     }
     const fresh = await fetch("/api/likes", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (Array.isArray(fresh)) setLikes(fresh);
-    setNicer(total ? `${total} photo${total === 1 ? "" : "s"} fixed ✓` : view === "Places" ? "No better photos found" : "Nothing to fix");
+    setNicer(total ? `${total} photo${total === 1 ? "" : "s"} updated ✓` : "No better photos found");
   }
   const [doneFilter, setDoneFilter] = useState<"all" | "done" | "todo">("all");
   const [toast, setToast] = useState<{
@@ -492,12 +495,12 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
         : view === "Film & TV"
           ? "films"
           : view === "Places"
-          ? "places"
-          : view === "Dining"
-            ? "venues?type=restaurants&"
-            : view === "Stays"
-              ? "venues?type=hotels&"
-              : null;
+          ? placeMode === "hotel"
+            ? "venues?type=hotels&"
+            : placeMode === "restaurant"
+              ? "venues?type=restaurants&"
+              : "places"
+          : null;
     setBooks(null);
     setPlaces(null);
     if (
@@ -557,8 +560,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
     }
   }
 
-  const searchesNames =
-    view === "Places" || view === "Dining" || view === "Stays";
+  const searchesNames = view === "Places";
 
   async function addPlace(p: PlaceHit) {
     setPending(p.name);
@@ -567,9 +569,9 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
     setError(null);
     try {
       const endpoint =
-        view === "Dining"
+        placeMode === "restaurant"
           ? "/api/venues?type=restaurants"
-          : view === "Stays"
+          : placeMode === "hotel"
             ? "/api/venues?type=hotels"
             : "/api/places";
       const res = await fetch(endpoint, {
@@ -651,10 +653,11 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
         {editable && (
           <>
             <PostComposer
-              key={view}
+              key={`${view}-${placeMode ?? ""}`}
               title={null}
-              startMode={view === "Books" ? "book" : view === "Film & TV" ? "film" : view === "Places" ? "place" : view === "Dining" ? "restaurant" : view === "Stays" ? "hotel" : "link"}
+              startMode={view === "Books" ? "book" : view === "Film & TV" ? "film" : view === "Places" ? (placeMode ?? "place") : "link"}
               fixed={view !== "All" && view !== "Deleted"}
+              only={view === "Places" ? ["place", "restaurant", "hotel"] : undefined}
               pending={pending}
               onPosted={(l) => {
                 if (!l) return;
@@ -680,9 +683,9 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
           {editable && view !== "All" && view !== "Deleted" && (
             <VisibilityPicker key={view} category={view} initial={visibility?.[view] ?? DEFAULT_VISIBILITY} onChange={(v) => visibility && (visibility[view] = v)} />
           )}
-          {editable && (view === "Places" || view === "Dining" || view === "Stays") && inView.length > 0 && !selecting && (
+          {editable && view === "Places" && inView.length > 0 && !selecting && (
             <button type="button" className="text-button view-action" disabled={nicer === "working"} onClick={nicerPhotos}>
-              {nicer === "working" ? "Finding photos…" : nicer ? nicer : view === "Places" ? "Nicer photos" : "Fix photos"}
+              {nicer === "working" ? "Finding photos…" : nicer ? nicer : "Nicer photos"}
             </button>
           )}
           {editable && shown.length > 0 && (
@@ -1236,9 +1239,9 @@ function EditDialog({
             </select>
           </label>
         )}
-        {(["Places", "Dining", "Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
+        {(["Places", "Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
           // Picking a section sets the type: Perfume / Podcast / Workout / Café…, or back to the plain list.
-          const KIND: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar", Countries: "Country", "Cities & towns": "Town", Spots: "Place", Stores: "Store" };
+          const KIND: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar", Countries: "Country", "Cities & towns": "Town", Stays: "Hotel", Culture: "Museum", Nature: "Nature", Stores: "Store" };
           const current = subsectionOf(draft, c);
           return (
             <label className="field" key={c}>

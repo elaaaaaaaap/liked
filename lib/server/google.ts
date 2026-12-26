@@ -1,6 +1,6 @@
 import "server-only";
 import * as cheerio from "cheerio";
-import type { Category, LinkPreview } from "@/lib/types";
+import { isVenue, type Category, type LinkPreview } from "@/lib/types";
 import { fetchHtml, UnfurlError } from "@/lib/unfurl";
 import { photoOf } from "./placePhoto";
 
@@ -82,18 +82,26 @@ const HOTEL = /\b(hotel|resort|inn|lodge|residences?|suites|villas?|hostel|guest
 const FOOD = /\b(restaurant|ristorante|trattoria|osteria|bistro|brasserie|caf[eé]|coffee|bakery|boulangerie|bar|pub|pizzeria|taqueria|kitchen|grill|diner|izakaya|sushi|ramen|tavern|taverna|cantina|wine|eatery|canteen)\b/i;
 
 function categoryOf(osm: Osm | null, name: string, travelHotel: boolean): { category: Category; kind: string } {
-  if (travelHotel) return { category: "Stays", kind: "Hotel" };
+  if (travelHotel) return { category: "Places", kind: "Hotel" };
   const t = osm?.type ?? "";
   const c = osm?.category ?? "";
-  if (c === "tourism" && /hotel|guest_house|hostel|motel|apartment|chalet/.test(t)) return { category: "Stays", kind: t === "guest_house" ? "B&B" : "Hotel" };
+  if (c === "tourism" && /hotel|guest_house|hostel|motel|apartment|chalet/.test(t)) return { category: "Places", kind: t === "guest_house" ? "B&B" : "Hotel" };
   if (c === "amenity" && /restaurant|cafe|bar|pub|fast_food|food_court|ice_cream|biergarten/.test(t)) {
     const kind = t === "cafe" ? "Café" : t === "bar" || t === "pub" ? "Bar" : "Restaurant";
-    return { category: "Dining", kind };
+    return { category: "Places", kind };
   }
-  if (c === "shop" && /bakery|pastry|deli|coffee/.test(t)) return { category: "Dining", kind: t === "bakery" ? "Bakery" : "Café" };
-  if (HOTEL.test(name)) return { category: "Stays", kind: "Hotel" };
-  if (FOOD.test(name)) return { category: "Dining", kind: /caf[eé]|coffee/i.test(name) ? "Café" : /\bbar|pub\b/i.test(name) ? "Bar" : "Restaurant" };
-  const kind = c === "shop" ? "Shop" : c === "tourism" && t === "museum" ? "Museum" : c === "leisure" && t === "park" ? "Park" : c === "natural" && t === "beach" ? "Beach" : "Place";
+  if (c === "shop" && /bakery|pastry|deli|coffee/.test(t)) return { category: "Places", kind: t === "bakery" ? "Bakery" : "Café" };
+  if (HOTEL.test(name)) return { category: "Places", kind: "Hotel" };
+  if (FOOD.test(name)) return { category: "Places", kind: /caf[eé]|coffee/i.test(name) ? "Café" : /\bbar|pub\b/i.test(name) ? "Bar" : "Restaurant" };
+  const kind =
+    c === "shop" ? "Shop"
+    : c === "tourism" && /museum|gallery/.test(t) ? "Museum"
+    : c === "amenity" && /theatre|cinema|arts_centre|library|concert_hall/.test(t) ? "Theatre"
+    : c === "historic" || (c === "tourism" && /attraction|artwork/.test(t)) ? "Sight"
+    : c === "leisure" && /park|garden|nature_reserve/.test(t) ? "Park"
+    : c === "natural" ? (t === "beach" ? "Beach" : "Nature")
+    : c === "tourism" && t === "viewpoint" ? "Viewpoint"
+    : "Place";
   return { category: "Places", kind };
 }
 
@@ -189,7 +197,7 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
   const lon = fromLink.lon ?? (osm ? Number(osm.lon) : null);
 
   image ??= await websitePhoto(osm?.extratags?.website ?? osm?.extratags?.["contact:website"]);
-  if (!image && lat != null && lon != null) image = await photoOf(name, osm?.address?.country ?? null, lat, lon, { venue: category === "Dining" || category === "Stays", pretty: category === "Places" });
+  if (!image && lat != null && lon != null) image = await photoOf(name, osm?.address?.country ?? null, lat, lon, { venue: isVenue(kind), pretty: !isVenue(kind) });
 
   // Keep the short share link if that's what was pasted; it's the one that opens the app.
   return {

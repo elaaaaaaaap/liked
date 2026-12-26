@@ -127,7 +127,7 @@ export const POST = authed(async (user, req) => {
     images: image ? [image] : [],
     description: null,
     site: website ? new URL(website).hostname.replace(/^www\./, "") : "Google Maps",
-    category: type === "hotels" ? "Stays" : "Dining",
+    category: "Places",
     kind: typeof v.kind === "string" ? v.kind.slice(0, 40) : type === "hotels" ? "Hotel" : "Restaurant",
     brand: null,
     location: area,

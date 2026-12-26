@@ -14,8 +14,6 @@ export const CATEGORIES = [
   "Film & TV",
   "Audio",
   "Books",
-  "Stays",
-  "Dining",
   "Places",
   "Other",
 ] as const;
@@ -144,8 +142,6 @@ export const DONE_LABEL: Record<Category, { label: string; todo: string; color: 
   Wellness: { label: "Tried", todo: "To try", color: "#4d7a70" },
   Art: { label: "Seen", todo: "To see", color: "#9c3d54" },
   Audio: { label: "Listened", todo: "To listen", color: "#a06a1b" },
-  Stays: { label: "Been", todo: "To visit", color: "#a3542f" },
-  Dining: { label: "Been", todo: "To visit", color: "#a3542f" },
   Places: { label: "Been", todo: "To visit", color: "#a3542f" },
   Other: { label: "Done", todo: "To do", color: "#5f5f5f" },
 };
@@ -193,9 +189,7 @@ export function sectionsOf(category: Category | string): readonly string[] | nul
       ? FILM_SECTIONS
       : category === "Art"
         ? ART_SECTIONS
-        : category === "Dining"
-          ? DINING_SECTIONS
-          : category === "Places"
+        : category === "Places"
             ? PLACE_SECTIONS
           : category === "Beauty"
           ? BEAUTY_SECTIONS
@@ -211,15 +205,30 @@ export const ART_SECTIONS = ["Artworks", "Artists"] as const;
 export const ARTIST_TYPES = ["Artist", "Painter", "Ceramicist", "Sculptor", "Photographer", "Illustrator", "Printmaker", "Textile artist", "Muralist", "Filmmaker", "Designer"];
 export const isArtist = (kind: string | null) => !!kind && ARTIST_TYPES.some((t) => t.toLowerCase() === kind.toLowerCase());
 
-/** Places splits into countries, cities & towns, spots (beaches, parks, museums…) and stores, each ranked on its own. */
-export const PLACE_SECTIONS = ["Countries", "Cities & towns", "Spots", "Stores"] as const;
-export function placeSection(kind: string | null): (typeof PLACE_SECTIONS)[number] {
+/**
+ * Places splits into countries, cities & towns, stays, restaurants, cafés, bars, culture (museums, theatres…),
+ * nature (beaches, parks, viewpoints) and stores, each ranked on its own.
+ */
+export const PLACE_SECTIONS = ["Countries", "Cities & towns", "Stays", "Restaurants", "Cafés", "Bars", "Culture", "Nature", "Stores"] as const;
+export type PlaceSection = (typeof PLACE_SECTIONS)[number];
+export const STAY_KIND = /hotel|motel|b&b|bed and breakfast|guest ?house|hostel|inn\b|lodge|resort|villa|cabin|cottage|chalet|airbnb|apartment|flat\b|loft|home\b|house\b|farm ?stay|agriturismo|masseria|riad|ryokan|retreat|camp|glamping|tent|yurt|treehouse|stay/;
+export function placeSection(kind: string | null): PlaceSection {
   const k = (kind ?? "").toLowerCase();
+  if (!k) return "Cities & towns";
   if (/^(country|countries)$/.test(k)) return "Countries";
-  if (/city|cities|town|village|neighbou?rhood|island|region|area|state|province/.test(k)) return "Cities & towns";
-  if (/shop|store|boutique|market|concept store|bookshop|bookstore|gallery shop/.test(k)) return "Stores";
-  return "Spots";
+  if (STAY_KIND.test(k)) return "Stays";
+  if (/caf[eé]|coffee|bakery|pastry|patisserie|pâtisserie|tea ?room|tea house|juice|ice cream|gelato|dessert/.test(k)) return "Cafés";
+  if (/\bbars?\b|\bpub\b|cocktail|tavern|izakaya|speakeasy|lounge|nightclub|brewery/.test(k)) return "Bars";
+  if (/restaurant|bistro|trattoria|osteria|pizzeria|diner|eatery|brasserie|sushi|ramen|taqueria|steakhouse|food/.test(k)) return "Restaurants";
+  if (/museum|gallery|theat|opera|cinema|concert|church|cathedral|temple|mosque|palace|castle|monument|ruins|historic|library|sight|landmark|exhibition/.test(k)) return "Culture";
+  if (/beach|bay|park|lake|mountain|peak|volcano|viewpoint|waterfall|forest|island|garden|cove|cliff|river|trail|nature|reserve/.test(k)) return k === "island" || k === "islands" ? "Cities & towns" : "Nature";
+  if (/shop|store|boutique|market|concept store|bookshop|bookstore/.test(k)) return "Stores";
+  if (/city|cities|town|village|neighbou?rhood|region|area|state|province|place/.test(k)) return "Cities & towns";
+  return "Cities & towns";
 }
+
+/** Is this a restaurant, café, bar or place to stay (whose photo should come from its own website, never a name search)? */
+export const isVenue = (kind: string | null) => ["Stays", "Restaurants", "Cafés", "Bars"].includes(placeSection(kind));
 
 /** Dining splits into restaurants, cafés and bars, each ranked on its own. */
 export const DINING_SECTIONS = ["Restaurants", "Cafés", "Bars"] as const;
@@ -247,7 +256,6 @@ export function subsectionOf(l: Pick<Like, "category" | "kind">, category: Categ
   if (category === "Closet") return fashionSection(l.kind);
   if (category === "Film & TV") return isTv(l.kind) ? "TV" : "Films";
   if (category === "Art") return isArtist(l.kind) ? "Artists" : "Artworks";
-  if (category === "Dining") return diningSection(l.kind);
   if (category === "Places") return placeSection(l.kind);
   if (category === "Beauty") return isPerfume(l.kind) ? "Perfume" : "Beauty";
   if (category === "Audio") return isPodcast(l.kind) ? "Podcasts" : "Music";

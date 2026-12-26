@@ -41,7 +41,7 @@ async function airbnbRetry(link: string, p: LinkPreview): Promise<LinkPreview> {
   if (!id || !/^airbnb\b/i.test(p.title)) return p;
   for (const host of ["www.airbnb.co.uk", "www.airbnb.ie", "www.airbnb.ca"]) {
     const again = await unfurl(`https://${host}/${link.includes("/h/") ? "h" : "rooms"}/${id}`).catch(() => null);
-    if (again && !/^airbnb\b/i.test(again.title)) return { ...again, url: p.url, category: "Stays" };
+    if (again && !/^airbnb\b/i.test(again.title)) return { ...again, url: p.url, category: "Places", kind: again.kind ?? "Airbnb" };
   }
   return p;
 }
