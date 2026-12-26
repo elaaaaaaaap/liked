@@ -66,5 +66,6 @@ export async function POST(req: Request) {
     price: null,
   });
   await setPhotos(user.id, like.id, [photoId], { adopt: true });
+  if (asJson) return Response.json({ next: `/new/${like.id}`, id: like.id, photo: photoId });
   return answer(`/new/${like.id}`);
 }

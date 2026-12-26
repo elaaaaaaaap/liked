@@ -2721,3 +2721,8 @@ a.card-score:hover { background: var(--ink); color: #fff; }
   border-radius: 50%;
 }
 .photo-button:hover { color: var(--ink); background: var(--tile); }
+
+/* Naming a photo */
+.photo-namer { display: flex; flex-direction: column; gap: 14px; }
+.photo-namer-img { width: 100%; max-height: 42vh; object-fit: contain; background: var(--tile); }
+.photo-namer-cats { margin-top: 0; }

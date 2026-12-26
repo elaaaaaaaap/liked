@@ -562,3 +562,30 @@ export function categorize(s: PageSignals): Result {
   if (!moved) return { ...r, category: r.category as Category, alsoIn, kind };
   return { ...r, category: moved.category, alsoIn, kind: moved.kind(r.kind) };
 }
+
+/** Which of the sorter's own groups make up each list, best guess first. */
+const PARTS: Partial<Record<Category, Cat[]>> = {
+  Closet: ["Fashion", "Jewelry"],
+  Beauty: ["Perfume", "Beauty"],
+  Audio: ["Podcasts", "Music"],
+  Dining: ["Restaurants"],
+};
+
+/**
+ * What something is, from its name alone, once you've said which list it's in:
+ * "silver hoops" in Closet → "Earrings" (so it lands in Jewelry), "Le Labo Santal" in Beauty → "Perfume".
+ */
+export function kindFor(category: Category, name: string): string | null {
+  if (category === "Closet" && /\b(outfit|look|styling|ootd)\b/i.test(name)) return "Styling";
+  for (const c of PARTS[category] ?? [category]) {
+    for (const [label, words] of KINDS[c] ?? []) if (words.some((w) => has(name, w))) return HOME[c]?.kind(label) ?? label;
+  }
+  return null;
+}
+
+/** A best guess at the list for something named like this ("black loafers" → Closet), or null. */
+export function guessCategory(name: string): Category | null {
+  if (name.trim().length < 3) return null;
+  const r = categorize({ host: "photo.invalid", path: "/photo/item", title: name, description: null, site: null, ogType: null, ldTypes: [], breadcrumbs: [], keywords: null, ldLocation: null, person: null });
+  return r.category === "Other" ? null : r.category;
+}

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { resizeJpeg } from "@/lib/resize";
+import { PhotoNamer } from "./PhotoNamer";
 import type { Like } from "@/lib/types";
 
 export type Mode = "link" | "book" | "film" | "place" | "restaurant" | "hotel";
@@ -84,8 +84,8 @@ export function PostComposer({
   }, [text, mode]);
 
   // A photo of something: upload it, then name it and pick its category on the next page.
-  const router = useRouter();
   const photoInput = useRef<HTMLInputElement>(null);
+  const [naming, setNaming] = useState<{ id: string; photo: string } | null>(null);
   async function uploadPhoto(file: File) {
     setBusy(true);
     setNote({ text: "Uploading your photo…" });
@@ -99,10 +99,13 @@ export function PostComposer({
     const form = new FormData();
     form.append("photo", body, "photo.jpg");
     const res = await fetch("/api/upload?format=json", { method: "POST", body: form }).catch(() => null);
-    const out = (await res?.json().catch(() => ({}))) as { next?: string; error?: string };
+    const out = (await res?.json().catch(() => ({}))) as { id?: string; photo?: string; error?: string };
     if (photoInput.current) photoInput.current.value = "";
-    if (res?.ok && out.next) return router.push(out.next);
     setBusy(false);
+    if (res?.ok && out.id && out.photo) {
+      setNote(null);
+      return setNaming({ id: out.id, photo: out.photo });
+    }
     setNote({ text: out.error ?? "Couldn’t upload that photo. Try another one.", error: true });
   }
 
@@ -206,6 +209,17 @@ export function PostComposer({
       </form>
       {!title && !fixed && modes}
       {note && <p className={`paste-note ${note.error ? "is-error" : ""}`}>{note.text}</p>}
+      {naming && (
+        <PhotoNamer
+          likeId={naming.id}
+          photo={naming.photo}
+          onSaved={(l) => {
+            setNote({ text: `Added: ${l.title} ♥` });
+            onPosted(l);
+          }}
+          onClose={() => setNaming(null)}
+        />
+      )}
     </section>
   );
 }
