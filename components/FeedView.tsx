@@ -39,8 +39,9 @@ const NOUN: Record<string, [string, string]> = {
 
 function headline(p: FeedPost): string {
   const first = p.likes[0];
-  const n = p.likes.length;
-  const mixed = p.likes.some((l) => l.category !== first.category);
+  // A post shows up to 10 things, and says so: "went to 10 places", never the bigger total.
+  const n = Math.min(p.likes.length, 10);
+  const mixed = p.likes.slice(0, 10).some((l) => l.category !== first.category);
   const [one, many] = (!mixed && NOUN[first.category]) || ["thing", "things"];
   if (mixed) return p.action === "ticked" ? `ticked off ${n} things` : `liked ${n} things`;
   if (p.action === "ticked" && hasTick(first.category)) {
@@ -210,7 +211,6 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
             )}
             <span className="post-count">
               {at + 1} / {shown.length}
-              {post.likes.length > shown.length ? ` of ${post.likes.length}` : ""}
             </span>
           </>
         )}
