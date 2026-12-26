@@ -10,7 +10,7 @@ async function post(url: string, data: unknown) {
   return res?.ok ? { ok: true as const, out } : { ok: false as const, error: out?.error ?? "Something went wrong. Try again." };
 }
 
-export function SettingsForm({ username, details, emailed }: { username: string; details: ProfileDetails; emailed: boolean }) {
+export function SettingsForm({ founder, username, details, emailed }: { founder?: boolean; username: string; details: ProfileDetails; emailed: boolean }) {
   const router = useRouter();
   const [d, setD] = useState(details);
   const [profileMsg, setProfileMsg] = useState<{ text: string; error?: boolean } | null>(null);
@@ -89,6 +89,8 @@ export function SettingsForm({ username, details, emailed }: { username: string;
         {!emailed && <p className="muted">Add your email at the top of My likes, so you can reset your password if you forget it.</p>}
       </section>
 
+      {founder && <HelpSignIn />}
+
       <section className="settings-block danger-zone">
         <h2 className="prose-head">Delete your account</h2>
         <p className="auth-note">
@@ -119,5 +121,43 @@ export function SettingsForm({ username, details, emailed }: { username: string;
         </form>
       </section>
     </div>
+  );
+}
+
+/** Founder only: set a new password for someone who's locked out. */
+function HelpSignIn() {
+  const [who, setWho] = useState("");
+  const [pw, setPw] = useState("");
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  return (
+    <section className="settings-block">
+      <h2 className="prose-head">Reset someone&rsquo;s password</h2>
+      <p className="muted">For family who are locked out. Only you can see this.</p>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setMsg(null);
+          const res = await fetch("/api/admin/reset-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ who, password: pw }) }).catch(() => null);
+          const out = res ? await res.json().catch(() => ({})) : {};
+          if (res?.ok) {
+            setMsg({ text: `Done. @${out.username} can sign in with the new password now.` });
+            setPw("");
+          } else setMsg({ text: out.error ?? "That didn’t work. Try again.", error: true });
+        }}
+      >
+        <label className="field">
+          <span>Their email or username</span>
+          <input value={who} onChange={(e) => setWho(e.target.value)} autoCapitalize="none" spellCheck={false} />
+        </label>
+        <label className="field">
+          <span>New password</span>
+          <input value={pw} onChange={(e) => setPw(e.target.value)} autoCapitalize="none" autoComplete="off" spellCheck={false} />
+        </label>
+        <button className="solid-button" type="submit" disabled={!who.trim() || pw.length < 8}>
+          Set password
+        </button>
+        {msg && <p className={msg.error ? "auth-error" : "auth-note"}>{msg.text}</p>}
+      </form>
+    </section>
   );
 }

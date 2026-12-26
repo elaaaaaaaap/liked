@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { SettingsForm } from "@/components/SettingsForm";
 import { Sidebar } from "@/components/Sidebar";
-import { profileDetails } from "@/lib/server/auth";
+import { FOUNDER, profileDetails } from "@/lib/server/auth";
 import { hasEmail } from "@/lib/server/data";
 import { viewer } from "@/lib/server/viewer";
 
@@ -18,7 +18,7 @@ export default async function Settings() {
         <header className="view-head">
           <h1 className="view-title">Settings</h1>
         </header>
-        <SettingsForm username={me.username} details={details} emailed={emailed} />
+        <SettingsForm founder={me.username === FOUNDER} username={me.username} details={details} emailed={emailed} />
       </main>
     </div>
   );

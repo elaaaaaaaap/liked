@@ -222,3 +222,16 @@ export async function deleteAccount(userId: string, password: string) {
   if (!row || !(await verifyPassword(password, row.password_hash))) throw new AuthError("That password isn’t right.");
   await query("delete from users where id = $1", [userId]);
 }
+
+/** The founder helps someone back in: sets a new password on their account (found by email or username). */
+export async function founderResetPassword(byUserId: string, who: unknown, password: unknown): Promise<string> {
+  const by = await one<{ username: string }>("select username from users where id = $1", [byUserId]);
+  if (by?.username !== FOUNDER) throw new AuthError("Only Liked's founder can do this.");
+  const key = String(who ?? "").trim().toLowerCase().replace(/^@/, "");
+  if (typeof password !== "string" || password.length < 8) throw new AuthError("Use at least 8 characters for the password.");
+  const user = await one<{ id: string; username: string; email: string | null }>("select id, username, email from users where lower(email) = $1 or username = $1", [key]);
+  if (!user) throw new AuthError("No account with that email or username.");
+  await query("update users set password_hash = $2 where id = $1", [user.id, await hashPassword(password)]);
+  await query("delete from login_failures where account = any(string_to_array($1, ','))", [[user.username, (user.email ?? "").toLowerCase(), key].join(",")]).catch(() => null);
+  return user.username;
+}
