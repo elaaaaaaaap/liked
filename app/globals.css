@@ -2797,3 +2797,5 @@ html { touch-action: manipulation; }
 .ins-hero-n, .ins-tile-n { font-variant-numeric: lining-nums tabular-nums; font-family: var(--sans); font-weight: 300; }
 .card-badge ~ .card-hidden { bottom: 44px; }
 .card-badge ~ .card-hidden ~ .ig-mark { bottom: 72px; }
+.search-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 20px; }
+.search-bar .search-count { margin: 0; }

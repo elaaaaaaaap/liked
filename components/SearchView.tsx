@@ -74,6 +74,16 @@ export function SearchView({ savedUrls }: { savedUrls: string[] }) {
 
   const people = results ? new Set(results.map((r) => r.user.username)).size : 0;
 
+  // Best match (when you've typed something), newest first, or highest score first (unranked things after, newest first).
+  const [sort, setSort] = useState<"match" | "recent" | "ranked">("match");
+  const order = sort === "match" && !q.trim() ? "recent" : sort;
+  const sorted =
+    !results || order === "match"
+      ? results
+      : [...results].sort((a, b) =>
+          order === "ranked" ? (b.rank?.score ?? -1) - (a.rank?.score ?? -1) || b.like.addedAt - a.like.addedAt : b.like.addedAt - a.like.addedAt,
+        );
+
   return (
     <div className="search-page">
       <h1 className="view-title">Discover</h1>
@@ -102,11 +112,18 @@ export function SearchView({ savedUrls }: { savedUrls: string[] }) {
         <p className="search-hint">Nothing yet from the people you follow.</p>
       ) : (
         <>
-          <p className="search-count">
-            {results.length === 200 ? "200+" : results.length} {results.length === 1 ? "thing" : "things"} from {people} {people === 1 ? "person" : "people"}
-          </p>
+          <div className="search-bar">
+            <p className="search-count">
+              {results.length === 200 ? "200+" : results.length} {results.length === 1 ? "thing" : "things"} from {people} {people === 1 ? "person" : "people"}
+            </p>
+            <select className="sort" value={order} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort">
+              {q.trim() && <option value="match">Best match</option>}
+              <option value="recent">Most recent</option>
+              <option value="ranked">Highest ranked</option>
+            </select>
+          </div>
           <div className="grid">
-            {results.map(({ like, user, rank }) => (
+            {sorted!.map(({ like, user, rank }) => (
               <div key={like.id} className="search-result">
                 <Link className="search-owner" href={`/${user.username}`}>
                   {user.name}
