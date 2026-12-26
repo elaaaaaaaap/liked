@@ -99,6 +99,11 @@ create table if not exists follows (
   primary key (follower_id, following_id)
 );
 create index if not exists follows_following on follows (following_id, status);
+alter table users add column if not exists welcome_pending boolean not null default false;
+-- Everyone follows Liked's founder (@ela).
+insert into follows (follower_id, following_id, status)
+  select u.id, e.id, 'accepted' from users u join users e on e.username = 'ela' where u.id <> e.id
+  on conflict (follower_id, following_id) do nothing;
 `;
 
 const globalForDb = globalThis as unknown as { likedDb?: Promise<Runner> };
