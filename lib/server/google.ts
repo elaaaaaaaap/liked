@@ -243,6 +243,10 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
   } catch {
     return null;
   }
+  // Short share links (maps.app.goo.gl) answer servers with Firebase's "open in the app" page, which has no address.
+  // Asked plainly, they redirect to the real place (name, address and coordinates).
+  const shared = start;
+  if (!pageHtml && /^(maps\.app\.goo\.gl|goo\.gl)$/.test(start.hostname)) start = await resolveShortLink(start);
   let html = pageHtml ?? "";
   let finalUrl = start;
   if (!pageHtml) {
@@ -259,10 +263,6 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
   if (/\/placelists?\b|\/lists?\//.test(finalUrl.pathname) || /shared places list|saved places|\blist\s*·/i.test(pageTitle))
     throw new UnfurlError("That’s a Google Maps list, not one place. Open the list and share each place from it instead.");
   const fromLink = fromUrl(finalUrl);
-  console.info("[googlePlace-html]", html.replace(/\s+/g, " ").slice(0, 600));
-  console.info("[googlePlace-tail]", html.replace(/\s+/g, " ").slice(-400));
-  console.info("[googlePlace-links]", JSON.stringify([...new Set((html.replace(/\\u003d/gi, "=").replace(/\\u0026/gi, "&").replace(/\\\//g, "/").match(/https?:\/\/(?:www\.)?google\.[a-z.]+\/maps[^"'\s<>\\]{0,300}/g) ?? []))].slice(0, 6)));
-  console.info("[googlePlace]", JSON.stringify({ start: start.hostname + start.pathname, final: finalUrl.hostname + finalUrl.pathname.slice(0, 80), q: finalUrl.searchParams.get("q")?.slice(0, 120) ?? null, htmlLen: html.length, title: $("title").first().text().slice(0, 80), og: $('meta[property="og:title"]').attr("content")?.slice(0, 80) ?? null, fromLink }));
   const travelHotel = /\/travel\/hotels\b/.test(finalUrl.pathname) || /\/travel\/hotels\b/.test(start.pathname);
 
   let name =
@@ -295,7 +295,7 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
 
   // Keep the short share link if that's what was pasted; it's the one that opens the app.
   return {
-    url: start.href,
+    url: shared.href,
     title: name.slice(0, 300),
     image,
     images: image ? [image] : [],
@@ -332,4 +332,17 @@ export async function venueWebsitePhoto(title: string, town: string | null): Pro
   const { name, address } = splitNameAddress(title.replace(/[’‘]/g, "'"));
   const osm = await findPlace(name, address ?? town, null, null);
   return websitePhoto(osm?.extratags?.website ?? osm?.extratags?.["contact:website"]);
+}
+
+/** Follows a short Maps link's redirects without looking like a browser (which gets an app interstitial instead). */
+async function resolveShortLink(link: URL): Promise<URL> {
+  let url = link;
+  for (let hop = 0; hop < 5; hop++) {
+    const res = await fetch(url, { redirect: "manual", headers: { "User-Agent": "curl/8.7.1", Accept: "*/*" }, signal: AbortSignal.timeout(7000) }).catch(() => null);
+    const next = res && res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (!next) break;
+    url = new URL(next, url);
+    if (/google\.[a-z.]+$/.test(url.hostname) && /\/maps/.test(url.pathname)) break;
+  }
+  return url;
 }
