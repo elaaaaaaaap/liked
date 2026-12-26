@@ -223,6 +223,11 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
             <span className="card-score post-score">{current.score.toFixed(1)}</span>
           ))}
         {isInstagram(current.url) && <InstagramMark />}
+        {current.doneAt && hasTick(current.category) && (
+          <span className="post-done" style={{ background: DONE_LABEL[current.category]?.color }}>
+            ✓ {DONE_LABEL[current.category]?.label}
+          </span>
+        )}
       </div>
 
       <div className="post-body">

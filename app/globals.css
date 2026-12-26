@@ -2694,3 +2694,17 @@ a.card-score:hover { background: var(--ink); color: #fff; }
 @media (max-width: 760px) {
   .head-compact .profile-handle-compact { display: block; margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 }
+
+/* Own / Been / Seen on a feed post */
+.post-done {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 12px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
