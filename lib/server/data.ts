@@ -1,4 +1,5 @@
 import "server-only";
+import { variants } from "@/lib/searchWords";
 import { uncropped } from "@/lib/imageUrl";
 import type { FeedPost } from "@/lib/feed";
 import { DEFAULT_VISIBILITY, rankGroup, rankedIn, scoreAt, type Visibility } from "@/lib/types";
@@ -650,14 +651,17 @@ export async function searchFollowing(viewerId: string, q: string, category?: st
   if (!words.length && !category) return [];
   const params: unknown[] = [viewerId];
   const conds: string[] = [];
+  const scores: string[] = [];
+  const field = (col: string, n: number) => `lower(coalesce(${col},'')) like any($${n}::text[])`;
   for (const w of words) {
-    params.push(`%${w}%`);
+    params.push(variants(w).map((v) => `%${v}%`));
     const n = params.length;
+    // Every word has to match somewhere…
     conds.push(
-      `(lower(coalesce(l.title,'')) like $${n} or lower(coalesce(l.brand,'')) like $${n} or lower(coalesce(l.location,'')) like $${n}
-        or lower(coalesce(l.kind,'')) like $${n} or lower(coalesce(l.site,'')) like $${n} or lower(coalesce(l.description,'')) like $${n}
-        or lower(coalesce(l.note,'')) like $${n} or lower(l.category) like $${n})`,
+      `(${["l.title", "l.brand", "l.location", "l.kind", "l.site", "l.description", "l.note", "l.category", "l.url"].map((c) => field(c, n)).join(" or ")})`,
     );
+    // …and the better the place it matches, the higher it comes.
+    scores.push(`(case when ${field("l.title", n)} then 6 when ${field("l.kind", n)} or ${field("l.brand", n)} or ${field("l.location", n)} then 4 when ${field("l.url", n)} then 3 else 1 end)`);
   }
   if (category) {
     params.push(category);
@@ -669,8 +673,8 @@ export async function searchFollowing(viewerId: string, q: string, category?: st
      where l.deleted_at is null and not l.hidden and l.user_id <> $1
        and l.user_id in (select following_id from follows where follower_id = $1 and status = 'accepted')
        and ${conds.join(" and ")}
-     order by l.created_at desc
-     limit 400`,
+     order by ${scores.length ? scores.join(" + ") + " desc," : ""} l.created_at desc
+     limit 600`,
     params as never[],
   );
   const vis = new Map<string, { v: Record<string, Visibility>; family: boolean }>();

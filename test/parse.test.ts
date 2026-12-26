@@ -145,3 +145,11 @@ test("pages that never name the thing are still sorted by their clues", async ()
   const food = categorize({ ...base, host: "beku.com", path: "/", title: "Beku", description: "We are a plant based frozen dessert company.", site: "Beku" });
   assert.equal(food.category, "Pantry");
 });
+
+test("search finds other forms of a word", async () => {
+  const { variants } = await import("../lib/searchWords");
+  assert.deepEqual(variants("boots"), ["boot", "bootie", "bottine"]);
+  assert.ok(variants("shoes").includes("boot"));
+  assert.ok(!variants("boots").includes("sneaker"));
+  assert.deepEqual(variants("la"), ["los angeles"]);
+});
