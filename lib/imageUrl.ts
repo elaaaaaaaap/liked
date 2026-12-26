@@ -15,6 +15,14 @@ export function uncropped(src: string | null | undefined): string | null {
       u.pathname = u.pathname.replace(/_(\d+x\d*|\d*x\d+)(_crop_[a-z]+)?(@\dx)?(?=\.[a-z]+$)/i, "");
       return u.href;
     }
+    // Spotify codes the size into the address: ask for its 640px picture, not a 64px thumbnail.
+    if (/(^|\.)(scdn\.co|spotifycdn\.com)$/.test(u.hostname))
+      return src
+        .replace(/(ab676563[0-9a-f]{4})(f68d|5f1f)/, "$1ba8a")
+        .replace(/(ab67616d[0-9a-f]{4})(4851|1e02)/, "$1b273")
+        .replace(/(ab676161[0-9a-f]{4})(f178|5174)/, "$1e5eb");
+    // Pinterest's 236/474/564px pictures also come at 736px.
+    if (u.hostname === "i.pinimg.com") return src.replace(/\/(236x|474x|564x)\//, "/736x/");
     return src;
   } catch {
     return src;
