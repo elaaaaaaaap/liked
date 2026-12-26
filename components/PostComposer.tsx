@@ -41,12 +41,15 @@ export function PostComposer({
   onPosted,
   title = "Post to Liked",
   startMode = "link",
+  fixed = false,
   pending,
 }: {
   onPosted: (like?: Like) => void;
   /** Heading above the box; null for none (on My likes). */
   title?: string | null;
   startMode?: Mode;
+  /** Inside a list (Places, Books…): no choice of what to add, it's always that. A pasted link still works. */
+  fixed?: boolean;
   /** Something being added elsewhere (pasted anywhere on the page). */
   pending?: string | null;
 }) {
@@ -115,14 +118,14 @@ export function PostComposer({
   return (
     <section className="composer" aria-label="Post to Liked">
       {title && <p className="composer-title">{title}</p>}
-      {title && modes}
+      {title && !fixed && modes}
       <form
         className="paste composer-form"
         onSubmit={(e) => {
           e.preventDefault();
           const q = text.trim();
           if (!q || busy) return;
-          if (mode === "link") return post("/api/likes", { url: q });
+          if (mode === "link" || /^https?:\/\/\S+$/i.test(q)) return post("/api/likes", { url: q });
           if (hits?.[0]) return post(SEARCH[mode], hits[0]);
         }}
       >
@@ -168,7 +171,7 @@ export function PostComposer({
           </div>
         )}
       </form>
-      {!title && modes}
+      {!title && !fixed && modes}
       {note && <p className={`paste-note ${note.error ? "is-error" : ""}`}>{note.text}</p>}
     </section>
   );

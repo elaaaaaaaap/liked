@@ -689,3 +689,29 @@ export async function searchFollowing(viewerId: string, q: string, category?: st
   }
   return out;
 }
+
+/**
+ * Nicer photos for places already saved: replaces Wikipedia/Commons pictures (never your own photos
+ * or a shop's or Google's) with a well-rated Commons photo, a few at a time. `after` continues a pass.
+ */
+export async function nicerPlacePhotos(userId: string, after = ""): Promise<{ updated: number; next: string | null }> {
+  const { prettyPhotoOf } = await import("./placePhoto");
+  const rows = await query<{ id: string; title: string; location: string | null; image: string | null }>(
+    `select id, title, location, image from likes
+     where user_id = $1 and category = 'Places' and deleted_at is null and id > $2
+       and (own_photos is null or own_photos = '' or own_photos = '[]')
+       and (image is null or image like '%upload.wikimedia.org%')
+     order by id limit 6`,
+    [userId, after],
+  );
+  let updated = 0;
+  for (const r of rows) {
+    const country = r.location?.split(",").pop()?.trim() || null;
+    const src = await prettyPhotoOf(r.title.split(",")[0].trim(), country);
+    if (src && src !== r.image) {
+      await query("update likes set image = $2, images = $3 where id = $1 and user_id = $4", [r.id, src, JSON.stringify([src]), userId]);
+      updated++;
+    }
+  }
+  return { updated, next: rows.length === 6 ? rows[rows.length - 1].id : null };
+}

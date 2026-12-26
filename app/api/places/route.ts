@@ -186,7 +186,7 @@ export const POST = authed(async (user, req) => {
   const area = typeof p.area === "string" ? p.area.slice(0, 200) : null;
   const country = typeof p.country === "string" ? p.country.slice(0, 100) : null;
   const kind = typeof p.kind === "string" ? p.kind.slice(0, 40) : "Place";
-  const image = await photoOf(name, country, lat, lon);
+  const image = await photoOf(name, country, lat, lon, { pretty: true });
   const like = await addLike(user.id, {
     url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, area].filter(Boolean).join(", "))}`,
     title: name,

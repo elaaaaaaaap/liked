@@ -2,8 +2,61 @@ import "server-only";
 
 const UA = { "User-Agent": "Liked (liked-two.vercel.app)" };
 
-/** A photo of the place: the lead photo of its Wikipedia article, else a photo from Wikimedia Commons. */
-export async function photoOf(name: string, country: string | null, lat: number, lon: number): Promise<string | null> {
+const QUALITY = {
+  "Category:Featured pictures on Wikimedia Commons": 12,
+  "Category:Quality images": 8,
+  "Category:Valued images sorted by promotion date": 4,
+};
+const UGLY = /map|flag|coat[_ ]of[_ ]arms|logo|locator|wappen|plan|diagram|stamp|sign|plaque|interior|inside|museum|statue|bust|grave|tomb|document|poster|ticket|bus|train|car[_ .-]|tram|ship|boat[_ ]|aircraft|portrait|insect|bird|flower|night[_ ]?sky|screenshot|svg/i;
+const PRETTY = /view|panorama|beach|coast|sunset|sunrise|skyline|harbou?r|bay|landscape|aerial|from[_ ]above|cliff|lake|mountain|old[_ ]town|village|island|waterfall|bridge|street/i;
+
+/**
+ * A good-looking photo of a town, city, island or spot: the best of Wikimedia Commons'
+ * Featured and Quality pictures for that name (wide landscape shots, no maps, flags or museum objects).
+ * Null when Commons has no well-rated photo of it.
+ */
+export async function prettyPhotoOf(name: string, country: string | null): Promise<string | null> {
+  try {
+    // The name alone: file names rarely include the country.
+    void country;
+    const q = `"${name.replace(/"/g, "")}" filetype:bitmap`;
+    const data = await fetch(
+      `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch=${encodeURIComponent(q)}` +
+        `&prop=imageinfo|categories&iiprop=url|size&iiurlwidth=1400&cllimit=max&clcategories=${encodeURIComponent(Object.keys(QUALITY).join("|"))}`,
+      { headers: UA, signal: AbortSignal.timeout(7000) },
+    ).then((r) => r.json());
+    const files = Object.values(
+      (data?.query?.pages ?? {}) as Record<string, { title: string; index: number; categories?: { title: string }[]; imageinfo?: { thumburl?: string; width?: number; height?: number }[] }>,
+    );
+    const plain = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const want = plain(name).split(/[\s,]+/)[0];
+    let best: { src: string; score: number } | null = null;
+    for (const f of files) {
+      const info = f.imageinfo?.[0];
+      if (!info?.thumburl || !info.width || !info.height) continue;
+      if (UGLY.test(f.title)) continue;
+      const rated = Math.max(0, ...(f.categories ?? []).map((c) => QUALITY[c.title as keyof typeof QUALITY] ?? 0));
+      if (!rated) continue; // only photos people on Commons have rated as good
+      const ratio = info.width / info.height;
+      let score = rated - f.index / 10;
+      score += ratio >= 1.25 && ratio <= 2.4 ? 4 : ratio < 1 ? -4 : 0;
+      if (PRETTY.test(f.title)) score += 3;
+      if (plain(f.title).includes(want)) score += 2;
+      if (info.width >= 2500) score += 1;
+      if (!best || score > best.score) best = { src: info.thumburl, score };
+    }
+    return best?.src ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** A photo of the place: a well-rated Commons photo when asked for, else the lead photo of its Wikipedia article, else any Commons photo. */
+export async function photoOf(name: string, country: string | null, lat: number, lon: number, opts: { pretty?: boolean } = {}): Promise<string | null> {
+  if (opts.pretty) {
+    const pretty = await prettyPhotoOf(name, country);
+    if (pretty) return pretty;
+  }
   const isPhoto = (u: unknown): u is string => typeof u === "string" && /\.(jpe?g|png|webp)$/i.test(u.split("?")[0]) && !/map|flag|coat_of_arms|logo|locator|wappen/i.test(u);
   try {
     // Articles near the spot, best match by name first.
