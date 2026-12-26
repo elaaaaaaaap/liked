@@ -16,6 +16,8 @@ export interface Viewer {
   avatarV?: number | null;
   /** Their photo-only posts are shared like anything else (most people's stay private until they add a link). */
   photosPublic?: boolean;
+  /** Liked's founder (sees Insights). */
+  founder?: boolean;
 }
 
 export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?: ReactNode }) {
@@ -61,6 +63,11 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
               <span>Search for</span>
             </Link>
             <div className="nav-gap" />
+            {viewer.founder && (
+              <Link className="nav-item is-minor" href="/insights">
+                <span>Insights</span>
+              </Link>
+            )}
             <Link className="nav-item is-minor" href="/notifications">
               <span>Notifications</span>
               {badges.notifications > 0 && <span className="nav-badge">{badges.notifications}</span>}

@@ -59,7 +59,7 @@ const DOMAINS: Partial<Record<Exclude<Cat, "Other">, string[]>> = {
   Perfume: ["fragrantica.com", "byredo.com", "diptyqueparis.com", "lelabofragrances.com", "jomalone.com", "jomalone.co.uk", "creedfragrances.com", "creedboutique.com", "parfums-de-marly.com", "bykilian.com", "fredericmalle.com", "franciskurkdjian.com", "essentialparfums.com", "maisonmargiela-fragrances.com", "penhaligons.com", "floraperfumes.com", "ormondejayne.com", "perfumesociety.org", "basenotes.com", "theperfumeshop.com", "xerjoff.com", "initio-parfums.com", "phlur.com", "dsandDurga.com", "dsanddurga.com", "goldfieldandbanks.com", "abelodor.com", "glossierfragrance.com", "escentric.com"],
   Jewelry: ["tiffany.com", "tiffany.co.uk", "cartier.com", "vancleefarpels.com", "bulgari.com", "mejuri.com", "monicavinader.com", "catbirdnyc.com", "missoma.com", "astleyclarke.com", "pandora.net", "swarovski.com", "messika.com", "chopard.com", "graff.com", "sophiebuhai.com", "anitako.com", "jennifermeyer.com", "aurate.com", "ana-luisa.com", "laurenrubinski.com", "boodles.com", "davidyurman.com", "alighieri.co.uk", "completedworks.com", "rolex.com", "omegawatches.com"],
   Fashion: ["net-a-porter.com", "mytheresa.com", "farfetch.com", "ssense.com", "matchesfashion.com", "matches.com", "zara.com", "hm.com", "cos.com", "arket.com", "mango.com", "thereformation.com", "everlane.com", "toteme-studio.com", "theory.com", "aritzia.com", "revolve.com", "fwrd.com", "shopbop.com", "nordstrom.com", "saksfifthavenue.com", "bergdorfgoodman.com", "selfridges.com", "harveynichols.com", "uniqlo.com", "nike.com", "adidas.com", "adidas.co.uk", "newbalance.com", "newbalance.co.uk", "gucci.com", "prada.com", "miumiu.com", "louisvuitton.com", "hermes.com", "celine.com", "bottegaveneta.com", "ysl.com", "loewe.com", "khaite.com", "jacquemus.com", "ganni.com", "sezane.com", "rouje.com", "shopdoen.com", "lululemon.com", "aloyoga.com", "skims.com", "vinted.com", "vinted.co.uk", "depop.com", "therealreal.com", "vestiairecollective.com", "poshmark.com", "asos.com", "zalando.co.uk", "endclothing.com", "mrporter.com", "theoutnet.com", "jcrew.com", "madewell.com", "stories.com", "massimodutti.com", "reiss.com", "allsaints.com", "acnestudios.com", "thefrankieshop.com", "agolde.com", "levi.com", "converse.com", "vans.com", "drmartens.com", "manoloblahnik.com", "jimmychoo.com", "aquazzura.com", "gianvitorossi.com", "therow.com", "staud.clothing", "faithfullthebrand.com", "realisationpar.com", "maje.com", "sandro-paris.com", "balenciaga.com", "valentino.com", "versace.com", "fendi.com", "dior.com", "chanel.com", "burberry.com", "ralphlauren.com", "polene-paris.com", "aspinaloflondon.com", "freepeople.com", "urbanoutfitters.com", "hollandcooper.com", "boden.com", "jigsaw-online.com", "me-and-em.com", "whistles.com", "kitri.co"],
-  Home: ["ikea.com", "westelm.com", "westelm.co.uk", "potterybarn.com", "cb2.com", "crateandbarrel.com", "rh.com", "conranshop.co.uk", "hay.com", "hay.dk", "fermliving.com", "audocph.com", "muuto.com", "vitra.com", "soho-home.com", "sohohome.com", "loafsofa.com", "loaf.com", "habitat.co.uk", "johnlewis.com", "zarahome.com", "hm.com/home", "hayneedle.com", "jonathanadler.com", "anthropologie.com", "heals.com", "made.com", "maisonsdumonde.com", "skandium.com", "matilda-goad.com", "matildagoad.com", "lagervelt.com", "astier-de-villatte.com"],
+  Home: ["ikea.com", "breville.com", "smeg.com", "kitchenaid.com", "delonghi.com", "nespresso.com", "westelm.com", "westelm.co.uk", "potterybarn.com", "cb2.com", "crateandbarrel.com", "rh.com", "conranshop.co.uk", "hay.com", "hay.dk", "fermliving.com", "audocph.com", "muuto.com", "vitra.com", "soho-home.com", "sohohome.com", "loafsofa.com", "loaf.com", "habitat.co.uk", "johnlewis.com", "zarahome.com", "hm.com/home", "hayneedle.com", "jonathanadler.com", "anthropologie.com", "heals.com", "made.com", "maisonsdumonde.com", "skandium.com", "matilda-goad.com", "matildagoad.com", "lagervelt.com", "astier-de-villatte.com"],
 };
 
 const LD_TYPES: Record<string, Cat> = {
@@ -182,6 +182,7 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Anklet", ["anklet"]],
   ],
   Home: [
+    ["Appliance", ["espresso machine", "coffee machine", "coffee maker", "blender", "toaster", "kettle", "grinder", "air fryer", "stand mixer", "juicer", "appliance", "vacuum", "dishwasher", "microwave"]],
     ["Candle", ["candle"]],
     ["Sofa", ["sofa", "couch", "sectional", "loveseat"]],
     ["Chair", ["chair", "armchair", "stool", "bench"]],
@@ -216,6 +217,7 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Podcast", ["podcast", "show"]],
   ],
   Wellness: [
+    ["Salon", ["hairdresser", "hairdressers", "hairdressing", "hair salon", "salon", "barber", "barbers", "barbershop", "nail salon", "manicure", "pedicure", "blow dry", "blowout", "brow bar", "lash bar", "waxing", "beauty salon"]],
     ["Workout", ["workout", "work out", "exercise", "hiit", "full body", "abs", "glutes", "pilates workout", "yoga flow", "home workout", "strength training", "stretching routine", "stretch routine", "cardio", "mobility"]],
     ["Supplement", ["supplement", "vitamin", "magnesium", "collagen", "probiotic", "adaptogen", "capsules", "greens powder", "electrolytes"]],
     ["Tea", ["herbal tea", "tea", "tisane", "infusion"]],
@@ -263,10 +265,12 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Hotel", ["hotel", "suites", "inn", "lodge", "stay"]],
   ],
   Restaurants: [
-    ["Café", ["café", "cafe", "coffee"]],
+    // "Restaurant & Wine Bar" is a restaurant; "Café & bakery" a café.
+    ["Restaurant", ["restaurant", "bistro", "brasserie", "trattoria", "osteria", "eatery", "tasting menu"]],
+    ["Café", ["café", "cafe", "coffee shop", "coffee house", "coffee"]],
     ["Bakery", ["bakery", "boulangerie", "patisserie", "pâtisserie"]],
     ["Bar", ["cocktail bar", "wine bar", "bar", "pub"]],
-    ["Restaurant", ["restaurant", "bistro", "brasserie", "trattoria", "osteria", "dining", "kitchen", "eatery", "tasting menu"]],
+    ["Restaurant", ["dining", "kitchen"]],
   ],
   Places: [
     ["Museum", ["museum"]],
@@ -274,7 +278,6 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Beach", ["beach"]],
     ["Park", ["park", "garden", "gardens"]],
     ["Shop", ["shop", "store", "boutique"]],
-    ["Spa", ["spa", "bathhouse", "hammam"]],
   ],
 };
 
@@ -420,6 +423,19 @@ function score(s: PageSignals): RawResult {
   // Perfume pages mention "notes" and beauty words; a clear fragrance word should win.
   if (/\beau de (parfum|toilette)\b|\bparfum\b|\bfragrance\b|\bperfume\b/i.test(title)) add("Perfume", 6);
 
+  // A place you go to be looked after: hairdressers, barbers, nail salons, spas (not a product sold "for salons").
+  // A hotel's page (even one with a spa, a restaurant or a vineyard): rooms, suites, stays.
+  const hotelish = !isProduct && /\b(hotel|resort|rooms and suites|guest rooms|our rooms|book a room|suites|book your stay|your stay|stay with us|bungalows|villas|guest ?house|boutique hotel|accommodation|retreat|surf camp|manor house|country house)\b/i.test(`${title} \n ${desc}`);
+  if (hotelish) add("Stays", 10);
+  if (!isProduct && !hotelish && /\b(hairdressers?|hairdressing|hair salon|salon|barbers?|barbershop|nail salon|manicures?|pedicures?|blow ?dry|spa|bathhouse|hammam|massage)\b/i.test(`${title} \n ${s.site ?? ""} \n ${desc}`)) add("Wellness", 12);
+  // A coffee shop's own page, not a bag of coffee.
+  if (!isProduct && /\b(coffee shop|coffee house|café|cafe|espresso bar)\b/i.test(`${title} \n ${desc}`)) add("Restaurants", 8);
+  // A museum's page.
+  if (!isProduct && /\bmuseum\b/i.test(`${title} \n ${desc}`)) add("Places", 10);
+
+  // A machine for the kitchen is a home thing, even when its name says "espresso" or "coffee".
+  if (/\b(machine|maker|blender|toaster|kettle|grinder|air fryer|mixer|juicer|appliance|frother)\b/i.test(title)) add("Home", 10);
+
   // A workout video on YouTube, TikTok or Instagram.
   if (/(^|\.)(youtube\.com|youtu\.be|tiktok\.com|instagram\.com)$/.test(host) && /\b(workout|work out|exercise|hiit|pilates|yoga flow|full[- ]body|abs|glutes|cardio|stretch(ing)?|mobility|strength training|reps|sets)\b/i.test(`${title} \n ${desc}`)) {
     add("Wellness", 14);
@@ -538,13 +554,16 @@ export function cleanSite(site: string | null): string | null {
     .replace(/\s*[|–—-]\s*(the\s+)?official\s+(web)?site.*$/i, "")
     .replace(/\s*[|–—-]?\s*official\s+(online\s+)?(store|shop|boutique|site|website)\b.*$/i, "")
     .replace(/\s*[|–—-]\s*(shop|store)\s+online.*$/i, "")
+    .trim()
+    // "Carlucci Hairdressing | Women & Mens Hairdresser in Richmond": the name before the tagline.
+    .split(/\s+[|–—]\s+/)[0]
     .trim();
   return out || site;
 }
 
 /** Where each scored kind of thing lives: clothes, jewelry and styling in Closet, perfume in Beauty, podcasts and music in Audio. */
 const HOME: Partial<Record<Cat, { category: Category; kind: (k: string | null) => string | null }>> = {
-  Restaurants: { category: "Places", kind: (k) => k ?? "Restaurant" },
+  Restaurants: { category: "Dining", kind: (k) => k ?? "Restaurant" },
   Stays: { category: "Places", kind: (k) => k ?? "Hotel" },
   Fashion: { category: "Closet", kind: (k) => k },
   Jewelry: { category: "Closet", kind: (k) => k ?? "Jewelry" },
@@ -570,7 +589,8 @@ const PARTS: Partial<Record<Category, Cat[]>> = {
   Closet: ["Fashion", "Jewelry"],
   Beauty: ["Perfume", "Beauty"],
   Audio: ["Podcasts", "Music"],
-  Places: ["Places", "Restaurants", "Stays"],
+  Places: ["Places", "Stays"],
+  Dining: ["Restaurants"],
 };
 
 /**

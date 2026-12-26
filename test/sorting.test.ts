@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { categorize } from "../lib/categorize";
+import { subsectionOf } from "../lib/types";
+
+const base = { ogType: null, ldTypes: [] as string[], breadcrumbs: [] as string[], keywords: null, ldLocation: null, person: null };
+
+// Everyday things family members save: [host, path, title, description, site, expected list, expected section or null]
+const CASES: [string, string, string, string | null, string | null, string, string | null][] = [
+  ["carluccihairdressing.co.uk", "/", "Carlucci Hairdressing, Women and Men, Richmond", "Carlucci hairdressing is one of Richmond upon Thames top unisex hairdressers. Affordable hair treatments such as highlights, Wella & Organic.", "Carlucci Hairdressing | Women & Mens Hairdresser in Richmond, London", "Wellness", "Salons & spas"],
+  ["blueandcobarbers.com", "/", "Blue & Co Barbers", "Traditional barbershop in Soho. Cuts, fades and hot towel shaves.", "Blue & Co Barbers", "Wellness", "Salons & spas"],
+  ["nailsinc.london", "/salon", "Nail salon in Notting Hill", "Gel manicures and pedicures.", null, "Wellness", "Salons & spas"],
+  ["thebathhouse.com", "/", "The Bathhouse", "Sauna, cold plunge and massage in Brooklyn.", null, "Wellness", "Salons & spas"],
+  ["youtube.com", "/watch", "20 Min Full Body Pilates Workout", null, "YouTube", "Wellness", "Workouts"],
+  ["amazon.com", "/dp/B00", "Breville BES870XL Barista Express Espresso Machine", null, "Amazon", "Home", null],
+  ["drinkcraft.com", "/products/instant", "Craft Instant Espresso", "Instant coffee, small batch.", null, "Pantry", null],
+  ["fritolay.com", "/cheetos-puffs", "Cheetos Puffs", "Cheesy snack.", null, "Pantry", null],
+  ["nobelrot.co.uk", "/mayfair", "Noble Rot Mayfair — Restaurant & Wine Bar", "Book a table. Our menu changes daily.", "Noble Rot", "Dining", "Restaurants"],
+  ["compositioncoffee.com", "/", "Composition Coffee", "Specialty coffee shop and café in West Palm Beach.", null, "Dining", "Cafés"],
+  ["ecodelmare.it", "/en/", "Eco del Mare", "Beach, restaurant and rooms. Book your stay at our boutique hotel.", null, "Places", "Stays"],
+  ["hotelilpellicano.com", "/", "Hotel Il Pellicano", "Rooms and suites on the Tuscan coast.", null, "Places", "Stays"],
+  ["mejuri.com", "/shop/products/dome-ring", "Dôme Ring | Mejuri", null, "Mejuri", "Closet", "Jewelry"],
+  ["toteme-studio.com", "/products/scarf-jacket", "Scarf jacket black", null, "TOTEME", "Closet", "Coats & jackets"],
+  ["byredo.com", "/gypsy-water-eau-de-parfum-100ml", "Gypsy Water Eau de Parfum 100ml", null, "Byredo", "Beauty", "Perfume"],
+  ["theordinary.com", "/niacinamide", "Niacinamide 10% + Zinc 1% serum", null, "The Ordinary", "Beauty", "Beauty"],
+  ["podcasts.apple.com", "/us/podcast/x/id1", "The Diary of a CEO", null, null, "Audio", "Podcasts"],
+  ["open.spotify.com", "/playlist/abc", "sunday morning", "Playlist · Ela · 40 items", "Spotify", "Audio", "Music"],
+  ["pinterest.com", "/pin/123", "Autumn outfit", null, "Pinterest", "Closet", "Styling"],
+  ["goodreads.com", "/book/show/1", "Tomorrow, and Tomorrow, and Tomorrow by Gabrielle Zevin", null, "Goodreads", "Books", null],
+  ["vitra.com", "/eames-lounge-chair", "Eames Lounge Chair", "Iconic armchair.", "Vitra", "Home", null],
+  ["equinox.com", "/clubs/london", "Equinox Kensington gym", "Luxury gym and fitness club.", null, "Wellness", null],
+  ["tate.org.uk", "/visit/tate-modern", "Tate Modern", "Museum of modern art. Free entry.", null, "Places", "Culture"],
+  ["airbnb.com", "/rooms/123", "Cabin in Lansing · ★4.9 · 2 bedrooms", null, "Airbnb", "Places", "Stays"],
+];
+
+for (const [host, path, title, description, site, list, section] of CASES) {
+  test(`${title} → ${list}${section ? ` › ${section}` : ""}`, () => {
+    const r = categorize({ ...base, host, path, title, description, site });
+    assert.equal(r.category, list);
+    if (section) assert.equal(subsectionOf({ category: r.category, kind: r.kind, title, description }), section);
+  });
+}

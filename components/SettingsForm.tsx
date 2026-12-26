@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Avatar } from "./Avatar";
 import type { ProfileDetails } from "@/lib/server/auth";
 
 async function post(url: string, data: unknown) {
@@ -10,7 +11,21 @@ async function post(url: string, data: unknown) {
   return res?.ok ? { ok: true as const, out } : { ok: false as const, error: out?.error ?? "Something went wrong. Try again." };
 }
 
-export function SettingsForm({ founder, username, details, emailed }: { founder?: boolean; username: string; details: ProfileDetails; emailed: boolean }) {
+export function SettingsForm({
+  founder,
+  username,
+  displayName,
+  avatarV,
+  details,
+  emailed,
+}: {
+  founder?: boolean;
+  username: string;
+  displayName: string;
+  avatarV: number | null;
+  details: ProfileDetails;
+  emailed: boolean;
+}) {
   const router = useRouter();
   const [d, setD] = useState(details);
   const [profileMsg, setProfileMsg] = useState<{ text: string; error?: boolean } | null>(null);
@@ -24,6 +39,7 @@ export function SettingsForm({ founder, username, details, emailed }: { founder?
     <div className="settings">
       <section className="settings-block">
         <h2 className="prose-head">Your profile</h2>
+        <ProfilePhoto username={username} name={displayName} initial={avatarV} />
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -159,5 +175,37 @@ function HelpSignIn() {
         {msg && <p className={msg.error ? "auth-error" : "auth-note"}>{msg.text}</p>}
       </form>
     </section>
+  );
+}
+
+/** Your photo, with a way to remove it (changing it happens by tapping it on your page). */
+function ProfilePhoto({ username, name, initial }: { username: string; name: string; initial: number | null }) {
+  const router = useRouter();
+  const [v, setV] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="settings-photo">
+      <Avatar username={username} name={name} v={v} size={64} />
+      <div>
+        <p className="muted">{v ? "To change your photo, tap it on your page." : "Add a photo by tapping the circle on your page."}</p>
+        {v && (
+          <button
+            type="button"
+            className="text-button danger"
+            disabled={busy}
+            onClick={async () => {
+              if (!window.confirm("Remove your profile photo?")) return;
+              setBusy(true);
+              await fetch("/api/me/avatar", { method: "DELETE" }).catch(() => null);
+              setV(null);
+              setBusy(false);
+              router.refresh();
+            }}
+          >
+            Remove photo
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

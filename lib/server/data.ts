@@ -110,12 +110,6 @@ export async function setVisibility(userId: string, category: string, visibility
   return now;
 }
 
-/** Public lists go to all your accepted followers; Family lists only to the followers you've picked as family. */
-const visible = (vis: Record<string, Visibility>, category: string, follower: boolean, family: boolean) => {
-  if (!follower) return false;
-  const v = vis[category] ?? DEFAULT_VISIBILITY;
-  return v === "public" || (v === "family" && family);
-};
 
 /** A photo you uploaded with no link: it stays yours until you add a link (so Liked doesn't turn into Pinterest). */
 export const isPhotoOnly = (url: string) => /\/api\/photo\/[0-9a-f-]{36}/i.test(url);
@@ -167,14 +161,6 @@ export async function setFamily(ownerId: string, memberId: string, on: boolean) 
   else await query("delete from family_members where owner_id = $1 and member_id = $2", [ownerId, memberId]);
 }
 
-/** The lists of someone's that a viewer may see: all for themselves; Public (and Family, if picked as family) for followers; nothing for anyone else. */
-export async function allowedCategories(ownerId: string, viewerId: string | null): Promise<string[]> {
-  const rel = await relation(viewerId, ownerId);
-  if (rel === "self") return [...CATEGORIES];
-  if (rel !== "following") return [];
-  const [vis, family] = await Promise.all([visibilityOf(ownerId), isFamily(ownerId, viewerId)]);
-  return CATEGORIES.filter((c) => visible(vis, c, true, family));
-}
 
 /** Removed likes, newest removal first. They stay until deleted forever. */
 export async function deletedLikesFor(userId: string): Promise<Like[]> {
@@ -804,7 +790,7 @@ export async function nicerPlacePhotos(userId: string, after = ""): Promise<{ up
   const { websitePhoto } = await import("./google");
   const rows = await query<{ id: string; title: string; location: string | null; image: string | null; url: string; kind: string | null }>(
     `select id, title, location, image, url, kind from likes
-     where user_id = $1 and category = 'Places' and deleted_at is null and id > $2
+     where user_id = $1 and category in ('Places', 'Dining') and deleted_at is null and id > $2
        and (own_photos is null or own_photos = '' or own_photos = '[]')
        and (image is null or image like '%upload.wikimedia.org%')
      order by id limit 6`,
@@ -866,4 +852,28 @@ export async function claimPhoto(userId: string, photoId: string, origin: string
 export async function unsaveUrl(userId: string, url: string) {
   if (typeof url !== "string" || !url) return;
   await query("update likes set deleted_at = now() where user_id = $1 and url = $2 and deleted_at is null", [userId, url.slice(0, 2000)]);
+}
+
+/**
+ * Founder only, once: fix places saved from Google Maps with their address in the name ("Noble Rot · 5 Trebeck St")
+ * or no clear type, for everyone. A few at a time; `after` continues.
+ */
+export async function repairGooglePlaces(after = ""): Promise<{ fixed: string[]; next: string | null }> {
+  const { retypePlace } = await import("./google");
+  const rows = await query<{ id: string; title: string; kind: string | null; location: string | null }>(
+    `select id, title, kind, location from likes
+     where category in ('Places', 'Dining') and deleted_at is null and id > $1
+       and site in ('Google Maps', 'Google Hotels')
+       and (title like '% · %' or kind is null or kind = '' or kind = 'Place' or location is null)
+     order by id limit 5`,
+    [after],
+  );
+  const fixed: string[] = [];
+  for (const r of rows) {
+    const fix = await retypePlace(r.title, r.kind).catch(() => null);
+    if (!fix) continue;
+    await query("update likes set title = $2, kind = $3, location = coalesce(location, $4), category = $5 where id = $1", [r.id, fix.title.slice(0, 300), fix.kind, fix.location, fix.category]);
+    fixed.push(`${fix.title} → ${fix.kind ?? "?"}${fix.location ? ` (${fix.location})` : ""}`);
+  }
+  return { fixed, next: rows.length === 5 ? rows[rows.length - 1].id : null };
 }

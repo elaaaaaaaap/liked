@@ -18,7 +18,7 @@ export default async function Settings() {
         <header className="view-head">
           <h1 className="view-title">Settings</h1>
         </header>
-        <SettingsForm founder={me.username === FOUNDER} username={me.username} details={details} emailed={emailed} />
+        <SettingsForm founder={me.username === FOUNDER} username={me.username} displayName={me.name} avatarV={me.avatarV ?? null} details={details} emailed={emailed} />
       </main>
     </div>
   );

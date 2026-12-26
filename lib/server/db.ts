@@ -106,6 +106,12 @@ alter table likes add column if not exists visibility text;
 alter table users add column if not exists photos_public boolean not null default false;
 -- A photo sent by the iPhone shortcut, waiting for whoever opens its link (signed in) to claim it.
 alter table photos add column if not exists claimable boolean not null default false;
+-- One row per person per day they opened Liked (for the founder's Insights).
+create table if not exists visits (
+  user_id text not null references users(id) on delete cascade,
+  day date not null default current_date,
+  primary key (user_id, day)
+);
 update users set photos_public = true
   where not photos_public and (lower(replace(replace(replace(name, ' ', ''), '.', ''), '_', '')) = 'paulp'
     or lower(replace(replace(username, '.', ''), '_', '')) = 'paulp');
@@ -139,8 +145,10 @@ update likes set category = 'Places' where category = 'Dining';
 update likes set category = 'Places',
   kind = case when kind ~* '(hotel|motel|b&b|bed and breakfast|guest ?house|hostel|inn|lodge|resort|villa|cabin|cottage|chalet|airbnb|apartment|flat|loft|home|house|farm ?stay|agriturismo|masseria|riad|ryokan|retreat|camp|glamping|tent|yurt|treehouse|stay)' then kind else 'Hotel' end
   where category = 'Stays';
-update likes set also_in = replace(replace(also_in, '"Dining"', '"Places"'), '"Stays"', '"Places"')
-  where also_in ~ '"(Dining|Stays)"';
+update likes set also_in = replace(also_in, '"Stays"', '"Places"') where also_in like '%"Stays"%';
+-- Restaurants, cafés and bars have their own list again: Dining.
+update likes set category = 'Dining'
+  where category = 'Places' and kind ~* '(caf[eé]|coffee|bakery|pastry|patisserie|tea ?room|juice|ice cream|gelato|dessert|\mbars?\M|\mpub\M|cocktail|tavern|izakaya|speakeasy|lounge|nightclub|brewery|restaurant|bistro|trattoria|osteria|pizzeria|diner|eatery|brasserie|sushi|ramen|taqueria|steakhouse)';
 -- Everyone follows Liked's founder (@ela).
 insert into follows (follower_id, following_id, status)
   select u.id, e.id, 'accepted' from users u join users e on e.username = 'ela' where u.id <> e.id

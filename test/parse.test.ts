@@ -103,7 +103,7 @@ test("restaurant", () => {
     page(og({ "og:title": "Brat", "og:description": "Restaurant in Shoreditch, London. Book a table." })),
     new URL("https://www.bratrestaurant.com/"),
   );
-  assert.equal(p.category, "Places");
+  assert.equal(p.category, "Dining");
   assert.equal(p.location, "London");
 });
 

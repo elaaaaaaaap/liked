@@ -1,6 +1,6 @@
 import "server-only";
 import * as cheerio from "cheerio";
-import { isVenue, type Category, type LinkPreview } from "@/lib/types";
+import { FOOD_KIND, isVenue, type Category, type LinkPreview } from "@/lib/types";
 import { fetchHtml, UnfurlError } from "@/lib/unfurl";
 import { photoOf } from "./placePhoto";
 
@@ -78,6 +78,63 @@ async function lookup(name: string, lat: number | null, lon: number | null): Pro
   return null;
 }
 
+/** "Name · 5 Trebeck St, London W1J 7LT, UK" → name and address. Only splits off what looks like an address. */
+export function splitNameAddress(raw: string): { name: string; address: string | null } {
+  const dot = raw.split(/\s+·\s+/);
+  if (dot.length > 1) return { name: dot[0].trim(), address: dot.slice(1).join(", ").trim() || null };
+  const parts = raw.split(/,\s*/);
+  if (parts.length > 1) {
+    const rest = parts.slice(1).join(", ");
+    // "Fish Cheeks, 55 Bond St, New York" yes; "Florence, Italy" too; "Smith, Jones & Co" no (no place words).
+    if (/\d/.test(rest) || parts.length >= 3 || /\b(street|st|road|rd|avenue|ave|lane|ln|square|sq|place|pl)\b/i.test(rest) || rest.length <= 30)
+      return { name: parts[0].trim(), address: rest.trim() };
+  }
+  return { name: raw.trim(), address: null };
+}
+
+const simple = (s: string | undefined) => (s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, "").trim();
+
+/**
+ * Finds the place on OpenStreetMap (what it is, its town, its website). The name alone, near where it is;
+ * then its address (often the place itself), and the name near that; then the part after a dash
+ * ("Papolchac - Coqui Coqui Coba Residences"). Never the name and address glued together: that finds nothing.
+ */
+async function findPlace(name: string, address: string | null, lat: number | null, lon: number | null): Promise<Osm | null> {
+  const sameName = (o: Osm | null) => !!o?.name && (simple(o.name).includes(simple(name).split(" ")[0]) || simple(name).includes(simple(o.name)));
+  let osm = await lookup(name, lat, lon);
+  if (osm && (sameName(osm) || lat != null)) return osm;
+  if (address) {
+    const at = await lookup(address, lat, lon);
+    if (at && sameName(at)) return at;
+    if (at) {
+      const near = await lookup(name, Number(at.lat), Number(at.lon));
+      if (near) return near;
+    }
+  }
+  if (/ [-–] /.test(name)) {
+    const after = await lookup(name.split(/ [-–] /).pop()!, lat, lon);
+    if (after) return after;
+  }
+  return osm;
+}
+
+/** Restaurants, cafés and bars go in Dining; everything else on a map in Places. */
+const listFor = (kind: string): Category => (FOOD_KIND.test(kind.toLowerCase()) ? "Dining" : "Places");
+
+/** Google's own label ("Modern British restaurant", "Wine bar", "Boutique hotel") → our type. */
+export function kindFromGoogle(label: string): string | null {
+  const l = label.trim().toLowerCase();
+  if (!l || l.length > 60) return null;
+  if (/hotel|motel|inn\b|b&b|bed & breakfast|guest ?house|hostel|resort|lodge|holiday|vacation|villa|apartment/.test(l)) return "Hotel";
+  if (/caf[eé]|coffee|bakery|patisserie|tea ?room|dessert|ice cream|gelato/.test(l)) return /bakery/.test(l) ? "Bakery" : "Café";
+  if (/\bbar\b|pub|cocktail|wine bar|brewery|lounge|night ?club/.test(l)) return "Bar";
+  if (/restaurant|bistro|trattoria|pizzeria|steakhouse|brasserie|diner|eatery|sushi|ramen|taqueria|food/.test(l)) return "Restaurant";
+  if (/museum|gallery|theat|opera|cinema|concert|church|cathedral|temple|palace|castle|monument|historical|landmark/.test(l)) return /museum|gallery/.test(l) ? "Museum" : /theat|opera|cinema|concert/.test(l) ? "Theatre" : "Sight";
+  if (/beach|park|garden|lake|mountain|viewpoint|nature|waterfall|hiking/.test(l)) return /beach/.test(l) ? "Beach" : "Park";
+  if (/store|shop|boutique|market|outlet/.test(l)) return "Store";
+  return null;
+}
+
 const HOTEL = /\b(hotel|resort|inn|lodge|residences?|suites|villas?|hostel|guest ?house|b&b|ryokan|riad|posada|pousada|masseria|agriturismo|chalet)\b/i;
 const FOOD = /\b(restaurant|ristorante|trattoria|osteria|bistro|brasserie|caf[eé]|coffee|bakery|boulangerie|bar|pub|pizzeria|taqueria|kitchen|grill|diner|izakaya|sushi|ramen|tavern|taverna|cantina|wine|eatery|canteen)\b/i;
 
@@ -88,11 +145,11 @@ function categoryOf(osm: Osm | null, name: string, travelHotel: boolean): { cate
   if (c === "tourism" && /hotel|guest_house|hostel|motel|apartment|chalet/.test(t)) return { category: "Places", kind: t === "guest_house" ? "B&B" : "Hotel" };
   if (c === "amenity" && /restaurant|cafe|bar|pub|fast_food|food_court|ice_cream|biergarten/.test(t)) {
     const kind = t === "cafe" ? "Café" : t === "bar" || t === "pub" ? "Bar" : "Restaurant";
-    return { category: "Places", kind };
+    return { category: "Dining", kind };
   }
-  if (c === "shop" && /bakery|pastry|deli|coffee/.test(t)) return { category: "Places", kind: t === "bakery" ? "Bakery" : "Café" };
+  if (c === "shop" && /bakery|pastry|deli|coffee/.test(t)) return { category: "Dining", kind: t === "bakery" ? "Bakery" : "Café" };
   if (HOTEL.test(name)) return { category: "Places", kind: "Hotel" };
-  if (FOOD.test(name)) return { category: "Places", kind: /caf[eé]|coffee/i.test(name) ? "Café" : /\bbar|pub\b/i.test(name) ? "Bar" : "Restaurant" };
+  if (FOOD.test(name)) return { category: "Dining", kind: /caf[eé]|coffee/i.test(name) ? "Café" : /\bbar|pub\b/i.test(name) ? "Bar" : "Restaurant" };
   const kind =
     c === "shop" ? "Shop"
     : c === "tourism" && /museum|gallery/.test(t) ? "Museum"
@@ -189,13 +246,13 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
   }
   if (!name) return null;
 
-  // "Papolchac - Coqui Coqui Coba Residences & Spa": try the full name, then the part after the dash.
-  let osm = await lookup(name, fromLink.lat, fromLink.lon);
-  if (!osm && / [-–] /.test(name)) osm = await lookup(name.split(/ [-–] /).pop()!, fromLink.lat, fromLink.lon);
-  // A search like "Fish Cheeks, 55 Bond St, New York": show just the place's name.
-  if (!osm && name.includes(",")) osm = await lookup(name.split(",")[0].trim(), fromLink.lat, fromLink.lon);
-  if (name.includes(",") && (finalUrl.searchParams.get("query") || finalUrl.searchParams.get("q"))) name = osm?.name || name.split(",")[0].trim();
-  const { category, kind } = categoryOf(osm, name, travelHotel);
+  // "Noble Rot Mayfair · 5 Trebeck St, London" or "Fish Cheeks, 55 Bond St, New York": the name, and where it is.
+  const split = splitNameAddress(name);
+  name = split.name;
+  const osm = await findPlace(name, split.address, fromLink.lat, fromLink.lon);
+  // What Google itself calls it ("Modern British restaurant"), when the browser sent the page.
+  const googleKind = kindFromGoogle($('button[jsaction*="category"]').first().text());
+  const { category, kind } = googleKind ? { category: listFor(googleKind), kind: googleKind } : categoryOf(osm, name, travelHotel);
   const lat = fromLink.lat ?? (osm ? Number(osm.lat) : null);
   const lon = fromLink.lon ?? (osm ? Number(osm.lon) : null);
 
@@ -216,4 +273,19 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
     location: townOf(osm),
     price: null,
   };
+}
+
+/**
+ * Re-reads a saved Google Maps place: splits an address out of its name, finds what it is on OpenStreetMap,
+ * and returns the corrected name, type and town (null when nothing better was found).
+ */
+export async function retypePlace(title: string, kind: string | null): Promise<{ title: string; kind: string | null; location: string | null; category: Category } | null> {
+  const { name, address } = splitNameAddress(title);
+  const osm = await findPlace(name, address, null, null);
+  const generic = !kind || kind === "Place";
+  const better = osm ? categoryOf(osm, name, false).kind : null;
+  const newKind = generic && better && better !== "Place" ? better : kind;
+  const location = townOf(osm) ?? (address ? address.split(/,\s*/).slice(-2).join(", ") : null);
+  if (name === title && newKind === kind && !location) return null;
+  return { title: name, kind: newKind, location, category: newKind ? listFor(newKind) : "Places" };
 }

@@ -27,8 +27,6 @@ import { CommentsDialog } from "./CommentsDialog";
 import { VisibilityPicker } from "./VisibilityPicker";
 import { resizeJpeg } from "@/lib/resize";
 import { LinkCard, LoadingCard } from "./LinkCard";
-import type { BookHit } from "@/app/api/books/route";
-import type { PlaceHit } from "@/app/api/places/route";
 import { type Rates, usdLabel, usdValue } from "@/lib/price";
 import { Sidebar, type Viewer } from "./Sidebar";
 
@@ -108,14 +106,13 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
   const [section, setSection] = useState<string | null>(null);
   // Inside Places, what the add bar searches: places to stay, places to eat and drink, or towns and spots.
   const placeMode: "place" | "restaurant" | "hotel" | null =
-    view !== "Places" ? null : section === "Stays" ? "hotel" : section && ["Restaurants", "Cafés", "Bars"].includes(section) ? "restaurant" : "place";
+    view === "Dining" ? "restaurant" : view !== "Places" ? null : section === "Stays" ? "hotel" : "place";
   const setView = (v: View) => {
     setViewState(v);
     setSection(null);
     setSelected(new Set());
     setConfirmPurge(false);
   };
-  const [url, setUrl] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Like | null>(null);
@@ -124,11 +121,6 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmPurge, setConfirmPurge] = useState(false);
   const [query, setQuery] = useState("");
-  const [books, setBooks] = useState<BookHit[] | null>(null);
-  const [booksLoading, setBooksLoading] = useState(false);
-  const [places, setPlaces] = useState<PlaceHit[] | null>(null);
-  const isLink = (t: string) =>
-    /^(https?:\/\/|www\.)\S+$|^\S+\.[a-z]{2,}(\/\S*)?$/i.test(t.trim());
   const [rates, setRates] = useState<Rates | null>(null);
   useEffect(() => {
     fetch("/api/rates")
@@ -143,7 +135,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
   const [rankQueue, setRankQueue] = useState<string[]>([]);
   // Places: quietly swap old Wikipedia pictures for better ones in the background, at most once a day per device.
   useEffect(() => {
-    if (!editable || view !== "Places") return;
+    if (!editable || (view !== "Places" && view !== "Dining")) return;
     const key = "liked:nicer-photos";
     try {
       if (localStorage.getItem(key) === new Date().toDateString()) return;
@@ -440,7 +432,6 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
       const data = (await res.json()) as Like | { error: string };
       if ("error" in data) throw new Error(data.error);
       setLikes((prev) => [data, ...prev.filter((l) => l.id !== data.id)]);
-      setUrl("");
       if (view !== "All" && view !== data.category) setView(data.category);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -504,110 +495,6 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
     removeMany([id]);
   }
 
-  // Typed a name instead of a link: look it up as a book.
-  useEffect(() => {
-    const q = url.trim();
-    const mode =
-      view === "Books"
-        ? "books"
-        : view === "Film & TV"
-          ? "films"
-          : view === "Places"
-          ? placeMode === "hotel"
-            ? "venues?type=hotels&"
-            : placeMode === "restaurant"
-              ? "venues?type=restaurants&"
-              : "places"
-          : null;
-    setBooks(null);
-    setPlaces(null);
-    if (
-      !editable ||
-      !mode ||
-      q.length < (mode === "places" ? 2 : 3) ||
-      isLink(q)
-    ) {
-      setBooksLoading(false);
-      return;
-    }
-    const ctrl = new AbortController();
-    setBooksLoading(true);
-    const t = setTimeout(
-      () => {
-        fetch(
-          `/api/${mode.includes("?") ? mode : `${mode}?`}q=${encodeURIComponent(q)}`,
-          { signal: ctrl.signal },
-        )
-          .then((r) => (r.ok ? r.json() : []))
-          .then((hits: BookHit[] | PlaceHit[]) => {
-            if (mode === "books" || mode === "films") setBooks(hits as BookHit[]);
-            else setPlaces(hits as PlaceHit[]);
-            setBooksLoading(false);
-          })
-          .catch(() => {});
-      },
-      mode === "books" ? 400 : 300,
-    );
-    return () => {
-      clearTimeout(t);
-      ctrl.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, editable, view]);
-
-  async function addBook(b: BookHit) {
-    setPending(b.title);
-    setBooks(null);
-    setBooksLoading(false);
-    setError(null);
-    try {
-      const res = await fetch(view === "Film & TV" ? "/api/films" : "/api/books", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(b),
-      });
-      const data = (await res.json()) as Like | { error: string };
-      if ("error" in data) throw new Error(data.error);
-      setLikes((prev) => [data, ...prev.filter((l) => l.id !== data.id)]);
-      setUrl("");
-      if (view !== "All" && view !== "Books" && view !== "Film & TV") setView("Books");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t add that book.");
-    } finally {
-      setPending(null);
-    }
-  }
-
-  const searchesNames = view === "Places";
-
-  async function addPlace(p: PlaceHit) {
-    setPending(p.name);
-    setPlaces(null);
-    setBooksLoading(false);
-    setError(null);
-    try {
-      const endpoint =
-        placeMode === "restaurant"
-          ? "/api/venues?type=restaurants"
-          : placeMode === "hotel"
-            ? "/api/venues?type=hotels"
-            : "/api/places";
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(p),
-      });
-      const data = (await res.json()) as Like | { error: string };
-      if ("error" in data) throw new Error(data.error);
-      setLikes((prev) => [data, ...prev.filter((l) => l.id !== data.id)]);
-      setUrl("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t add that place.");
-    } finally {
-      setPending(null);
-    }
-  }
-
   // Paste a link anywhere on the page to like it.
   useEffect(() => {
     if (!editable) return;
@@ -617,7 +504,6 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
       const text = e.clipboardData?.getData("text")?.trim();
       if (text && /^(https?:\/\/|www\.)\S+$/i.test(text)) {
         e.preventDefault();
-        setUrl(text);
         like(text);
       }
     }
@@ -673,9 +559,9 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
             <PostComposer
               key={`${view}-${placeMode ?? ""}`}
               title={null}
-              startMode={view === "Books" ? "book" : view === "Film & TV" ? "film" : view === "Places" ? (placeMode ?? "place") : "link"}
+              startMode={view === "Books" ? "book" : view === "Film & TV" ? "film" : placeMode ?? "link"}
               fixed={view !== "All" && view !== "Deleted"}
-              only={view === "Places" ? ["place", "restaurant", "hotel"] : undefined}
+              only={view === "Places" ? ["place", "hotel"] : undefined}
               pending={pending}
               onPosted={(l) => {
                 if (!l) return;
@@ -1252,9 +1138,9 @@ function EditDialog({
             </select>
           </label>
         )}
-        {(["Places", "Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
+        {(["Places", "Dining", "Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
           // Picking a section sets the type: Perfume / Podcast / Workout / Café…, or back to the plain list.
-          const KIND: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar", Countries: "Country", "Cities & towns": "Town", Stays: "Hotel", Culture: "Museum", Nature: "Nature", Stores: "Store" };
+          const KIND: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar", Countries: "Country", "Cities & towns": "Town", Stays: "Hotel", Culture: "Museum", Nature: "Nature", Stores: "Store", "Salons & spas": "Salon" };
           const current = subsectionOf(draft, c);
           return (
             <label className="field" key={c}>

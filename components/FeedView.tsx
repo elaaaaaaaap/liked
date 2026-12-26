@@ -32,6 +32,7 @@ const NOUN: Record<string, [string, string]> = {
   "Film & TV": ["film or show", "films and shows"],
   Audio: ["thing to listen to", "things to listen to"],
   Places: ["place", "places"],
+  Dining: ["place to eat or drink", "places to eat and drink"],
   Art: ["artwork", "artworks"],
   Pantry: ["pantry find", "pantry finds"],
 };
@@ -180,7 +181,8 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
     const el = track.current;
     if (el) el.scrollTo({ left: Math.max(0, Math.min(shown.length - 1, at + step)) * el.clientWidth, behavior: "smooth" });
   };
-  const sub = [current.brand, current.kind, current.location].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(" · ");
+  // The line under the title: price first (when it has one), then brand, type and place.
+  const sub = [current.price, current.brand, current.kind, current.location].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(" · ");
   return (
     <article className="post">
       {viewing && (
@@ -217,7 +219,7 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
                 setViewing(l);
               }}
             >
-              <PostImage src={l.photos?.length ? `/api/photo/${l.photos[0]}` : l.image} title={l.title} whole={!l.photos?.length && !["Places", "People", "Photos"].includes(l.category)} />
+              <PostImage src={l.photos?.length ? `/api/photo/${l.photos[0]}` : l.image} title={l.title} whole={!l.photos?.length && !["Places", "Dining", "People", "Photos"].includes(l.category)} />
             </a>
           ))}
         </div>
