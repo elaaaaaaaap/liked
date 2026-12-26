@@ -435,6 +435,9 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
     if (res.ok) {
       const updated = (await res.json()) as Like;
       setLikes((prev) => prev.map((l) => (l.id === id ? updated : l)));
+    } else {
+      const out = (await res.json().catch(() => ({}))) as { error?: string };
+      setError(out.error ?? "Couldn’t save that change.");
     }
   }
 
@@ -1061,6 +1064,9 @@ function EditDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(like);
+  // Your own photo's address isn't a real link: start empty so you can add one.
+  const ownPhotoLink = /\/api\/photo\//.test(like.url);
+  const [link, setLink] = useState(ownPhotoLink ? "" : like.url);
   const [photos, setPhotos] = useState(like.photos ?? []);
   const [uploading, setUploading] = useState(0);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -1125,11 +1131,17 @@ function EditDialog({
         className="dialog-body"
         onSubmit={(e) => {
           e.preventDefault();
-          onSave({ ...draft, title: draft.title || like.title });
+          const l = link.trim();
+          const url = /^https?:\/\/\S+$/i.test(l) ? l : l && !/\s/.test(l) && l.includes(".") ? `https://${l}` : like.url;
+          onSave({ ...draft, title: draft.title || like.title, url });
         }}
       >
         <h2 className="dialog-title">Edit</h2>
         {field("title", "Name")}
+        <label className="field">
+          <span>Link</span>
+          <input type="url" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder={ownPhotoLink ? "Add a link (optional)" : "https://…"} autoCapitalize="none" spellCheck={false} />
+        </label>
         <div className="field">
           <span>Categories</span>
           <div className="chips" role="group" aria-label="Categories">

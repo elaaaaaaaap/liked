@@ -195,6 +195,11 @@ export async function updateLike(userId: string, id: string, patch: Partial<Like
     params.push(JSON.stringify([...new Set(list)]));
     sets.push(`also_in = $${params.length}`);
   }
+  // A new or changed link (a photo you uploaded can get one later).
+  if (typeof patch.url === "string" && /^https?:\/\/\S+$/i.test(patch.url.trim())) {
+    params.push(patch.url.trim().slice(0, 2000));
+    sets.push(`url = $${params.length}`);
+  }
   if ("hidden" in patch) sets.push(patch.hidden ? "hidden = true" : "hidden = false");
   // Ticked: read, been, own…
   if ("done" in patch) sets.push(patch.done ? "done_at = coalesce(done_at, now())" : "done_at = null, rank_pos = null");
@@ -205,9 +210,17 @@ export async function updateLike(userId: string, id: string, patch: Partial<Like
     sets.push(`rank_pos = $${params.length}`);
   }
   if (sets.length === 0) return null;
-  const row = await one(`update likes set ${sets.join(", ")} where id = $1 and user_id = $2 returning ${LIKE_COLUMNS}`, params);
-  return row ? toLike(row) : null;
+  try {
+    const row = await one(`update likes set ${sets.join(", ")} where id = $1 and user_id = $2 returning ${LIKE_COLUMNS}`, params);
+    return row ? toLike(row) : null;
+  } catch (e) {
+    if (/unique|duplicate/i.test(String((e as Error)?.message))) throw new DuplicateLink();
+    throw e;
+  }
 }
+
+/** You already have something saved with that link. */
+export class DuplicateLink extends Error {}
 
 const cleanIds = (ids: unknown): string[] =>
   Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string" && /^[A-Za-z0-9-]{1,64}$/.test(x)).slice(0, 2000) : [];
