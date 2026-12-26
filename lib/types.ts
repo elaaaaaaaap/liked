@@ -211,7 +211,7 @@ export const isArtist = (kind: string | null) => !!kind && ARTIST_TYPES.some((t)
 export const DINING_SECTIONS = ["Restaurants", "Cafés", "Bars"] as const;
 export function diningSection(kind: string | null): (typeof DINING_SECTIONS)[number] {
   const k = (kind ?? "").toLowerCase();
-  if (/caf[eé]|coffee|bakery|pastry|patisserie|pâtisserie|tea ?room|tea house|juice/.test(k)) return "Cafés";
+  if (/caf[eé]|coffee|bakery|pastry|patisserie|pâtisserie|tea ?room|tea house|juice|ice cream|gelato|dessert/.test(k)) return "Cafés";
   if (/\bbars?\b|\bpub\b|cocktail|tavern|izakaya|speakeasy|lounge|nightclub|brewery/.test(k)) return "Bars";
   return "Restaurants";
 }
