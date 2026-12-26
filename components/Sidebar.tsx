@@ -56,7 +56,7 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
               <span>My likes</span>
             </Link>
             <Link className="nav-item" href="/search">
-              <span>Search</span>
+              <span>Search for</span>
             </Link>
             <Link className="nav-item" href="/notifications">
               <span>Notifications</span>

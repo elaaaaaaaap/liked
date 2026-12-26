@@ -66,7 +66,7 @@ export function SearchView({ savedUrls }: { savedUrls: string[] }) {
 
   return (
     <div className="search-page">
-      <h1 className="view-title">Search</h1>
+      <h1 className="view-title">Search for</h1>
       <p className="search-sub">Everything the people you follow have liked.</p>
       <input
         className="search-input"

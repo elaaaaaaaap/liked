@@ -730,7 +730,8 @@ button:disabled {
   .sidebar {
     flex: none;
     position: sticky;
-    z-index: 2;
+    /* Above every card badge (ticks, scores), so the open menu covers the page. */
+    z-index: 50;
     height: auto;
     padding: 20px 16px 0;
     border-right: 0;
