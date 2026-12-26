@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import { addLike, savePhoto, setPhotos, userByClipToken } from "@/lib/server/data";
+import { currentUser } from "@/lib/server/auth";
 
 export const maxDuration = 30;
 
@@ -11,11 +12,17 @@ export const maxDuration = 30;
  */
 export async function POST(req: Request) {
   const url = new URL(req.url);
+  // The photo button on the site asks for JSON; the shortcut gets a plain web address.
+  const asJson = url.searchParams.get("format") === "json";
   const answer = (path: string) =>
-    new Response(`${url.origin}${path}`, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+    asJson
+      ? Response.json(path.startsWith("/new/problem") ? { error: decodeURIComponent(path.split("m=")[1] ?? "") } : { next: path }, { status: path.startsWith("/new/problem") ? 400 : 200 })
+      : new Response(`${url.origin}${path}`, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   const problem = (message: string) => answer(`/new/problem?m=${encodeURIComponent(message)}`);
 
-  const user = await userByClipToken(url.searchParams.get("key") ?? "");
+  // The shortcut sends its key; the site's photo button is already signed in.
+  const key = url.searchParams.get("key");
+  const user = key ? await userByClipToken(key) : await currentUser();
   if (!user) return problem("Liked couldn’t tell whose account this is. Copy your photo address again from the Add to Liked button page and paste it into the shortcut.");
 
   let bytes: Buffer | null = null;

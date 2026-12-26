@@ -2708,3 +2708,16 @@ a.card-score:hover { background: var(--ink); color: #fff; }
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+
+/* Photo button in the add bar */
+.photo-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: 6px;
+  color: var(--muted);
+  border-radius: 50%;
+}
+.photo-button:hover { color: var(--ink); background: var(--tile); }

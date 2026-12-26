@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { resizeJpeg } from "@/lib/resize";
 import type { Like } from "@/lib/types";
 
 export type Mode = "link" | "book" | "film" | "place" | "restaurant" | "hotel";
@@ -81,6 +83,29 @@ export function PostComposer({
     };
   }, [text, mode]);
 
+  // A photo of something: upload it, then name it and pick its category on the next page.
+  const router = useRouter();
+  const photoInput = useRef<HTMLInputElement>(null);
+  async function uploadPhoto(file: File) {
+    setBusy(true);
+    setNote({ text: "Uploading your photo…" });
+    let body: Blob = file;
+    try {
+      const small = await resizeJpeg(file, 1600, 0.85);
+      body = await (await fetch(small)).blob();
+    } catch {
+      /* send it as it is; the server resizes it */
+    }
+    const form = new FormData();
+    form.append("photo", body, "photo.jpg");
+    const res = await fetch("/api/upload?format=json", { method: "POST", body: form }).catch(() => null);
+    const out = (await res?.json().catch(() => ({}))) as { next?: string; error?: string };
+    if (photoInput.current) photoInput.current.value = "";
+    if (res?.ok && out.next) return router.push(out.next);
+    setBusy(false);
+    setNote({ text: out.error ?? "Couldn’t upload that photo. Try another one.", error: true });
+  }
+
   async function post(endpoint: string, payload: unknown) {
     setBusy(true);
     setNote(null);
@@ -139,6 +164,14 @@ export function PostComposer({
           onChange={(e) => setText(e.target.value)}
           disabled={busy}
         />
+        <button type="button" className="photo-button" aria-label="Add a photo of something" title="Add a photo" disabled={busy} onClick={() => photoInput.current?.click()}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="15" rx="2" />
+            <circle cx="12" cy="12.5" r="3.5" />
+            <path d="M8.5 5l1.5-2h4l1.5 2" />
+          </svg>
+        </button>
+        <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && uploadPhoto(e.target.files[0])} />
         <button className="paste-button" type="submit" disabled={busy || !text.trim()}>
           {busy || pending ? "Adding…" : title ? "Post" : "Like"}
         </button>
