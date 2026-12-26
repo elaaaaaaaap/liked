@@ -195,6 +195,8 @@ export function sectionsOf(category: Category | string): readonly string[] | nul
             ? PLACE_SECTIONS
             : category === "Dining"
               ? DINING_SECTIONS
+          : category === "Pantry"
+          ? PANTRY_SECTIONS
           : category === "Beauty"
           ? BEAUTY_SECTIONS
           : category === "Audio"
@@ -250,6 +252,18 @@ export function diningSection(kind: string | null): (typeof DINING_SECTIONS)[num
   return "Restaurants";
 }
 
+/** Pantry splits into coffee, tea, snacks, kitchen appliances and everything else. */
+export const PANTRY_SECTIONS = ["Coffee", "Tea", "Snacks", "Appliances", "Other"] as const;
+export const isCoffeeMachine = (kind: string | null) => /coffee machine|espresso machine|coffee maker/i.test(kind ?? "");
+export function pantrySection(kind: string | null): (typeof PANTRY_SECTIONS)[number] {
+  const k = (kind ?? "").toLowerCase();
+  if (/appliance|machine|maker|kettle|toaster|blender|grinder|air fryer|mixer|juicer|frother/.test(k)) return "Appliances";
+  if (/coffee|espresso/.test(k)) return "Coffee";
+  if (/\btea\b|matcha|chai/.test(k)) return "Tea";
+  if (/snack|chips|crisps|sweets|candy|chocolate|cookie|biscuit/.test(k)) return "Snacks";
+  return "Other";
+}
+
 /** Beauty splits into beauty products and perfume. */
 export const BEAUTY_SECTIONS = ["Beauty", "Perfume"] as const;
 export const isPerfume = (kind: string | null) => /perfume|parfum|toilette|extrait|cologne|fragrance|body mist|scent/i.test(kind ?? "");
@@ -270,6 +284,7 @@ export function subsectionOf(l: Pick<Like, "category" | "kind"> & { title?: stri
   if (category === "Art") return isArtist(l.kind) ? "Artists" : "Artworks";
   if (category === "Places") return placeSection(l.kind, `${l.title ?? ""} ${l.description ?? ""}`);
   if (category === "Dining") return diningSection(l.kind);
+  if (category === "Pantry") return pantrySection(l.kind);
   if (category === "Beauty") return isPerfume(l.kind) ? "Perfume" : "Beauty";
   if (category === "Audio") return isPodcast(l.kind) ? "Podcasts" : "Music";
   if (category === "Wellness") return isWorkout(l.kind) ? "Workouts" : isSalon(l.kind) ? "Salons & spas" : "Wellness";
@@ -284,3 +299,11 @@ export const VISIBILITY_LABEL: Record<Visibility, { label: string; hint: string 
   family: { label: "Family", hint: "Only the followers you’ve picked as family (People page)" },
   public: { label: "Public", hint: "All your followers" },
 };
+
+/** Every section of a list a like shows in: usually one, but a coffee machine is in Coffee and in Appliances. */
+export function sectionsFor(l: Pick<Like, "category" | "kind"> & { title?: string; description?: string | null }, category: Category | string = l.category): string[] {
+  const main = subsectionOf(l, category);
+  if (!main) return [];
+  if (category === "Pantry" && isCoffeeMachine(l.kind)) return ["Coffee", "Appliances"];
+  return [main];
+}

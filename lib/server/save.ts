@@ -65,16 +65,21 @@ async function keepGooglePhoto(userId: string, p: LinkPreview): Promise<LinkPrev
 }
 
 export async function saveLink(userId: string, link: string, html?: string): Promise<Like> {
+  return addLike(userId, await previewLink(userId, link, html));
+}
+
+/** What a link would be saved as (its name, picture, list and section), without saving it. */
+export async function previewLink(userId: string, link: string, html?: string): Promise<LinkPreview> {
   if (isGooglePlaceLink(link)) {
     const place = await googlePlace(link, html || undefined).catch((e) => {
       if (e instanceof UnfurlError) throw e; // e.g. a whole Google Maps list
       return null;
     });
-    if (place) return addLike(userId, await keepGooglePhoto(userId, place));
+    if (place) return keepGooglePhoto(userId, place);
   }
   if (isInstagramLink(link)) {
     const post = await instagramLike(userId, link, html || undefined).catch(() => null);
-    if (post) return addLike(userId, post);
+    if (post) return post;
     if (!html) throw new UnfurlError("Instagram only shows its pages to people who are signed in. Open it in Chrome and press your Add to Liked button instead.");
   }
   if (isPinterestLink(link)) {
@@ -83,19 +88,19 @@ export async function saveLink(userId: string, link: string, html?: string): Pro
       // A product pin: save the product itself (with the pin's picture if the shop gives none).
       if (pin.source) {
         const product = await unfurl(pin.source).catch(() => null);
-        if (product && product.title) return addLike(userId, { ...product, image: product.image ?? pin.preview.image, images: product.images?.length ? product.images : pin.preview.images });
+        if (product && product.title) return { ...product, image: product.image ?? pin.preview.image, images: product.images?.length ? product.images : pin.preview.images };
       }
-      return addLike(userId, pin.preview);
+      return pin.preview;
     }
   }
   if (/imdb\.com\/(?:[a-z-]+\/)?title\/tt\d+/.test(link)) {
     const title = await imdbTitle(link).catch(() => null);
-    if (title) return addLike(userId, title);
+    if (title) return title;
   }
   const preview = html ? parsePage(html, new URL(link)) : await unfurl(link).catch((e) => {
     // A blocked shop we can still fill in from its link.
     if (/net-a-porter|mrporter/.test(link)) return { url: link, title: "", image: null, images: [], description: null, site: "Net-a-Porter", category: "Closet", kind: null, brand: null, location: null, price: null } as LinkPreview;
     throw e;
   });
-  return addLike(userId, fillFromLink(link, await airbnbRetry(link, preview)));
+  return fillFromLink(link, await airbnbRetry(link, preview));
 }

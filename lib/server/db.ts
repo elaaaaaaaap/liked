@@ -159,6 +159,10 @@ const MIGRATIONS: [string, string][] = [
   // The first places repair matched "Funny Bar" to one in China; it's on Essex St, New York.
   ["2026-12-26-fix-funny-bar", `
     update likes set location = 'New York, United States' where title = 'Funny Bar' and location = 'Chaoyang District, China';`],
+  // Kitchen machines: Pantry › Appliances (coffee machines also in Coffee), and in Home too.
+  ["2026-12-26-kitchen-appliances", `
+    update likes set category = 'Pantry', kind = 'Coffee machine', also_in = '["Home"]'
+      where deleted_at is null and category in ('Pantry', 'Home') and title ~* '(espresso|coffee) (machine|maker)';`],
   ["2026-12-26-everyone-follows-founder", `
     insert into follows (follower_id, following_id, status)
       select u.id, e.id, 'accepted' from users u join users e on e.username = 'ela' where u.id <> e.id

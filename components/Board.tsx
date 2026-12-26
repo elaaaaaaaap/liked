@@ -8,6 +8,7 @@ import {
   fashionSection,
   isTv,
   sectionsOf,
+  sectionsFor,
   subsectionOf,
   hasTick,
   rankGroup,
@@ -291,8 +292,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
     if (view === "All" || view === "Deleted" || !sectionsOf(view)) return m;
     for (const l of likes)
       if (cats(l).includes(view)) {
-        const s = subsectionOf(l, view)!;
-        m.set(s, (m.get(s) ?? 0) + 1);
+        for (const s of sectionsFor(l, view)) m.set(s, (m.get(s) ?? 0) + 1);
       }
     return m;
   }, [likes, view]);
@@ -325,7 +325,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
           l.category === view &&
           (l.doneAt || !hasTick(view)) &&
           l.rankPos == null &&
-          (!section || subsectionOf(l, view) === section),
+          (!section || sectionsFor(l, view).includes(section)),
       )
     : [];
   const sortBy = sort === "ranked" && view === "Deleted" ? "recent" : sort;
@@ -338,7 +338,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
         : likes.filter((l) => cats(l).includes(view));
   const inSection =
     sections && section
-      ? inView.filter((l) => subsectionOf(l, view) === section)
+      ? inView.filter((l) => sectionsFor(l, view).includes(section))
       : inView;
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const filtered = inSection.filter((l) => {
@@ -1138,9 +1138,9 @@ function EditDialog({
             </select>
           </label>
         )}
-        {(["Places", "Dining", "Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
+        {(["Places", "Dining", "Pantry", "Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
           // Picking a section sets the type: Perfume / Podcast / Workout / Café…, or back to the plain list.
-          const KIND: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar", Countries: "Country", "Cities & towns": "Town", Stays: "Hotel", Culture: "Museum", Nature: "Nature", Stores: "Store", "Salons & spas": "Salon" };
+          const KIND: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar", Countries: "Country", "Cities & towns": "Town", Stays: "Hotel", Culture: "Museum", Nature: "Nature", Stores: "Store", "Salons & spas": "Salon", Coffee: "Coffee", Tea: "Tea", Snacks: "Snack", Appliances: "Appliance", Other: null };
           const current = subsectionOf(draft, c);
           return (
             <label className="field" key={c}>

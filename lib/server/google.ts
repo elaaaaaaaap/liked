@@ -157,7 +157,7 @@ export function kindFromGoogle(label: string): string | null {
 }
 
 const HOTEL = /\b(hotel|resort|inn|lodge|residences?|suites|villas?|hostel|guest ?house|b&b|ryokan|riad|posada|pousada|masseria|agriturismo|chalet)\b/i;
-const FOOD = /\b(restaurant|ristorante|trattoria|osteria|bistro|brasserie|caf[eé]|coffee|bakery|boulangerie|bar|pub|pizzeria|taqueria|kitchen|grill|diner|izakaya|sushi|ramen|tavern|taverna|cantina|wine|eatery|canteen)\b/i;
+const FOOD = /\b(restaurant|ristorante|trattoria|osteria|bistro|brasserie|caf[eé]|coffee|bakery|boulangerie|bar|pub|pizzeria|pizza|apizza|taqueria|tacos?|burgers?|bagels?|deli|noodles?|dumplings?|kitchen|grill|diner|izakaya|sushi|ramen|tavern|taverna|cantina|wine|eatery|canteen|bbq|steakhouse|bakehouse|patisserie|creperie|gelateria)\b/i;
 
 function categoryOf(osm: Osm | null, name: string, travelHotel: boolean): { category: Category; kind: string } {
   if (travelHotel) return { category: "Places", kind: "Hotel" };
@@ -305,7 +305,8 @@ export async function retypePlace(title: string, kind: string | null, knownTown:
   // Its town, if we already know it, helps find the right one ("Lenny's Apizza" in London, not Connecticut).
   const osm = await findPlace(name, address ?? knownTown, null, null);
   const generic = !kind || kind === "Place";
-  const better = osm ? categoryOf(osm, name, false).kind : null;
+  // OpenStreetMap's answer, or failing that the name itself ("Lenny's Apizza" is a restaurant).
+  const better = categoryOf(osm, name, false).kind;
   const newKind = generic && better && better !== "Place" ? better : kind;
   const location = townOf(osm) ?? (address ? address.split(/,\s*/).slice(-2).join(", ") : null);
   if (!osm && !address && name === title) return null;

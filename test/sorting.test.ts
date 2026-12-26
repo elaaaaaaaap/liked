@@ -12,7 +12,8 @@ const CASES: [string, string, string, string | null, string | null, string, stri
   ["nailsinc.london", "/salon", "Nail salon in Notting Hill", "Gel manicures and pedicures.", null, "Wellness", "Salons & spas"],
   ["thebathhouse.com", "/", "The Bathhouse", "Sauna, cold plunge and massage in Brooklyn.", null, "Wellness", "Salons & spas"],
   ["youtube.com", "/watch", "20 Min Full Body Pilates Workout", null, "YouTube", "Wellness", "Workouts"],
-  ["amazon.com", "/dp/B00", "Breville BES870XL Barista Express Espresso Machine", null, "Amazon", "Home", null],
+  ["amazon.com", "/dp/B00", "Breville BES870XL Barista Express Espresso Machine", null, "Amazon", "Pantry", "Appliances"],
+  ["smeg.com", "/kettles/klf03", "Smeg 50s Style Kettle", null, "Smeg", "Pantry", "Appliances"],
   ["drinkcraft.com", "/products/instant", "Craft Instant Espresso", "Instant coffee, small batch.", null, "Pantry", null],
   ["fritolay.com", "/cheetos-puffs", "Cheetos Puffs", "Cheesy snack.", null, "Pantry", null],
   ["nobelrot.co.uk", "/mayfair", "Noble Rot Mayfair — Restaurant & Wine Bar", "Book a table. Our menu changes daily.", "Noble Rot", "Dining", "Restaurants"],
@@ -40,3 +41,10 @@ for (const [host, path, title, description, site, list, section] of CASES) {
     if (section) assert.equal(subsectionOf({ category: r.category, kind: r.kind, title, description }), section);
   });
 }
+
+test("a machine Liked sorts itself also shows in Home; a coffee machine is in Coffee and Appliances", async () => {
+  const { sectionsFor } = await import("../lib/types");
+  const r = categorize({ ...base, host: "amazon.com", path: "/dp/B00", title: "Breville Barista Express Espresso Machine", description: null, site: "Amazon" });
+  assert.deepEqual(r.alsoIn, ["Home"]);
+  assert.deepEqual(sectionsFor({ category: r.category, kind: r.kind }), ["Coffee", "Appliances"]);
+});

@@ -45,7 +45,7 @@ const DOMAINS: Partial<Record<Exclude<Cat, "Other">, string[]>> = {
   Brands: [],
   People: ["linkedin.com/in", "imdb.com/name"],
   Wine: ["vivino.com", "wine-searcher.com", "nakedwines.com", "nakedwines.co.uk", "majestic.co.uk", "laithwaites.co.uk", "bbr.com", "thewinesociety.com", "wine.com", "winelibrary.com", "drinksandco.co.uk", "uvinum.co.uk", "theperfectcellar.com", "noblerot.co.uk", "dreamwines.com", "lescaves.co.uk", "buonvino.co.uk", "flatiron-wines.com", "kermitlynch.com", "winc.com", "primalwine.com", "wineaccess.com"],
-  Pantry: ["ocado.com", "waitrose.com", "sainsburys.co.uk", "tesco.com", "wholefoodsmarket.com", "traderjoes.com", "erewhonmarket.com", "thrivemarket.com", "goldbelly.com", "fortnumandmason.com", "eataly.com", "nealsyarddairy.co.uk", "brindisa.com", "souschef.co.uk", "graza.co", "brightland.co", "fishwife.com", "omsom.com", "flybyjing.com", "diasporaco.com", "momofuku.com", "fly-by-jing.com", "mouth.com", "frenchyscafe.com", "laurelandoak.com", "pollen-bakery.com", "drinkolipop.com", "drinkpoppi.com", "partakefoods.com", "sightglasscoffee.com", "bluebottlecoffee.com", "workshopcoffee.com", "squaremilecoffee.com", "postcardteas.com", "jingtea.com", "rococochocolates.com", "pump-street.com", "pumpstreetchocolate.com", "valrhona.com", "laduree.com", "laduree.fr"],
+  Pantry: ["breville.com", "smeg.com", "kitchenaid.com", "delonghi.com", "nespresso.com", "ocado.com", "waitrose.com", "sainsburys.co.uk", "tesco.com", "wholefoodsmarket.com", "traderjoes.com", "erewhonmarket.com", "thrivemarket.com", "goldbelly.com", "fortnumandmason.com", "eataly.com", "nealsyarddairy.co.uk", "brindisa.com", "souschef.co.uk", "graza.co", "brightland.co", "fishwife.com", "omsom.com", "flybyjing.com", "diasporaco.com", "momofuku.com", "fly-by-jing.com", "mouth.com", "frenchyscafe.com", "laurelandoak.com", "pollen-bakery.com", "drinkolipop.com", "drinkpoppi.com", "partakefoods.com", "sightglasscoffee.com", "bluebottlecoffee.com", "workshopcoffee.com", "squaremilecoffee.com", "postcardteas.com", "jingtea.com", "rococochocolates.com", "pump-street.com", "pumpstreetchocolate.com", "valrhona.com", "laduree.com", "laduree.fr"],
   "Film & TV": ["imdb.com", "letterboxd.com", "boxd.it", "netflix.com", "rottentomatoes.com", "themoviedb.org", "mubi.com", "primevideo.com", "disneyplus.com", "max.com", "hbo.com", "tv.apple.com", "hulu.com", "criterion.com", "justwatch.com", "a24films.com"],
   Books: ["openlibrary.org", "goodreads.com", "thestorygraph.com", "app.thestorygraph.com", "bookshop.org", "uk.bookshop.org", "waterstones.com", "penguinrandomhouse.com", "penguin.co.uk", "barnesandnoble.com", "books.google.com", "blackwells.co.uk", "faber.co.uk", "harpercollins.com", "simonandschuster.com", "audible.com", "audible.co.uk"],
   Kids: ["jojomamanbebe.co.uk", "jojomamanbebe.com", "bonpoint.com", "smallable.com", "mamasandpapas.com", "littlegreenradicals.co.uk", "polarnopyret.co.uk", "polarnopyret.com", "petitbateau.co.uk", "petit-bateau.us", "jacadi.com", "jacadi.co.uk", "konges-slojd.com", "lovevery.com", "maisonette.com", "pottery-barn-kids.com", "potterybarnkids.com", "babyshop.com", "alexandalexa.com", "stokke.com", "bugaboo.com"],
@@ -59,7 +59,7 @@ const DOMAINS: Partial<Record<Exclude<Cat, "Other">, string[]>> = {
   Perfume: ["fragrantica.com", "byredo.com", "diptyqueparis.com", "lelabofragrances.com", "jomalone.com", "jomalone.co.uk", "creedfragrances.com", "creedboutique.com", "parfums-de-marly.com", "bykilian.com", "fredericmalle.com", "franciskurkdjian.com", "essentialparfums.com", "maisonmargiela-fragrances.com", "penhaligons.com", "floraperfumes.com", "ormondejayne.com", "perfumesociety.org", "basenotes.com", "theperfumeshop.com", "xerjoff.com", "initio-parfums.com", "phlur.com", "dsandDurga.com", "dsanddurga.com", "goldfieldandbanks.com", "abelodor.com", "glossierfragrance.com", "escentric.com"],
   Jewelry: ["tiffany.com", "tiffany.co.uk", "cartier.com", "vancleefarpels.com", "bulgari.com", "mejuri.com", "monicavinader.com", "catbirdnyc.com", "missoma.com", "astleyclarke.com", "pandora.net", "swarovski.com", "messika.com", "chopard.com", "graff.com", "sophiebuhai.com", "anitako.com", "jennifermeyer.com", "aurate.com", "ana-luisa.com", "laurenrubinski.com", "boodles.com", "davidyurman.com", "alighieri.co.uk", "completedworks.com", "rolex.com", "omegawatches.com"],
   Fashion: ["net-a-porter.com", "mytheresa.com", "farfetch.com", "ssense.com", "matchesfashion.com", "matches.com", "zara.com", "hm.com", "cos.com", "arket.com", "mango.com", "thereformation.com", "everlane.com", "toteme-studio.com", "theory.com", "aritzia.com", "revolve.com", "fwrd.com", "shopbop.com", "nordstrom.com", "saksfifthavenue.com", "bergdorfgoodman.com", "selfridges.com", "harveynichols.com", "uniqlo.com", "nike.com", "adidas.com", "adidas.co.uk", "newbalance.com", "newbalance.co.uk", "gucci.com", "prada.com", "miumiu.com", "louisvuitton.com", "hermes.com", "celine.com", "bottegaveneta.com", "ysl.com", "loewe.com", "khaite.com", "jacquemus.com", "ganni.com", "sezane.com", "rouje.com", "shopdoen.com", "lululemon.com", "aloyoga.com", "skims.com", "vinted.com", "vinted.co.uk", "depop.com", "therealreal.com", "vestiairecollective.com", "poshmark.com", "asos.com", "zalando.co.uk", "endclothing.com", "mrporter.com", "theoutnet.com", "jcrew.com", "madewell.com", "stories.com", "massimodutti.com", "reiss.com", "allsaints.com", "acnestudios.com", "thefrankieshop.com", "agolde.com", "levi.com", "converse.com", "vans.com", "drmartens.com", "manoloblahnik.com", "jimmychoo.com", "aquazzura.com", "gianvitorossi.com", "therow.com", "staud.clothing", "faithfullthebrand.com", "realisationpar.com", "maje.com", "sandro-paris.com", "balenciaga.com", "valentino.com", "versace.com", "fendi.com", "dior.com", "chanel.com", "burberry.com", "ralphlauren.com", "polene-paris.com", "aspinaloflondon.com", "freepeople.com", "urbanoutfitters.com", "hollandcooper.com", "boden.com", "jigsaw-online.com", "me-and-em.com", "whistles.com", "kitri.co"],
-  Home: ["ikea.com", "breville.com", "smeg.com", "kitchenaid.com", "delonghi.com", "nespresso.com", "westelm.com", "westelm.co.uk", "potterybarn.com", "cb2.com", "crateandbarrel.com", "rh.com", "conranshop.co.uk", "hay.com", "hay.dk", "fermliving.com", "audocph.com", "muuto.com", "vitra.com", "soho-home.com", "sohohome.com", "loafsofa.com", "loaf.com", "habitat.co.uk", "johnlewis.com", "zarahome.com", "hm.com/home", "hayneedle.com", "jonathanadler.com", "anthropologie.com", "heals.com", "made.com", "maisonsdumonde.com", "skandium.com", "matilda-goad.com", "matildagoad.com", "lagervelt.com", "astier-de-villatte.com"],
+  Home: ["ikea.com", "westelm.com", "westelm.co.uk", "potterybarn.com", "cb2.com", "crateandbarrel.com", "rh.com", "conranshop.co.uk", "hay.com", "hay.dk", "fermliving.com", "audocph.com", "muuto.com", "vitra.com", "soho-home.com", "sohohome.com", "loafsofa.com", "loaf.com", "habitat.co.uk", "johnlewis.com", "zarahome.com", "hm.com/home", "hayneedle.com", "jonathanadler.com", "anthropologie.com", "heals.com", "made.com", "maisonsdumonde.com", "skandium.com", "matilda-goad.com", "matildagoad.com", "lagervelt.com", "astier-de-villatte.com"],
 };
 
 const LD_TYPES: Record<string, Cat> = {
@@ -182,7 +182,7 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Anklet", ["anklet"]],
   ],
   Home: [
-    ["Appliance", ["espresso machine", "coffee machine", "coffee maker", "blender", "toaster", "kettle", "grinder", "air fryer", "stand mixer", "juicer", "appliance", "vacuum", "dishwasher", "microwave"]],
+    ["Appliance", ["vacuum", "dishwasher", "washing machine", "tumble dryer", "air purifier", "humidifier", "fan heater"]],
     ["Candle", ["candle"]],
     ["Sofa", ["sofa", "couch", "sectional", "loveseat"]],
     ["Chair", ["chair", "armchair", "stool", "bench"]],
@@ -235,6 +235,8 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Wine", ["wine", "vineyard", "domaine", "château", "chateau"]],
   ],
   Pantry: [
+    ["Coffee machine", ["espresso machine", "coffee machine", "coffee maker", "bean to cup", "nespresso"]],
+    ["Appliance", ["kettle", "toaster", "blender", "grinder", "air fryer", "stand mixer", "juicer", "milk frother", "frother", "microwave", "kitchen appliance"]],
     ["Snack", ["snack", "snacks", "chips", "crisps", "puffs", "cheetos", "doritos", "pringles", "takis", "popcorn", "pretzel", "pretzels", "crackers", "cookies", "biscuits", "oreo", "oreos", "candy", "sweets", "gummy", "gummies", "chocolate bar", "kitkat", "kit kat", "m&ms", "skittles", "haribo", "trail mix", "granola bar", "jerky"]],
     ["Olive oil", ["olive oil", "extra virgin"]],
     ["Coffee", ["coffee", "espresso", "beans"]],
@@ -434,7 +436,8 @@ function score(s: PageSignals): RawResult {
   if (!isProduct && /\bmuseum\b/i.test(`${title} \n ${desc}`)) add("Places", 10);
 
   // A machine for the kitchen is a home thing, even when its name says "espresso" or "coffee".
-  if (/\b(machine|maker|blender|toaster|kettle|grinder|air fryer|mixer|juicer|appliance|frother)\b/i.test(title)) add("Home", 10);
+  // A kitchen machine belongs with food and drink (Pantry › Appliances), and shows in Home too (see categorize).
+  if (/\b(espresso machine|coffee machine|coffee maker|blender|toaster|kettle|grinder|air fryer|stand mixer|juicer|frother)\b/i.test(title)) add("Pantry", 12);
 
   // A workout video on YouTube, TikTok or Instagram.
   if (/(^|\.)(youtube\.com|youtu\.be|tiktok\.com|instagram\.com)$/.test(host) && /\b(workout|work out|exercise|hiit|pilates|yoga flow|full[- ]body|abs|glutes|cardio|stretch(ing)?|mobility|strength training|reps|sets)\b/i.test(`${title} \n ${desc}`)) {
@@ -580,6 +583,8 @@ export function categorize(s: PageSignals): Result {
   const moved = HOME[r.category];
   const alsoIn = r.alsoIn?.map(homeOf);
   const kind = r.category === "Brands" ? ({ "Perfume brand": "Beauty brand", "Jewelry brand": "Fashion brand" } as Record<string, string>)[r.kind ?? ""] ?? r.kind : r.kind;
+  // A kitchen appliance Liked sorted itself: in Pantry, and in Home too.
+  if (r.category === "Pantry" && /^(Coffee machine|Appliance)$/.test(kind ?? "")) return { ...r, category: "Pantry", alsoIn: [...new Set([...(alsoIn ?? []), "Home" as Category])], kind };
   if (!moved) return { ...r, category: r.category as Category, alsoIn, kind };
   return { ...r, category: moved.category, alsoIn, kind: moved.kind(r.kind) };
 }
