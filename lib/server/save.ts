@@ -65,7 +65,10 @@ async function keepGooglePhoto(userId: string, p: LinkPreview): Promise<LinkPrev
 
 export async function saveLink(userId: string, link: string, html?: string): Promise<Like> {
   if (isGooglePlaceLink(link)) {
-    const place = await googlePlace(link, html || undefined).catch(() => null);
+    const place = await googlePlace(link, html || undefined).catch((e) => {
+      if (e instanceof UnfurlError) throw e; // e.g. a whole Google Maps list
+      return null;
+    });
     if (place) return addLike(userId, await keepGooglePhoto(userId, place));
   }
   if (isInstagramLink(link)) {

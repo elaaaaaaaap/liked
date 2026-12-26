@@ -1,7 +1,7 @@
 import "server-only";
 import * as cheerio from "cheerio";
 import type { Category, LinkPreview } from "@/lib/types";
-import { fetchHtml } from "@/lib/unfurl";
+import { fetchHtml, UnfurlError } from "@/lib/unfurl";
 import { photoOf } from "./placePhoto";
 
 /**
@@ -159,6 +159,10 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
     }
   }
   const $ = cheerio.load(html);
+  // A shared Google Maps list ("Shared places list · Dec 26 · Lucia"), not a place: say so rather than save it.
+  const pageTitle = `${$('meta[property="og:title"]').attr("content") ?? ""} ${$("title").first().text()}`;
+  if (/\/placelists?\b|\/lists?\//.test(finalUrl.pathname) || /shared places list|saved places|\blist\s*·/i.test(pageTitle))
+    throw new UnfurlError("That’s a Google Maps list, not one place. Open the list and share each place from it instead.");
   const fromLink = fromUrl(finalUrl);
   const travelHotel = /\/travel\/hotels\b/.test(finalUrl.pathname) || /\/travel\/hotels\b/.test(start.pathname);
 
