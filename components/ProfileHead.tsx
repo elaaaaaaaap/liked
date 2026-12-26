@@ -108,6 +108,7 @@ export function ProfileHead({
         )}
         <div>
           <p className="profile-name">{person.name}</p>
+          <p className="profile-handle-compact">@{person.username}</p>
           <p className="profile-meta">
             @{person.username} · {plural(stats.likes, "like")} · {followLink(stats.followers, "follower")} · {followLink(stats.following, "following")}
           </p>
