@@ -96,10 +96,20 @@ export function FeedView({ initial, me, savedUrls }: { initial: { posts: FeedPos
 
   // Every half minute (and when you come back to the app), look for new posts.
   // At the top of the feed they just appear; further down, a button says there are new ones.
-  useEvery(30_000, async () => {
+  useEvery(20_000, async () => {
     const res = await fetch("/api/feed", { cache: "no-store" }).catch(() => null);
     if (!res?.ok) return;
     const data = (await res.json()) as { posts: FeedPost[]; next: number | null };
+    // Anything deleted (or made private) since: take it off the feed straight away, wherever you are.
+    if (data.posts.length) {
+      const fresh = new Set(data.posts.flatMap((p) => p.likes.map((l) => l.id)));
+      const since = Math.min(...data.posts.map((p) => p.at));
+      const pruned = posts
+        .map((p) => (p.at >= since ? { ...p, likes: p.likes.filter((l) => fresh.has(l.id)) } : p))
+        .filter((p) => p.likes.length > 0);
+      const removed = pruned.reduce((n, p) => n + p.likes.length, 0) !== posts.reduce((n, p) => n + p.likes.length, 0);
+      if (removed) setPosts(pruned);
+    } else if (posts.length) setPosts([]);
     const changed = data.posts[0]?.key !== posts[0]?.key || data.posts[0]?.likes.length !== posts[0]?.likes.length;
     if (!changed) return;
     if (window.scrollY < 300) {
