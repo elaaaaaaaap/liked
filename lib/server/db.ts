@@ -119,6 +119,11 @@ update likes set also_in = replace(replace(replace(also_in, '"Fashion"', '"Close
   where also_in ~ '"(Fashion|Jewelry)"';
 update users set category_visibility = replace(category_visibility::text, '"Fashion"', '"Closet"')
   where category_visibility::text like '%"Fashion"%';
+-- Restaurants is now Dining (restaurants, cafés and bars).
+update likes set category = 'Dining' where category = 'Restaurants';
+update likes set also_in = replace(also_in, '"Restaurants"', '"Dining"') where also_in like '%"Restaurants"%';
+update users set category_visibility = replace(category_visibility::text, '"Restaurants"', '"Dining"')
+  where category_visibility::text like '%"Restaurants"%';
 -- Everyone follows Liked's founder (@ela).
 insert into follows (follower_id, following_id, status)
   select u.id, e.id, 'accepted' from users u join users e on e.username = 'ela' where u.id <> e.id

@@ -15,7 +15,7 @@ export const CATEGORIES = [
   "Audio",
   "Books",
   "Stays",
-  "Restaurants",
+  "Dining",
   "Places",
   "Other",
 ] as const;
@@ -143,7 +143,7 @@ export const DONE_LABEL: Record<Category, { label: string; todo: string; color: 
   Art: { label: "Seen", todo: "To see", color: "#9c3d54" },
   Audio: { label: "Listened", todo: "To listen", color: "#a06a1b" },
   Stays: { label: "Been", todo: "To visit", color: "#a3542f" },
-  Restaurants: { label: "Been", todo: "To visit", color: "#a3542f" },
+  Dining: { label: "Been", todo: "To visit", color: "#a3542f" },
   Places: { label: "Been", todo: "To visit", color: "#a3542f" },
   Other: { label: "Done", todo: "To do", color: "#5f5f5f" },
 };
@@ -191,7 +191,9 @@ export function sectionsOf(category: Category | string): readonly string[] | nul
       ? FILM_SECTIONS
       : category === "Art"
         ? ART_SECTIONS
-        : category === "Beauty"
+        : category === "Dining"
+          ? DINING_SECTIONS
+          : category === "Beauty"
           ? BEAUTY_SECTIONS
           : category === "Audio"
             ? AUDIO_SECTIONS
@@ -204,6 +206,15 @@ export function sectionsOf(category: Category | string): readonly string[] | nul
 export const ART_SECTIONS = ["Artworks", "Artists"] as const;
 export const ARTIST_TYPES = ["Artist", "Painter", "Ceramicist", "Sculptor", "Photographer", "Illustrator", "Printmaker", "Textile artist", "Muralist", "Filmmaker", "Designer"];
 export const isArtist = (kind: string | null) => !!kind && ARTIST_TYPES.some((t) => t.toLowerCase() === kind.toLowerCase());
+
+/** Dining splits into restaurants, cafés and bars, each ranked on its own. */
+export const DINING_SECTIONS = ["Restaurants", "Cafés", "Bars"] as const;
+export function diningSection(kind: string | null): (typeof DINING_SECTIONS)[number] {
+  const k = (kind ?? "").toLowerCase();
+  if (/caf[eé]|coffee|bakery|pastry|patisserie|pâtisserie|tea ?room|tea house|juice/.test(k)) return "Cafés";
+  if (/\bbars?\b|\bpub\b|cocktail|tavern|izakaya|speakeasy|lounge|nightclub|brewery/.test(k)) return "Bars";
+  return "Restaurants";
+}
 
 /** Beauty splits into beauty products and perfume. */
 export const BEAUTY_SECTIONS = ["Beauty", "Perfume"] as const;
@@ -222,6 +233,7 @@ export function subsectionOf(l: Pick<Like, "category" | "kind">, category: Categ
   if (category === "Closet") return fashionSection(l.kind);
   if (category === "Film & TV") return isTv(l.kind) ? "TV" : "Films";
   if (category === "Art") return isArtist(l.kind) ? "Artists" : "Artworks";
+  if (category === "Dining") return diningSection(l.kind);
   if (category === "Beauty") return isPerfume(l.kind) ? "Perfume" : "Beauty";
   if (category === "Audio") return isPodcast(l.kind) ? "Podcasts" : "Music";
   if (category === "Wellness") return isWorkout(l.kind) ? "Workouts" : "Wellness";

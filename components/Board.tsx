@@ -488,7 +488,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
           ? "films"
           : view === "Places"
           ? "places"
-          : view === "Restaurants"
+          : view === "Dining"
             ? "venues?type=restaurants&"
             : view === "Stays"
               ? "venues?type=hotels&"
@@ -553,7 +553,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
   }
 
   const searchesNames =
-    view === "Places" || view === "Restaurants" || view === "Stays";
+    view === "Places" || view === "Dining" || view === "Stays";
 
   async function addPlace(p: PlaceHit) {
     setPending(p.name);
@@ -562,7 +562,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
     setError(null);
     try {
       const endpoint =
-        view === "Restaurants"
+        view === "Dining"
           ? "/api/venues?type=restaurants"
           : view === "Stays"
             ? "/api/venues?type=hotels"
@@ -648,7 +648,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
             <PostComposer
               key={view}
               title={null}
-              startMode={view === "Books" ? "book" : view === "Film & TV" ? "film" : view === "Places" ? "place" : view === "Restaurants" ? "restaurant" : view === "Stays" ? "hotel" : "link"}
+              startMode={view === "Books" ? "book" : view === "Film & TV" ? "film" : view === "Places" ? "place" : view === "Dining" ? "restaurant" : view === "Stays" ? "hotel" : "link"}
               fixed={view !== "All" && view !== "Deleted"}
               pending={pending}
               onPosted={(l) => {
@@ -1210,9 +1210,9 @@ function EditDialog({
             </select>
           </label>
         )}
-        {(["Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
-          // Picking a section sets the type: Perfume / Podcast / Workout, or back to the plain list.
-          const KIND: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null };
+        {(["Dining", "Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
+          // Picking a section sets the type: Perfume / Podcast / Workout / Café…, or back to the plain list.
+          const KIND: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar" };
           const current = subsectionOf(draft, c);
           return (
             <label className="field" key={c}>

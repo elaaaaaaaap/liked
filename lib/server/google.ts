@@ -88,11 +88,11 @@ function categoryOf(osm: Osm | null, name: string, travelHotel: boolean): { cate
   if (c === "tourism" && /hotel|guest_house|hostel|motel|apartment|chalet/.test(t)) return { category: "Stays", kind: t === "guest_house" ? "B&B" : "Hotel" };
   if (c === "amenity" && /restaurant|cafe|bar|pub|fast_food|food_court|ice_cream|biergarten/.test(t)) {
     const kind = t === "cafe" ? "Café" : t === "bar" || t === "pub" ? "Bar" : "Restaurant";
-    return { category: "Restaurants", kind };
+    return { category: "Dining", kind };
   }
-  if (c === "shop" && /bakery|pastry|deli|coffee/.test(t)) return { category: "Restaurants", kind: t === "bakery" ? "Bakery" : "Café" };
+  if (c === "shop" && /bakery|pastry|deli|coffee/.test(t)) return { category: "Dining", kind: t === "bakery" ? "Bakery" : "Café" };
   if (HOTEL.test(name)) return { category: "Stays", kind: "Hotel" };
-  if (FOOD.test(name)) return { category: "Restaurants", kind: /caf[eé]|coffee/i.test(name) ? "Café" : /\bbar|pub\b/i.test(name) ? "Bar" : "Restaurant" };
+  if (FOOD.test(name)) return { category: "Dining", kind: /caf[eé]|coffee/i.test(name) ? "Café" : /\bbar|pub\b/i.test(name) ? "Bar" : "Restaurant" };
   const kind = c === "shop" ? "Shop" : c === "tourism" && t === "museum" ? "Museum" : c === "leisure" && t === "park" ? "Park" : c === "natural" && t === "beach" ? "Beach" : "Place";
   return { category: "Places", kind };
 }

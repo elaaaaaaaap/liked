@@ -4,7 +4,7 @@ import type { Category } from "./types";
  * What the sorter scores. Perfume, Styling, Podcasts and Music are told apart here,
  * then filed as sections of Beauty, Fashion and Audio (see categorize below).
  */
-type Cat = Category | "Fashion" | "Jewelry" | "Perfume" | "Styling" | "Podcasts" | "Music";
+type Cat = Category | "Restaurants" | "Fashion" | "Jewelry" | "Perfume" | "Styling" | "Podcasts" | "Music";
 
 export interface PageSignals {
   host: string;
@@ -543,6 +543,7 @@ export function cleanSite(site: string | null): string | null {
 
 /** Where each scored kind of thing lives: clothes, jewelry and styling in Closet, perfume in Beauty, podcasts and music in Audio. */
 const HOME: Partial<Record<Cat, { category: Category; kind: (k: string | null) => string | null }>> = {
+  Restaurants: { category: "Dining", kind: (k) => k ?? "Restaurant" },
   Fashion: { category: "Closet", kind: (k) => k },
   Jewelry: { category: "Closet", kind: (k) => k ?? "Jewelry" },
   Perfume: { category: "Beauty", kind: (k) => (k && /perfume|parfum|toilette|extrait|cologne|mist|fragrance/i.test(k) ? k : "Perfume") },
