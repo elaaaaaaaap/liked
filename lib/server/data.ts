@@ -870,7 +870,7 @@ export async function repairGooglePlaces(after = ""): Promise<{ fixed: string[];
   );
   const fixed: string[] = [];
   for (const r of rows) {
-    const fix = await retypePlace(r.title, r.kind).catch(() => null);
+    const fix = await retypePlace(r.title, r.kind, r.location).catch(() => null);
     if (!fix) continue;
     await query("update likes set title = $2, kind = $3, location = coalesce(location, $4), category = $5 where id = $1", [r.id, fix.title.slice(0, 300), fix.kind, fix.location, fix.category]);
     fixed.push(`${fix.title} → ${fix.kind ?? "?"}${fix.location ? ` (${fix.location})` : ""}`);

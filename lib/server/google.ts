@@ -300,9 +300,10 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
  * Re-reads a saved Google Maps place: splits an address out of its name, finds what it is on OpenStreetMap,
  * and returns the corrected name, type and town (null when nothing better was found).
  */
-export async function retypePlace(title: string, kind: string | null): Promise<{ title: string; kind: string | null; location: string | null; category: Category } | null> {
-  const { name, address } = splitNameAddress(title);
-  const osm = await findPlace(name, address, null, null);
+export async function retypePlace(title: string, kind: string | null, knownTown: string | null = null): Promise<{ title: string; kind: string | null; location: string | null; category: Category } | null> {
+  const { name, address } = splitNameAddress(title.replace(/[’‘]/g, "'"));
+  // Its town, if we already know it, helps find the right one ("Lenny's Apizza" in London, not Connecticut).
+  const osm = await findPlace(name, address ?? knownTown, null, null);
   const generic = !kind || kind === "Place";
   const better = osm ? categoryOf(osm, name, false).kind : null;
   const newKind = generic && better && better !== "Place" ? better : kind;
