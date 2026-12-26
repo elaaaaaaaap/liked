@@ -11,6 +11,7 @@ const ALPHABETICAL = [...CATEGORIES].filter((c) => c !== "Other").sort((a, b) =>
 interface Result {
   like: Like;
   user: { username: string; name: string; avatarV: number | null };
+  rank?: { score: number; place: number; of: number; group: string };
 }
 
 /** Search what the people you follow have liked: pick a category, type a word, or both. */
@@ -75,12 +76,12 @@ export function SearchView({ savedUrls }: { savedUrls: string[] }) {
 
   return (
     <div className="search-page">
-      <h1 className="view-title">Search for</h1>
+      <h1 className="view-title">Discover</h1>
       <p className="search-sub">Everything the people you follow have liked.</p>
       <input
         className="search-input"
         type="search"
-        placeholder="Search for boots, London, a brand…"
+        placeholder="Search boots, London, a brand…"
         value={q}
         onChange={(e) => setQ(e.target.value)}
         autoFocus
@@ -105,7 +106,7 @@ export function SearchView({ savedUrls }: { savedUrls: string[] }) {
             {results.length === 200 ? "200+" : results.length} {results.length === 1 ? "thing" : "things"} from {people} {people === 1 ? "person" : "people"}
           </p>
           <div className="grid">
-            {results.map(({ like, user }) => (
+            {results.map(({ like, user, rank }) => (
               <div key={like.id} className="search-result">
                 <Link className="search-owner" href={`/${user.username}`}>
                   {user.name}
@@ -116,6 +117,7 @@ export function SearchView({ savedUrls }: { savedUrls: string[] }) {
                   onHeart={() => (saved.has(like.url) ? unsave(like.url) : save(like.id, like.url))}
                   onComments={() => setCommenting(like)}
                   commentCount={counts[like.id] ?? 0}
+                  rank={rank}
                 />
               </div>
             ))}

@@ -17,7 +17,7 @@ export interface User {
 }
 
 /** Words that can't be usernames because they are pages. */
-const RESERVED = new Set(["api", "feed", "search", "insights", "notifications", "invite", "join", "share", "reset", "new", "add-button", "manifest.webmanifest", "welcome", "login", "signup", "logout", "people", "settings", "about", "help", "admin", "liked", "everything", "_next", "clip", "add", "button", "deleted", "backup"]);
+const RESERVED = new Set(["api", "feed", "search", "discover", "insights", "notifications", "invite", "join", "share", "reset", "new", "add-button", "manifest.webmanifest", "welcome", "login", "signup", "logout", "people", "settings", "about", "help", "admin", "liked", "everything", "_next", "clip", "add", "button", "deleted", "backup"]);
 
 export function validateUsername(raw: string): string | null {
   const u = raw.trim().toLowerCase().replace(/^@/, "");

@@ -730,6 +730,8 @@ export async function commentCounts(likeIds: string[]): Promise<Record<string, n
 export interface SearchResult {
   like: Like;
   user: { username: string; name: string; avatarV: number | null };
+  /** Their score for it, from their own ranking (shown on the card). */
+  rank?: { score: number; place: number; of: number; group: string };
 }
 
 /**
@@ -776,6 +778,24 @@ export async function searchFollowing(viewerId: string, q: string, category?: st
     if (!canSeeItem(r as { category: string; url: string; visibility?: unknown }, vis.get(owner)!)) continue;
     out.push({ like: toLike(r), user: { username: r.username as string, name: r.user_name as string, avatarV: r.avatar_v == null ? null : Number(r.avatar_v) } });
     if (out.length === 200) break;
+  }
+  // Each person's score for what they've ranked, out of 10 within its group (as on their own page).
+  const shown = new Set(out.map((r) => r.like.id));
+  const owners = [...new Set(rows.filter((r) => shown.has(r.id as string)).map((r) => r.user_id as string))];
+  if (owners.length) {
+    const ranked = await query<Record<string, unknown>>(
+      `select ${LIKE_COLUMNS}, user_id from likes where user_id = any(string_to_array($1::text, ',')) and rank_pos is not null and deleted_at is null`,
+      [owners.join(",")],
+    );
+    const rankOf = new Map<string, SearchResult["rank"]>();
+    for (const owner of owners) {
+      const mine = ranked.filter((r) => r.user_id === owner).map(toLike);
+      for (const group of new Set(mine.map(rankGroup))) {
+        const list = rankedIn(mine, group);
+        list.forEach((l, k) => rankOf.set(l.id, { score: scoreAt(k, list.length), place: k + 1, of: list.length, group }));
+      }
+    }
+    for (const r of out) r.rank = rankOf.get(r.like.id);
   }
   return out;
 }

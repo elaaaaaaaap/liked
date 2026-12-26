@@ -77,8 +77,8 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
             <Link className="nav-item is-main" href="/">
               <span>My likes</span>
             </Link>
-            <Link className="nav-item is-main" href="/search">
-              <span>Search for</span>
+            <Link className="nav-item is-main" href="/discover">
+              <span>Discover</span>
             </Link>
             <div className="nav-gap" />
             {viewer.founder && (
