@@ -241,6 +241,8 @@ export function parsePage(html: string, finalUrl: URL): LinkPreview {
 
   const ld = collectJsonLd($);
   const ldTypes = ld.flatMap(typesOf);
+  // A Wikipedia biography: its infobox has a "Born" row.
+  if (/wikipedia\.org$/.test(finalUrl.hostname) && $(".infobox th").filter((_, el) => /^\s*born\s*$/i.test($(el).text())).length) ldTypes.push("Person");
   // The most specific node is usually the thing the page is about.
   const main =
     ld.find((n) => typesOf(n).some((t) => !["WebSite", "WebPage", "Organization", "BreadcrumbList", "SearchAction", "ImageObject", "ItemPage", "CollectionPage"].includes(t))) ??

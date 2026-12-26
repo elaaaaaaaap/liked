@@ -2,6 +2,7 @@ import "server-only";
 import type { Like, LinkPreview } from "@/lib/types";
 import { parsePage, unfurl, UnfurlError } from "@/lib/unfurl";
 import { isPinterestLink, pinterestPin } from "./pinterest";
+import { isSpotifyLink, spotifyItem } from "./spotify";
 import sharp from "sharp";
 import { addLike, savePhoto } from "./data";
 import { googlePlace, isGooglePlaceLink } from "./google";
@@ -77,6 +78,13 @@ export async function previewLink(userId: string, link: string, html?: string): 
     });
     if (place) return keepGooglePhoto(userId, place);
   }
+  if (isSpotifyLink(link)) {
+    const item = await spotifyItem(link);
+    if (item) return item;
+  }
+  // Someone's profile on Instagram, TikTok or X: a person, with their profile picture.
+  const profile = socialProfile(link);
+  if (profile && !html) return profile;
   if (isInstagramLink(link)) {
     const post = await instagramLike(userId, link, html || undefined).catch(() => null);
     if (post) return post;
@@ -102,5 +110,45 @@ export async function previewLink(userId: string, link: string, html?: string): 
     if (/net-a-porter|mrporter/.test(link)) return { url: link, title: "", image: null, images: [], description: null, site: "Net-a-Porter", category: "Closet", kind: null, brand: null, location: null, price: null } as LinkPreview;
     throw e;
   });
-  return fillFromLink(link, await airbnbRetry(link, preview));
+  return fillFromLink(link, nameFromLinkIfBlocked(link, await airbnbRetry(link, preview)));
+}
+
+/** instagram.com/name, tiktok.com/@name, x.com/name → a person (Instagram hides its pages from servers, so this is all we can read). */
+function socialProfile(link: string): LinkPreview | null {
+  let u: URL;
+  try {
+    u = new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`);
+  } catch {
+    return null;
+  }
+  const host = u.hostname.replace(/^www\./, "");
+  const parts = u.pathname.split("/").filter(Boolean);
+  let network: "instagram" | "tiktok" | "x" | null = null;
+  let handle: string | null = null;
+  if (/(^|\.)instagram\.com$/.test(host) && parts.length === 1 && !/^(p|reel|reels|tv|stories|explore|accounts)$/.test(parts[0])) [network, handle] = ["instagram", parts[0]];
+  else if (/(^|\.)tiktok\.com$/.test(host) && parts.length === 1 && parts[0].startsWith("@")) [network, handle] = ["tiktok", parts[0].slice(1)];
+  else if (/^(x|twitter)\.com$/.test(host) && parts.length === 1 && !/^(home|explore|search|i|settings)$/.test(parts[0])) [network, handle] = ["x", parts[0]];
+  if (!network || !handle || !/^[\w.]{1,40}$/.test(handle)) return null;
+  const image = `https://unavatar.io/${network}/${handle}`;
+  return {
+    url: `https://${host}/${network === "tiktok" ? "@" : ""}${handle}/`,
+    title: `@${handle}`,
+    image,
+    images: [image],
+    description: null,
+    site: network === "x" ? "X" : network === "tiktok" ? "TikTok" : "Instagram",
+    category: "People",
+    kind: network === "x" ? "X" : network === "tiktok" ? "TikTok" : "Instagram",
+    brand: null,
+    location: null,
+    price: null,
+  };
+}
+
+/** A shop that turned Liked away ("Home", "Access denied", "Just a moment…"): name it from its link instead. */
+function nameFromLinkIfBlocked(link: string, p: LinkPreview): LinkPreview {
+  if (p.title && !/^(home|homepage|access denied|just a moment|attention required|forbidden|403|404|page not found|not found|robot check|are you a robot|captcha|error)\b/i.test(p.title.trim())) return p;
+  const slug = new URL(link).pathname.split("/").filter(Boolean).pop() ?? "";
+  const name = titleCase(decodeURIComponent(slug).replace(/\.[a-z]+$/i, "").replace(/[_+]/g, "-").replace(/-?\d{5,}$/, ""));
+  return name ? { ...p, title: name } : p;
 }

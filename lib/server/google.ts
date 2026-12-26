@@ -121,7 +121,10 @@ async function findPlace(name: string, address: string | null, lat: number | nul
   }
   if (address) {
     // The address usually finds the place itself ("5 Trebeck St, London" → Noble Rot Mayfair, a restaurant).
-    const at = await lookup(address, null, null);
+    // Long ones ("5 Trebeck St, Shepherd Market, London W1J 7LT, United Kingdom") are tried short too: street and town.
+    const bits = address.split(/,\s*/);
+    let at = await lookup(address, null, null);
+    if (!at && bits.length > 2) at = await lookup([bits[0], ...bits.slice(-2)].join(", "), null, null);
     if (at && sameName(at)) return at;
     // Otherwise the name, close to that address.
     if (at) {
@@ -131,7 +134,13 @@ async function findPlace(name: string, address: string | null, lat: number | nul
   }
   // Just a name: only trust a match with the same name ("Funny Bar" alone could be anywhere, so use the address above when there is one).
   const byName = await lookup(name, null, null);
-  if (byName && sameName(byName) && !address) return byName;
+  // A same-named place counts if there's no address to check, or it's in the same town, postcode or country as the address.
+  const inSameArea = (o: Osm) => {
+    if (!address) return true;
+    const a = simple(address);
+    return [o.address?.postcode, o.address?.city, o.address?.town, o.address?.village, o.address?.suburb].some((x) => x && a.includes(simple(x)));
+  };
+  if (byName && sameName(byName) && inSameArea(byName)) return byName;
   if (/ [-–] /.test(name)) {
     const after = await lookup(name.split(/ [-–] /).pop()!, lat, lon);
     if (after) return after;

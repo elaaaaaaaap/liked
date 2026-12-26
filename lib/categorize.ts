@@ -63,6 +63,7 @@ const DOMAINS: Partial<Record<Exclude<Cat, "Other">, string[]>> = {
 };
 
 const LD_TYPES: Record<string, Cat> = {
+  Person: "People",
   Hotel: "Stays",
   LodgingBusiness: "Stays",
   Resort: "Stays",
@@ -451,7 +452,8 @@ function score(s: PageSignals): RawResult {
   const shallow = s.path.split("/").filter(Boolean).length <= 2;
   // Not on a shop or catalogue that already says what it is (a book's page naming its illustrator isn't an artist's site).
   const known = [...score.values()].some((v) => v >= 12);
-  if (role && notAProduct && !known && (shallow || score.has("Art"))) {
+  const isPerson = s.ldTypes.includes("Person");
+  if (role && notAProduct && (isPerson || (!known && (shallow || score.has("Art"))))) {
     add("Art", 20);
     forcedKind = role;
   }
