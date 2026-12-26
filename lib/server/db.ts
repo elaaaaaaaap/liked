@@ -182,6 +182,10 @@ const MIGRATIONS: [string, string][] = [
     insert into follows (follower_id, following_id, status)
       select u.id, e.id, 'accepted' from users u join users e on e.username = 'ela' where u.id <> e.id
       on conflict (follower_id, following_id) do nothing;`],
+  // Saved before short Maps links were followed properly: a West Palm Beach restaurant that landed in Oklahoma City.
+  ["2026-12-26-blue-door-west-palm-beach", `
+    update likes set location = 'West Palm Beach, United States', kind = 'Restaurant', category = 'Dining'
+      where url like '%maps.app.goo.gl/HzZFHYX3Qh2YPtTw7%' and title ilike '%blue door%';`],
 ];
 
 /** Runs the data changes that haven't run yet. */

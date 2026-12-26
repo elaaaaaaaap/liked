@@ -70,7 +70,9 @@ async function politely() {
 
 async function lookup(name: string, lat: number | null, lon: number | null): Promise<Osm | null> {
   const near = lat != null && lon != null ? `&viewbox=${lon - 0.05},${lat + 0.05},${lon + 0.05},${lat - 0.05}&bounded=1` : "";
-  for (const extra of near ? [near, ""] : [""]) {
+  // Near a spot means near it: never fall back to the same name anywhere in the world (that's how a West Palm Beach
+  // restaurant became "Oklahoma City").
+  for (const extra of [near]) {
     try {
       await politely();
       const res = await fetch(
@@ -262,7 +264,13 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
   const pageTitle = `${$('meta[property="og:title"]').attr("content") ?? ""} ${$("title").first().text()}`;
   if (/\/placelists?\b|\/lists?\//.test(finalUrl.pathname) || /shared places list|saved places|\blist\s*·/i.test(pageTitle))
     throw new UnfurlError("That’s a Google Maps list, not one place. Open the list and share each place from it instead.");
-  const fromLink = fromUrl(finalUrl);
+  // Google can drop the ?q= ("Name, address") on its way to the page, so the link we started from counts too.
+  const fromPage = fromUrl(finalUrl), fromStart = fromUrl(start);
+  const fromLink = {
+    name: fromPage.name ?? fromStart.name,
+    lat: fromPage.lat ?? fromStart.lat,
+    lon: fromPage.lon ?? fromStart.lon,
+  };
   const travelHotel = /\/travel\/hotels\b/.test(finalUrl.pathname) || /\/travel\/hotels\b/.test(start.pathname);
 
   let name =
@@ -284,11 +292,14 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
   const split = splitNameAddress(name);
   name = split.name;
   const osm = await findPlace(name, split.address, fromLink.lat, fromLink.lon);
+  // Not on OpenStreetMap: the address still says which town it's in.
+  const area = !osm && split.address ? await lookup(split.address, null, null) : null;
   // What Google itself calls it ("Modern British restaurant"), when the browser sent the page.
   const googleKind = kindFromGoogle($('button[jsaction*="category"]').first().text());
   const { category, kind } = googleKind ? { category: listFor(googleKind), kind: googleKind } : categoryOf(osm, name, travelHotel);
-  const lat = fromLink.lat ?? (osm ? Number(osm.lat) : null);
-  const lon = fromLink.lon ?? (osm ? Number(osm.lon) : null);
+  const spot = osm ?? area;
+  const lat = fromLink.lat ?? (spot ? Number(spot.lat) : null);
+  const lon = fromLink.lon ?? (spot ? Number(spot.lon) : null);
 
   image ??= await websitePhoto(osm?.extratags?.website ?? osm?.extratags?.["contact:website"]);
   if (!image && lat != null && lon != null) image = await photoOf(name, osm?.address?.country ?? null, lat, lon, { venue: isVenue(kind), pretty: !isVenue(kind) });
@@ -304,7 +315,7 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
     category,
     kind,
     brand: null,
-    location: townOf(osm),
+    location: townOf(osm ?? area),
     price: null,
   };
 }
@@ -339,12 +350,10 @@ async function resolveShortLink(link: URL): Promise<URL> {
   let url = link;
   for (let hop = 0; hop < 5; hop++) {
     const res = await fetch(url, { redirect: "manual", headers: { "User-Agent": "curl/8.7.1", Accept: "*/*" }, signal: AbortSignal.timeout(7000) }).catch(() => null);
-    console.info("[resolveShortLink-hop]", hop, res?.status ?? "no response", (res?.headers.get("location") ?? "").slice(0, 160));
     const next = res && res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
     if (!next) break;
     url = new URL(next, url);
     if (/google\.[a-z.]+$/.test(url.hostname) && /\/maps/.test(url.pathname)) break;
   }
-  console.info("[resolveShortLink]", link.pathname, "→", url.hostname + url.pathname.slice(0, 120), url.searchParams.get("q")?.slice(0, 100) ?? "");
   return url;
 }
