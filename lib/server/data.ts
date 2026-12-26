@@ -634,3 +634,54 @@ export async function commentCounts(likeIds: string[]): Promise<Record<string, n
   );
   return Object.fromEntries(rows.map((r) => [r.like_id, r.n]));
 }
+
+export interface SearchResult {
+  like: Like;
+  user: { username: string; name: string; avatarV: number | null };
+}
+
+/**
+ * Search the likes of the people you follow (never your own): by category, by words
+ * ("boots", "London"), or both. Every word has to match somewhere: the name, brand, place,
+ * type, shop, description or note. Private lists stay private.
+ */
+export async function searchFollowing(viewerId: string, q: string, category?: string | null): Promise<SearchResult[]> {
+  const words = q.toLowerCase().split(/\s+/).map((w) => w.replace(/[%_\\]/g, "")).filter(Boolean).slice(0, 6);
+  if (!words.length && !category) return [];
+  const params: unknown[] = [viewerId];
+  const conds: string[] = [];
+  for (const w of words) {
+    params.push(`%${w}%`);
+    const n = params.length;
+    conds.push(
+      `(lower(coalesce(l.title,'')) like $${n} or lower(coalesce(l.brand,'')) like $${n} or lower(coalesce(l.location,'')) like $${n}
+        or lower(coalesce(l.kind,'')) like $${n} or lower(coalesce(l.site,'')) like $${n} or lower(coalesce(l.description,'')) like $${n}
+        or lower(coalesce(l.note,'')) like $${n} or lower(l.category) like $${n})`,
+    );
+  }
+  if (category) {
+    params.push(category);
+    conds.push(`(l.category = $${params.length} or coalesce(l.also_in,'') like '%"' || $${params.length} || '"%')`);
+  }
+  const rows = await query<Record<string, unknown>>(
+    `select ${LIKE_COLUMNS.split(", ").map((c) => `l.${c}`).join(", ")}, l.user_id, u.username, u.name as user_name, u.avatar_v
+     from likes l join users u on u.id = l.user_id
+     where l.deleted_at is null and not l.hidden and l.user_id <> $1
+       and l.user_id in (select following_id from follows where follower_id = $1 and status = 'accepted')
+       and ${conds.join(" and ")}
+     order by l.created_at desc
+     limit 400`,
+    params as never[],
+  );
+  const vis = new Map<string, { v: Record<string, Visibility>; family: boolean }>();
+  const out: SearchResult[] = [];
+  for (const r of rows) {
+    const owner = r.user_id as string;
+    if (!vis.has(owner)) vis.set(owner, { v: await visibilityOf(owner), family: await isFamily(owner, viewerId) });
+    const o = vis.get(owner)!;
+    if (!visible(o.v, r.category as string, true, o.family)) continue;
+    out.push({ like: toLike(r), user: { username: r.username as string, name: r.user_name as string, avatarV: r.avatar_v == null ? null : Number(r.avatar_v) } });
+    if (out.length === 200) break;
+  }
+  return out;
+}

@@ -2582,3 +2582,18 @@ kbd {
   font-style: italic;
   font-size: 20px;
 }
+
+/* Search */
+.search-sub { margin: -8px 0 20px; color: var(--muted); font-size: 14px; }
+.search-input {
+  width: 100%; max-width: 560px; border: 0; border-bottom: 1px solid var(--ink);
+  padding: 10px 0; font-size: 20px; background: transparent; outline: none; border-radius: 0;
+}
+.search-cats { margin: 18px 0 32px; }
+.search-hint, .search-count { color: var(--muted); font-size: 14px; }
+.search-count { margin: 0 0 20px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
+.search-owner {
+  display: block; margin-bottom: 8px; font-size: 11px; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--muted); text-decoration: none;
+}
+.search-owner:hover { color: var(--ink); }
