@@ -1,12 +1,10 @@
 export const CATEGORIES = [
   "Fashion",
   "Beauty",
-  "Perfume",
   "Jewelry",
   "Home",
   "Kids",
   "Gifts",
-  "Styling",
   "Brands",
   "Art",
   "Photos",
@@ -15,7 +13,7 @@ export const CATEGORIES = [
   "Wine",
   "Wellness",
   "Film & TV",
-  "Podcasts",
+  "Audio",
   "Books",
   "Stays",
   "Restaurants",
@@ -79,6 +77,7 @@ export const FASHION_SECTIONS = [
   "Bags",
   "Accessories",
   "Lingerie & swim",
+  "Styling",
   "Other fashion",
 ] as const;
 
@@ -104,6 +103,9 @@ const SECTION_OF_KIND: Record<string, FashionSection> = {
   gloves: "Accessories",
   swimwear: "Lingerie & swim",
   lingerie: "Lingerie & swim",
+  styling: "Styling",
+  outfit: "Styling",
+  look: "Styling",
 };
 
 /** Which Fashion section a like belongs in; also accepts a section name typed as its kind. */
@@ -119,21 +121,19 @@ export const DONE_LABEL: Record<Category, { label: string; todo: string; color: 
   Fashion: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
   Jewelry: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
   Beauty: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
-  Perfume: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
   Home: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
   Books: { label: "Read", todo: "To read", color: "#3d5a80" },
   "Film & TV": { label: "Watched", todo: "To watch", color: "#6b4a73" },
   Pantry: { label: "Tried", todo: "To try", color: "#8a6d1f" },
   Kids: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
   Gifts: { label: "Given", todo: "To give", color: "#9c3d54" },
-  Styling: { label: "Worn", todo: "To try", color: "#5f5f5f" },
   Photos: { label: "Done", todo: "To do", color: "#5f5f5f" },
   Brands: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
   People: { label: "Met", todo: "To meet", color: "#5f5f5f" },
   Wine: { label: "Tried", todo: "To try", color: "#7a2e3a" },
   Wellness: { label: "Tried", todo: "To try", color: "#4d7a70" },
   Art: { label: "Seen", todo: "To see", color: "#9c3d54" },
-  Podcasts: { label: "Listened", todo: "To listen", color: "#a06a1b" },
+  Audio: { label: "Listened", todo: "To listen", color: "#a06a1b" },
   Stays: { label: "Been", todo: "To visit", color: "#a3542f" },
   Restaurants: { label: "Been", todo: "To visit", color: "#a3542f" },
   Places: { label: "Been", todo: "To visit", color: "#a3542f" },
@@ -168,7 +168,7 @@ export function positionBetween(better: number | null, worse: number | null): nu
 }
 
 /** Categories with no tick (no "seen / to see"): everything in them is simply liked. */
-export const NO_TICK: readonly Category[] = ["Art", "Photos", "Styling", "Brands", "People"];
+export const NO_TICK: readonly Category[] = ["Art", "Photos", "Brands", "People"];
 export const hasTick = (c: Category) => !NO_TICK.includes(c);
 
 /** Film & TV splits into films and TV, the way Fashion splits into sections. */
@@ -177,7 +177,19 @@ export const isTv = (kind: string | null) => /\b(tv|show|series|season|docuserie
 
 /** The sections a category is split into, if any. */
 export function sectionsOf(category: Category | string): readonly string[] | null {
-  return category === "Fashion" ? FASHION_SECTIONS : category === "Film & TV" ? FILM_SECTIONS : category === "Art" ? ART_SECTIONS : null;
+  return category === "Fashion"
+    ? FASHION_SECTIONS
+    : category === "Film & TV"
+      ? FILM_SECTIONS
+      : category === "Art"
+        ? ART_SECTIONS
+        : category === "Beauty"
+          ? BEAUTY_SECTIONS
+          : category === "Audio"
+            ? AUDIO_SECTIONS
+            : category === "Wellness"
+              ? WELLNESS_SECTIONS
+              : null;
 }
 
 /** Art splits into artists (people) and artworks (pieces, prints, shows). */
@@ -185,11 +197,26 @@ export const ART_SECTIONS = ["Artworks", "Artists"] as const;
 export const ARTIST_TYPES = ["Artist", "Painter", "Ceramicist", "Sculptor", "Photographer", "Illustrator", "Printmaker", "Textile artist", "Muralist", "Filmmaker", "Designer"];
 export const isArtist = (kind: string | null) => !!kind && ARTIST_TYPES.some((t) => t.toLowerCase() === kind.toLowerCase());
 
+/** Beauty splits into beauty products and perfume. */
+export const BEAUTY_SECTIONS = ["Beauty", "Perfume"] as const;
+export const isPerfume = (kind: string | null) => /perfume|parfum|toilette|extrait|cologne|fragrance|body mist|scent/i.test(kind ?? "");
+
+/** Audio splits into music (songs, albums, playlists) and podcasts. */
+export const AUDIO_SECTIONS = ["Music", "Podcasts"] as const;
+export const isPodcast = (kind: string | null) => /podcast|episode/i.test(kind ?? "");
+
+/** Wellness splits into workouts (videos and classes to follow) and everything else. */
+export const WELLNESS_SECTIONS = ["Wellness", "Workouts"] as const;
+export const isWorkout = (kind: string | null) => /workout|exercise|training/i.test(kind ?? "");
+
 /** Which section of its category a like is in (tops, shoes… films, TV); null when the category has none. */
 export function subsectionOf(l: Pick<Like, "category" | "kind">, category: Category | string = l.category): string | null {
   if (category === "Fashion") return fashionSection(l.kind);
   if (category === "Film & TV") return isTv(l.kind) ? "TV" : "Films";
   if (category === "Art") return isArtist(l.kind) ? "Artists" : "Artworks";
+  if (category === "Beauty") return isPerfume(l.kind) ? "Perfume" : "Beauty";
+  if (category === "Audio") return isPodcast(l.kind) ? "Podcasts" : "Music";
+  if (category === "Wellness") return isWorkout(l.kind) ? "Workouts" : "Wellness";
   return null;
 }
 

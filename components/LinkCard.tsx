@@ -17,7 +17,7 @@ function subtitle(l: Like): string {
  * Things you buy are shown whole, never cropped: shop photos are often square or wide, and cropping
  * them to the card cut off the product (the "zoomed in" look). Places, stays and people still fill the card.
  */
-const WHOLE = new Set(["Fashion", "Beauty", "Perfume", "Jewelry", "Home", "Kids", "Gifts", "Brands", "Pantry", "Wine", "Wellness", "Books", "Film & TV", "Podcasts", "Art", "Other"]);
+const WHOLE = new Set(["Fashion", "Beauty", "Jewelry", "Home", "Kids", "Gifts", "Brands", "Pantry", "Wine", "Wellness", "Books", "Film & TV", "Audio", "Art", "Other"]);
 
 /** "3 Dec", or "3 Dec 2025" when it isn't this year. */
 function addedOn(at: number) {
@@ -119,7 +119,7 @@ export function LinkCard({
               alt=""
               loading="lazy"
               referrerPolicy="no-referrer"
-              className={WHOLE.has(like.category) ? "is-whole" : undefined}
+              className={WHOLE.has(like.category) && !/^(styling|workout)$/i.test(like.kind ?? "") ? "is-whole" : undefined}
               onLoad={(e) => {
                 // A wide picture (a banner, a room shot) shows whole rather than cut down to a sliver.
                 const { naturalWidth: w, naturalHeight: h } = e.currentTarget;

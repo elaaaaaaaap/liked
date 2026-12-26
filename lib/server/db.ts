@@ -100,6 +100,17 @@ create table if not exists follows (
 );
 create index if not exists follows_following on follows (following_id, status);
 alter table users add column if not exists welcome_pending boolean not null default false;
+-- Perfume is now a section of Beauty, Styling of Fashion, and Podcasts of the new Audio list.
+update likes set category = 'Beauty',
+  kind = case when kind ~* '(perfume|parfum|toilette|extrait|cologne|fragrance|body mist|scent)' then kind else 'Perfume' end
+  where category = 'Perfume';
+update likes set category = 'Fashion', kind = 'Styling' where category = 'Styling';
+update likes set category = 'Audio',
+  kind = case when kind ~* '(podcast|episode)' then kind else 'Podcast' end
+  where category = 'Podcasts';
+update likes set also_in = replace(replace(replace(also_in, '"Perfume"', '"Beauty"'), '"Styling"', '"Fashion"'), '"Podcasts"', '"Audio"')
+  where also_in ~ '"(Perfume|Styling|Podcasts)"';
+update likes set kind = 'Beauty brand' where category = 'Brands' and kind = 'Perfume brand';
 -- Everyone follows Liked's founder (@ela).
 insert into follows (follower_id, following_id, status)
   select u.id, e.id, 'accepted' from users u join users e on e.username = 'ela' where u.id <> e.id

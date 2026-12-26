@@ -29,12 +29,11 @@ function ago(at: number): string {
 const NOUN: Record<string, [string, string]> = {
   Books: ["book", "books"],
   "Film & TV": ["film or show", "films and shows"],
-  Podcasts: ["podcast", "podcasts"],
+  Audio: ["thing to listen to", "things to listen to"],
   Stays: ["place to stay", "places to stay"],
   Restaurants: ["restaurant", "restaurants"],
   Places: ["place", "places"],
   Art: ["artwork", "artworks"],
-  Perfume: ["perfume", "perfumes"],
   Pantry: ["pantry find", "pantry finds"],
 };
 

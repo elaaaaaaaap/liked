@@ -1185,6 +1185,24 @@ function EditDialog({
             </select>
           </label>
         )}
+        {(["Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
+          // Picking a section sets the type: Perfume / Podcast / Workout, or back to the plain list.
+          const KIND: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null };
+          const current = subsectionOf(draft, c);
+          return (
+            <label className="field" key={c}>
+              <span>{c} section</span>
+              <select
+                value={current ?? ""}
+                onChange={(e) => e.target.value !== current && setDraft({ ...draft, kind: KIND[e.target.value] ?? null })}
+              >
+                {(sectionsOf(c) ?? []).map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+          );
+        })}
         <div className="field">
           <span>Your photos</span>
           <div className="own-photos">

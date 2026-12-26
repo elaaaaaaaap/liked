@@ -1,5 +1,11 @@
 import type { Category } from "./types";
 
+/**
+ * What the sorter scores. Perfume, Styling, Podcasts and Music are told apart here,
+ * then filed as sections of Beauty, Fashion and Audio (see categorize below).
+ */
+type Cat = Category | "Perfume" | "Styling" | "Podcasts" | "Music";
+
 export interface PageSignals {
   host: string;
   path: string;
@@ -14,6 +20,14 @@ export interface PageSignals {
   person: string | null;
 }
 
+interface RawResult {
+  category: Cat;
+  alsoIn?: Cat[];
+  kind: string | null;
+  brand: string | null;
+  location: string | null;
+}
+
 interface Result {
   category: Category;
   alsoIn?: Category[];
@@ -23,8 +37,9 @@ interface Result {
 }
 
 /** Sites that are (almost) always about one thing. Matched against the end of the hostname. */
-const DOMAINS: Record<Exclude<Category, "Other">, string[]> = {
+const DOMAINS: Partial<Record<Exclude<Cat, "Other">, string[]>> = {
   Art: ["artsy.net", "artnet.com", "saatchiart.com", "artfinder.com", "singulart.com", "christies.com", "sothebys.com", "phillips.com", "bonhams.com", "tate.org.uk", "moma.org", "metmuseum.org", "guggenheim.org", "whitney.org", "gagosian.com", "whitecube.com", "hauserwirth.com", "davidzwirner.com", "pacegallery.com", "lissongallery.com", "victoria-miro.com", "serpentinegalleries.org", "royalacademy.org.uk", "nationalgallery.org.uk", "louvre.fr", "centrepompidou.fr", "partnershipeditions.com", "uprisetart.com", "uprise.art", "kingandmcgaw.com", "eyestorm.com", "avantarte.com", "1stdibs.com/art", "wikiart.org"],
+  Music: ["open.spotify.com", "spotify.link", "music.apple.com", "soundcloud.com", "bandcamp.com", "tidal.com", "deezer.com", "music.youtube.com", "music.amazon.com"],
   Podcasts: ["podcasts.apple.com", "open.spotify.com/show", "open.spotify.com/episode", "pocketcasts.com", "pca.st", "overcast.fm", "podcasts.google.com", "castbox.fm", "podbean.com", "acast.com", "shows.acast.com", "simplecast.com", "buzzsprout.com", "transistor.fm", "podchaser.com", "listennotes.com"],
   Wellness: ["moonjuice.com", "ritual.com", "drinkag1.com", "athleticgreens.com", "seed.com", "wildnutrition.com", "hum.com", "humnutrition.com", "thenueco.com", "artah.co", "symprove.com", "vitalproteins.com", "bioniq.com", "therabody.com", "hyperice.com", "ouraring.com", "whoop.com", "eightsleep.com", "classpass.com", "barrys.com", "psyclelondon.com", "1rebel.com", "equinox.com", "aloyoga.com/pages/alo-moves", "calm.com", "headspace.com", "drstolbergs.com", "doctorstolberg.com", "lumity.co.uk", "furtherfood.com", "beekeepersnaturals.com", "sakara.com", "thirdspace.london", "akt.com", "frame.co.uk", "bodyism.com", "sunlighten.com", "highersauna.com"],
   Brands: [],
@@ -47,7 +62,7 @@ const DOMAINS: Record<Exclude<Category, "Other">, string[]> = {
   Home: ["ikea.com", "westelm.com", "westelm.co.uk", "potterybarn.com", "cb2.com", "crateandbarrel.com", "rh.com", "conranshop.co.uk", "hay.com", "hay.dk", "fermliving.com", "audocph.com", "muuto.com", "vitra.com", "soho-home.com", "sohohome.com", "loafsofa.com", "loaf.com", "habitat.co.uk", "johnlewis.com", "zarahome.com", "hm.com/home", "hayneedle.com", "jonathanadler.com", "anthropologie.com", "heals.com", "made.com", "maisonsdumonde.com", "skandium.com", "matilda-goad.com", "matildagoad.com", "lagervelt.com", "astier-de-villatte.com"],
 };
 
-const LD_TYPES: Record<string, Category> = {
+const LD_TYPES: Record<string, Cat> = {
   Hotel: "Stays",
   LodgingBusiness: "Stays",
   Resort: "Stays",
@@ -73,10 +88,10 @@ const LD_TYPES: Record<string, Category> = {
   Photograph: "Art",
   Sculpture: "Art",
   ExhibitionEvent: "Art",
-  MusicRecording: "Other",
-  MusicAlbum: "Other",
-  MusicGroup: "Other",
-  MusicPlaylist: "Other",
+  MusicRecording: "Music",
+  MusicAlbum: "Music",
+  MusicGroup: "Music",
+  MusicPlaylist: "Music",
   TouristAttraction: "Places",
   Museum: "Places",
   LandmarksOrHistoricalBuildings: "Places",
@@ -85,11 +100,11 @@ const LD_TYPES: Record<string, Category> = {
   ArtGallery: "Places",
 };
 
-const OG_TYPES: [RegExp, Category, string | null][] = [
-  [/^music\.song/, "Other", "Song"],
-  [/^music\.album/, "Other", "Album"],
-  [/^music\.playlist/, "Other", "Playlist"],
-  [/^music\.(musician|radio)/, "Other", "Artist"],
+const OG_TYPES: [RegExp, Cat, string | null][] = [
+  [/^music\.song/, "Music", "Song"],
+  [/^music\.album/, "Music", "Album"],
+  [/^music\.playlist/, "Music", "Playlist"],
+  [/^music\.(musician|radio)/, "Music", "Artist"],
   [/^video\.movie/, "Film & TV", "Film"],
   [/^video\.(tv_show|episode)/, "Film & TV", "Series"],
   [/^books?\b/, "Books", "Book"],
@@ -101,7 +116,7 @@ const OG_TYPES: [RegExp, Category, string | null][] = [
  * What the thing is, per category. The first entry of each pair is what we display;
  * the rest are words that suggest it. Earlier entries win when several match.
  */
-const KINDS: Partial<Record<Category, [string, string[]][]>> = {
+const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
   Fashion: [
     ["Shoes", ["shoe", "sneaker", "trainer", "boot", "bootie", "bottillon", "bottine", "flip flop", "flip-flop", "slide", "ankle boot", "heel", "pump", "loafer", "sandal", "mule", "slingback", "ballet flat", "ballerina", "flats", "espadrille", "slipper", "clog", "platform", "derby", "oxford shoe", "kitten heel", "stiletto", "footwear"]],
     ["Bag", ["bag", "tote", "clutch", "handbag", "crossbody", "cross-body", "purse", "shoulder bag", "backpack", "hobo", "pouch", "satchel", "wallet"]],
@@ -190,11 +205,18 @@ const KINDS: Partial<Record<Category, [string, string[]][]>> = {
     ["Sculpture", ["sculpture", "ceramic sculpture"]],
     ["Artwork", ["artwork", "artist", "canvas"]],
   ],
+  Music: [
+    ["Playlist", ["playlist", "mix"]],
+    ["Album", ["album", "ep", "lp", "vinyl", "record"]],
+    ["Song", ["song", "single", "track"]],
+    ["Artist", ["artist", "band"]],
+  ],
   Podcasts: [
     ["Episode", ["episode"]],
     ["Podcast", ["podcast", "show"]],
   ],
   Wellness: [
+    ["Workout", ["workout", "work out", "exercise", "hiit", "full body", "abs", "glutes", "pilates workout", "yoga flow", "home workout", "strength training", "stretching routine", "stretch routine", "cardio", "mobility"]],
     ["Supplement", ["supplement", "vitamin", "magnesium", "collagen", "probiotic", "adaptogen", "capsules", "greens powder", "electrolytes"]],
     ["Tea", ["herbal tea", "tea", "tisane", "infusion"]],
     ["Class", ["pilates", "yoga", "reformer", "barre", "spin class", "hiit", "membership", "studio"]],
@@ -260,7 +282,7 @@ const KINDS: Partial<Record<Category, [string, string[]][]>> = {
  * Words that give a page away even when it never names the thing ("double-face sheepskin", "dm to order").
  * Each counts a little; several together tip the balance.
  */
-const CLUES: Partial<Record<Category, string[]>> = {
+const CLUES: Partial<Record<Cat, string[]>> = {
   Fashion: [
     "sheepskin", "shearling", "leather", "suede", "cashmere", "merino", "wool", "alpaca", "mohair", "cotton", "organic cotton", "linen", "silk",
     "satin", "denim", "jersey", "knit", "knitted", "crochet", "tweed", "poplin", "viscose", "nylon", "faux fur", "size guide", "size chart",
@@ -285,7 +307,7 @@ const CLUES: Partial<Record<Category, string[]>> = {
   Books: ["paperback", "hardcover", "hardback", "isbn", "novel", "memoir", "author of", "pages", "publisher"],
 };
 
-const HINTS: Partial<Record<Category, string[]>> = {
+const HINTS: Partial<Record<Cat, string[]>> = {
   Fashion: ["clothing", "womenswear", "menswear", "ready-to-wear", "outfit", "apparel", "fashion", "accessories", "designer"],
   Beauty: ["skincare", "skin care", "makeup", "make-up", "cosmetics", "beauty", "complexion", "haircare"],
   Perfume: ["notes of", "top notes", "base notes", "heart notes", "eau de", "fragrances", "perfumery", "parfums"],
@@ -307,7 +329,7 @@ const CITIES = [
   "London", "Paris", "New York", "Los Angeles", "Milan", "Rome", "Florence", "Venice", "Naples", "Amalfi", "Positano", "Capri", "Lake Como", "Sicily", "Puglia", "Tuscany", "Madrid", "Barcelona", "Ibiza", "Mallorca", "Lisbon", "Porto", "Comporta", "Copenhagen", "Stockholm", "Oslo", "Amsterdam", "Berlin", "Munich", "Vienna", "Prague", "Zurich", "Geneva", "St. Moritz", "Gstaad", "Athens", "Mykonos", "Santorini", "Crete", "Istanbul", "Dubai", "Marrakech", "Cape Town", "Tokyo", "Kyoto", "Osaka", "Seoul", "Hong Kong", "Singapore", "Bangkok", "Bali", "Sydney", "Melbourne", "Mexico City", "Tulum", "Miami", "San Francisco", "Chicago", "Austin", "Nashville", "Hamptons", "Aspen", "Napa", "Big Sur", "Palm Springs", "Toronto", "Montreal", "Buenos Aires", "Rio de Janeiro", "São Paulo", "Edinburgh", "Dublin", "Cotswolds", "Bath", "Oxford", "Cornwall", "Brighton", "Manchester", "Nice", "Cannes", "Saint-Tropez", "St Tropez", "Provence", "Monaco", "Bordeaux", "Biarritz", "Antibes", "Maldives", "Mauritius", "Seychelles", "Tulum", "Cabo", "Hawaii", "Maui", "St Barts", "St. Barths", "Barbados", "Jamaica", "Bahamas",
 ];
 
-const HOST_WORDS: [RegExp, Category][] = [
+const HOST_WORDS: [RegExp, Cat][] = [
   [/hotel|resort/, "Stays"],
   [/restaurant|bistro|trattoria|brasserie|cafe/, "Restaurants"],
   [/parfum|perfume|fragrance/, "Perfume"],
@@ -333,7 +355,7 @@ function hostMatches(host: string, path: string, domain: string): boolean {
   return hostOk && (rest.length === 0 || path.toLowerCase().startsWith(`/${rest.join("/")}`));
 }
 
-export function categorize(s: PageSignals): Result {
+function score(s: PageSignals): RawResult {
   const host = s.host.toLowerCase();
   const title = s.title;
   const crumbs = s.breadcrumbs.join(" · ");
@@ -341,11 +363,11 @@ export function categorize(s: PageSignals): Result {
   const desc = s.description ?? "";
   const body = [desc, s.keywords, crumbs, path, s.site].filter(Boolean).join(" \n ");
 
-  const score = new Map<Category, number>();
-  const add = (c: Category, n: number) => score.set(c, (score.get(c) ?? 0) + n);
+  const score = new Map<Cat, number>();
+  const add = (c: Cat, n: number) => score.set(c, (score.get(c) ?? 0) + n);
   let forcedKind: string | null = null;
 
-  for (const [cat, domains] of Object.entries(DOMAINS) as [Category, string[]][]) {
+  for (const [cat, domains] of Object.entries(DOMAINS) as [Cat, string[]][]) {
     if (domains.some((d) => hostMatches(host, s.path, d))) add(cat, 12);
   }
   for (const t of s.ldTypes) {
@@ -365,7 +387,7 @@ export function categorize(s: PageSignals): Result {
 
   const isProduct = s.ldTypes.includes("Product") || s.ogType === "product" || s.ogType === "og:product";
 
-  for (const [cat, kinds] of Object.entries(KINDS) as [Category, [string, string[]][]][]) {
+  for (const [cat, kinds] of Object.entries(KINDS) as [Cat, [string, string[]][]][]) {
     for (const [, words] of kinds) {
       for (const w of words) {
         if (has(title, w)) add(cat, 4);
@@ -375,14 +397,14 @@ export function categorize(s: PageSignals): Result {
       }
     }
   }
-  for (const [cat, words] of Object.entries(CLUES) as [Category, string[]][]) {
+  for (const [cat, words] of Object.entries(CLUES) as [Cat, string[]][]) {
     let n = 0;
     for (const w of words) if (has(title, w) || has(desc, w)) n += 3;
     else if (has(body, w)) n += 1;
     // Up to 4 points: enough to decide when nothing else does, never enough to overrule a shop or a page type.
     if (n) add(cat, Math.min(4, n));
   }
-  for (const [cat, words] of Object.entries(HINTS) as [Category, string[]][]) {
+  for (const [cat, words] of Object.entries(HINTS) as [Cat, string[]][]) {
     for (const w of words) {
       if (has(title, w)) add(cat, 3);
       else if (has(body, w)) add(cat, 1);
@@ -390,12 +412,18 @@ export function categorize(s: PageSignals): Result {
   }
   // Physical products belong to shopping categories; places and media are not "products".
   if (isProduct) {
-    for (const c of ["Fashion", "Beauty", "Perfume", "Jewelry", "Home"] as Category[]) {
+    for (const c of ["Fashion", "Beauty", "Perfume", "Jewelry", "Home"] as Cat[]) {
       if (score.has(c)) add(c, 2);
     }
   }
   // Perfume pages mention "notes" and beauty words; a clear fragrance word should win.
   if (/\beau de (parfum|toilette)\b|\bparfum\b|\bfragrance\b|\bperfume\b/i.test(title)) add("Perfume", 6);
+
+  // A workout video on YouTube, TikTok or Instagram.
+  if (/(^|\.)(youtube\.com|youtu\.be|tiktok\.com|instagram\.com)$/.test(host) && /\b(workout|work out|exercise|hiit|pilates|yoga flow|full[- ]body|abs|glutes|cardio|stretch(ing)?|mobility|strength training|reps|sets)\b/i.test(`${title} \n ${desc}`)) {
+    add("Wellness", 14);
+    forcedKind = "Workout";
+  }
 
   // An artist's own site (or their page on a gallery): "Jane Doe — Painter", "Ceramicist based in Lisbon".
   const role = artistRole(`${title} \n ${desc} \n ${s.keywords ?? ""}`);
@@ -408,7 +436,7 @@ export function categorize(s: PageSignals): Result {
     forcedKind = role;
   }
 
-  let category: Category = "Other";
+  let category: Cat = "Other";
   let best = 2; // need a little evidence before we commit
   for (const [c, n] of score) {
     if (n > best) {
@@ -418,7 +446,7 @@ export function categorize(s: PageSignals): Result {
   }
 
   const kind =
-    forcedKind && (OG_TYPES.some(([, c, k]) => k === forcedKind && c === category) || (category === "Art" && forcedKind === role))
+    forcedKind && (OG_TYPES.some(([, c, k]) => k === forcedKind && c === category) || (category === "Art" && forcedKind === role) || (category === "Wellness" && forcedKind === "Workout"))
       ? forcedKind
       : findKind(category, title, crumbs, body);
 
@@ -439,7 +467,7 @@ export function categorize(s: PageSignals): Result {
   };
 }
 
-function findKind(category: Category, title: string, crumbs: string, body: string): string | null {
+function findKind(category: Cat, title: string, crumbs: string, body: string): string | null {
   const kinds = KINDS[category];
   if (!kinds) return null;
   for (const text of [title, crumbs, body]) {
@@ -451,14 +479,16 @@ function findKind(category: Category, title: string, crumbs: string, body: strin
   return DEFAULT_KIND[category] ?? null;
 }
 
-const DEFAULT_KIND: Partial<Record<Category, string>> = {
+const DEFAULT_KIND: Partial<Record<Cat, string>> = {
   Stays: "Hotel",
   Restaurants: "Restaurant",
   Books: "Book",
   Perfume: "Perfume",
+  Music: "Music",
+  Podcasts: "Podcast",
 };
 
-function findBrand(category: Category, s: PageSignals): string | null {
+function findBrand(category: Cat, s: PageSignals): string | null {
   if (s.person && !/^https?:/.test(s.person)) return s.person;
   // "Song · Artist" or "Title by Author"
   const by = s.title.match(/\bby\s+([^|·–—(]+?)(?:\s+on\s+[A-Z][\w ]+)?\s*(?:[|·–—(]|$)/);
@@ -509,4 +539,23 @@ export function cleanSite(site: string | null): string | null {
     .replace(/\s*[|–—-]\s*(shop|store)\s+online.*$/i, "")
     .trim();
   return out || site;
+}
+
+/** Where each scored kind of thing now lives: perfume in Beauty, styling in Fashion, podcasts and music in Audio. */
+const HOME: Partial<Record<Cat, { category: Category; kind: (k: string | null) => string }>> = {
+  Perfume: { category: "Beauty", kind: (k) => (k && /perfume|parfum|toilette|extrait|cologne|mist|fragrance/i.test(k) ? k : "Perfume") },
+  Styling: { category: "Fashion", kind: () => "Styling" },
+  Podcasts: { category: "Audio", kind: (k) => (k && /podcast|episode/i.test(k) ? k : "Podcast") },
+  Music: { category: "Audio", kind: (k) => k ?? "Music" },
+};
+
+const homeOf = (c: Cat): Category => HOME[c]?.category ?? (c as Category);
+
+export function categorize(s: PageSignals): Result {
+  const r = score(s);
+  const moved = HOME[r.category];
+  const alsoIn = r.alsoIn?.map(homeOf);
+  const kind = r.category === "Brands" && r.kind === "Perfume brand" ? "Beauty brand" : r.kind;
+  if (!moved) return { ...r, category: r.category as Category, alsoIn, kind };
+  return { ...r, category: moved.category, alsoIn, kind: moved.kind(r.kind) };
 }

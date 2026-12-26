@@ -56,7 +56,7 @@ test("perfume beats beauty", () => {
     page(og({ "og:title": "Gypsy Water Eau de Parfum 100ml", "og:description": "Notes of bergamot, juniper and vanilla." })),
     new URL("https://www.sephora.com/product/gypsy-water"),
   );
-  assert.equal(p.category, "Perfume");
+  assert.equal(p.category, "Beauty");
   assert.equal(p.kind, "Eau de Parfum");
 });
 
@@ -68,7 +68,7 @@ test("spotify song", () => {
     ),
     new URL("https://open.spotify.com/track/2qSkIjg1o9h3YT9RAgYN75"),
   );
-  assert.equal(p.category, "Other");
+  assert.equal(p.category, "Audio");
   assert.equal(p.kind, "Song");
   assert.equal(p.brand, "Sabrina Carpenter");
 });
@@ -109,7 +109,7 @@ test("restaurant", () => {
 test("unreachable site falls back to the URL", () => {
   const p = parsePage("", new URL("https://www.byredo.com/us_en/gypsy-water-eau-de-parfum-100ml"));
   assert.equal(p.title, "Gypsy Water Eau De Parfum 100ml");
-  assert.equal(p.category, "Perfume");
+  assert.equal(p.category, "Beauty");
 });
 
 test("an artist's own site goes to Art, tagged with what they do", async () => {
@@ -152,4 +152,22 @@ test("search finds other forms of a word", async () => {
   assert.ok(variants("shoes").includes("boot"));
   assert.ok(!variants("boots").includes("sneaker"));
   assert.deepEqual(variants("la"), ["los angeles"]);
+});
+
+test("new homes: styling in Fashion, podcasts in Audio, workout videos in Wellness", async () => {
+  const { categorize } = await import("../lib/categorize");
+  const { subsectionOf } = await import("../lib/types");
+  const base = { ogType: null, ldTypes: [], breadcrumbs: [], keywords: null, ldLocation: null, person: null, site: null };
+  const pin = categorize({ ...base, host: "pinterest.com", path: "/pin/123", title: "Autumn outfit", description: null });
+  assert.equal(pin.category, "Fashion");
+  assert.equal(subsectionOf(pin), "Styling");
+  const pod = categorize({ ...base, host: "podcasts.apple.com", path: "/us/podcast/x/id1", title: "The Diary of a CEO", description: null });
+  assert.equal(pod.category, "Audio");
+  assert.equal(subsectionOf(pod), "Podcasts");
+  const yt = categorize({ ...base, host: "www.youtube.com", path: "/watch", title: "20 Min Full Body Pilates Workout", description: null });
+  assert.equal(yt.category, "Wellness");
+  assert.equal(subsectionOf(yt), "Workouts");
+  const playlist = categorize({ ...base, host: "open.spotify.com", path: "/playlist/abc", title: "sunday morning", description: "Playlist · Ela · 40 items", ogType: "music.playlist" });
+  assert.equal(playlist.category, "Audio");
+  assert.equal(subsectionOf(playlist), "Music");
 });
