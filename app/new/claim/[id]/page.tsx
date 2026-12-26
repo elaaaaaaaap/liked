@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { claimPhoto } from "@/lib/server/data";
+import { claimPhoto, recordAdd } from "@/lib/server/data";
 import { viewer } from "@/lib/server/viewer";
 
 export const dynamic = "force-dynamic";
@@ -14,5 +14,6 @@ export default async function ClaimPhoto({ params }: { params: Promise<{ id: str
   const likeId = await claimPhoto(me.id, (await params).id, origin);
   if (!likeId)
     redirect(`/new/problem?m=${encodeURIComponent("That photo link has already been used or has run out. Share the photo to Liked again.")}`);
+  await recordAdd(me.id, "share"); // a photo shared from the phone's camera roll
   redirect(`/new/${likeId}`);
 }

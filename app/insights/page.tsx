@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { Sidebar } from "@/components/Sidebar";
-import { insights } from "@/lib/server/insights";
+import { hourLabel, insights } from "@/lib/server/insights";
 import { viewer } from "@/lib/server/viewer";
 
 export const dynamic = "force-dynamic";
@@ -11,12 +11,11 @@ export default async function InsightsPage() {
   if (!me) redirect("/welcome");
   if (!me.founder) notFound();
   const d = await insights();
-  const maxLikes = Math.max(1, ...d.days.map((x) => x.likes));
-  const maxVisits = Math.max(1, ...d.days.map((x) => x.visitors));
+  const label = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const daily = (value: (x: (typeof d.days)[number]) => number) => d.days.map((x) => ({ key: x.day, label: label(x.day), value: value(x) }));
+  const time = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
   const maxCat = Math.max(1, ...d.categories.map((c) => c.count));
   const maxSrc = Math.max(1, ...d.sources.map((c) => c.count));
-  const label = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-
   return (
     <div className="shell">
       <Sidebar viewer={me} />
@@ -51,13 +50,44 @@ export default async function InsightsPage() {
 
         <section className="ins-block">
           <h2 className="prose-head">Likes saved each day</h2>
-          <Columns days={d.days} value={(x) => x.likes} max={maxLikes} unit="likes" label={label} />
+          <Columns items={daily((x) => x.likes)} unit="likes" start={label(d.days[0].day)} end="Today" />
         </section>
 
         <section className="ins-block">
           <h2 className="prose-head">People here each day</h2>
-          <Columns days={d.days} value={(x) => x.visitors} max={maxVisits} unit="people" label={label} />
+          <Columns items={daily((x) => x.visitors)} unit="people" start={label(d.days[0].day)} end="Today" />
           <p className="muted ins-note">Visits are counted from 26 December 2026, when this page was added.</p>
+        </section>
+
+        <section className="ins-block">
+          <h2 className="prose-head">Time in Liked</h2>
+          <div className="ins-active">
+            <div className="ins-hero">
+              <span className="ins-hero-n">{time(d.time.weekMinutes)}</span>
+              <span className="ins-hero-l">everyone, last 7 days</span>
+            </div>
+            <div className="ins-hero">
+              <span className="ins-hero-n">{time(d.time.perPersonDay)}</span>
+              <span className="ins-hero-l">a person, on a day they open it</span>
+            </div>
+          </div>
+          <Columns items={daily((x) => x.minutes)} unit="minutes" start={label(d.days[0].day)} end="Today" />
+          <p className="muted ins-note">Minutes Liked is open on someone’s screen, counted from 26 December 2026.</p>
+        </section>
+
+        <section className="ins-block">
+          <h2 className="prose-head">When people use Liked</h2>
+          <Columns items={d.hours.map((h) => ({ key: String(h.hour), label: hourLabel(h.hour), value: h.minutes }))} unit="minutes" start="Midnight" end="11pm" />
+          <p className="muted ins-note">Last 30 days, each person in their own time zone.</p>
+        </section>
+
+        <section className="ins-block">
+          <h2 className="prose-head">How people add things</h2>
+          {d.ways.length ? (
+            <Bars rows={d.ways.map((w) => ({ name: w.name, count: w.all, note: `${w.month} in the last 30 days` }))} max={Math.max(1, ...d.ways.map((w) => w.all))} />
+          ) : (
+            <p className="muted">Nothing yet: counted from 26 December 2026.</p>
+          )}
         </section>
 
         <div className="ins-two">
@@ -66,7 +96,7 @@ export default async function InsightsPage() {
             <Bars rows={d.categories} max={maxCat} />
           </section>
           <section className="ins-block">
-            <h2 className="prose-head">How things are added</h2>
+            <h2 className="prose-head">Where things come from</h2>
             <Bars rows={d.sources} max={maxSrc} />
           </section>
         </div>
@@ -84,6 +114,9 @@ export default async function InsightsPage() {
                   <th className="num">This week</th>
                   <th className="num">Followers</th>
                   <th className="num">Comments</th>
+                  <th className="num">Time this week</th>
+                  <th>Usually on</th>
+                  <th>Adds things by</th>
                 </tr>
               </thead>
               <tbody>
@@ -98,6 +131,9 @@ export default async function InsightsPage() {
                     <td className="num">{p.likesWeek || "—"}</td>
                     <td className="num">{p.followers}</td>
                     <td className="num">{p.comments || "—"}</td>
+                    <td className="num">{p.minutesWeek ? time(p.minutesWeek) : "—"}</td>
+                    <td>{p.usualTime ? `around ${p.usualTime}` : "—"}</td>
+                    <td>{p.favouriteWay ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -120,36 +156,32 @@ export default async function InsightsPage() {
   );
 }
 
-type Day = { day: string; likes: number; visitors: number; joined: number };
-
-/** One column per day, last 30 days, with the exact number on hover. */
-function Columns({ days, value, max, unit, label }: { days: Day[]; value: (d: Day) => number; max: number; unit: string; label: (day: string) => string }) {
+/** One column per item (a day, an hour), with the exact number on hover. */
+function Columns({ items, unit, start, end }: { items: { key: string; label: string; value: number }[]; unit: string; start: string; end: string }) {
+  const max = Math.max(1, ...items.map((i) => i.value));
   return (
-    <div className="ins-cols" role="img" aria-label={`${unit} per day, last 30 days`}>
-      {days.map((d) => {
-        const v = value(d);
-        return (
-          <div key={d.day} className="ins-col" title={`${label(d.day)}: ${v} ${unit}`}>
-            <span className="ins-col-tip">
-              {label(d.day)}: {v} {unit}
-            </span>
-            <span className="ins-col-bar" style={{ height: `${v ? Math.max(4, (v / max) * 100) : 0}%` }} />
-          </div>
-        );
-      })}
-      <span className="ins-axis ins-axis-start">{label(days[0].day)}</span>
-      <span className="ins-axis ins-axis-end">Today</span>
+    <div className="ins-cols" role="img" aria-label={`${unit}: ${items.map((i) => `${i.label} ${i.value}`).join(", ")}`}>
+      {items.map((i) => (
+        <div key={i.key} className="ins-col" title={`${i.label}: ${i.value} ${unit}`}>
+          <span className="ins-col-tip">
+            {i.label}: {i.value} {unit}
+          </span>
+          <span className="ins-col-bar" style={{ height: `${i.value ? Math.max(4, (i.value / max) * 100) : 0}%` }} />
+        </div>
+      ))}
+      <span className="ins-axis ins-axis-start">{start}</span>
+      <span className="ins-axis ins-axis-end">{end}</span>
       <span className="ins-axis ins-axis-max">{max}</span>
     </div>
   );
 }
 
 /** A labelled horizontal bar per row. */
-function Bars({ rows, max }: { rows: { name: string; count: number }[]; max: number }) {
+function Bars({ rows, max }: { rows: { name: string; count: number; note?: string }[]; max: number }) {
   return (
     <ul className="ins-bars">
       {rows.map((r) => (
-        <li key={r.name} title={`${r.name}: ${r.count}`}>
+        <li key={r.name} title={`${r.name}: ${r.count}${r.note ? ` (${r.note})` : ""}`}>
           <span className="ins-bar-name">{r.name}</span>
           <span className="ins-bar-track">
             <span className="ins-bar" style={{ width: `${(r.count / max) * 100}%` }} />

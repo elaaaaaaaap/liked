@@ -1,4 +1,4 @@
-import { addLike } from "@/lib/server/data";
+import { addLike, recordAdd } from "@/lib/server/data";
 import { photoOf } from "@/lib/server/placePhoto";
 import { authed, body, fail, json } from "@/lib/server/http";
 
@@ -178,6 +178,7 @@ async function search(q: string, limit = 10): Promise<PlaceHit[]> {
 
 /** Save a place picked from the search results. */
 export const POST = authed(async (user, req) => {
+  await recordAdd(user.id, "search");
   const p = await body<PlaceHit>(req);
   const name = typeof p.name === "string" ? p.name.trim().slice(0, 200) : "";
   const lat = Number(p.lat);

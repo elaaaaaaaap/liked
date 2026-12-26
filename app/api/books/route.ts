@@ -1,4 +1,4 @@
-import { addLike } from "@/lib/server/data";
+import { addLike, recordAdd } from "@/lib/server/data";
 import { authed, body, fail, json } from "@/lib/server/http";
 
 /** A book found by name, from Open Library (free, no key). */
@@ -44,6 +44,7 @@ export const GET = authed(async (_user, req) => {
 
 /** Save a book picked from the search results. */
 export const POST = authed(async (user, req) => {
+  await recordAdd(user.id, "search");
   const b = await body<BookHit>(req);
   const url =
     typeof b.url === "string" && (/^https:\/\/openlibrary\.org\/works\/[A-Za-z0-9]+$/.test(b.url) || /^https:\/\/www\.goodreads\.com\/book\/show\/[\w.-]+$/.test(b.url))

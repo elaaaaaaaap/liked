@@ -10,7 +10,7 @@ export function ShareSaver({ link }: { link: string | null }) {
   useEffect(() => {
     if (!link || started.current) return;
     started.current = true;
-    fetch("/api/likes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: link }) })
+    fetch("/api/likes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: link, via: "share" }) })
       .then(async (r) => {
         const data = await r.json();
         setState(r.ok ? { like: data } : { error: data.error ?? "Couldn’t save that." });

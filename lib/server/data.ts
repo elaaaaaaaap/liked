@@ -878,3 +878,23 @@ export async function repairGooglePlaces(after = ""): Promise<{ fixed: string[];
   }
   return { fixed, next: rows.length === 5 ? rows[rows.length - 1].id : null };
 }
+
+export type AddedVia = "share" | "button" | "paste" | "search" | "photo" | "heart" | "import";
+
+/** Notes how someone added something (for Insights). Never stops the save if it fails. */
+export async function recordAdd(userId: string, via: AddedVia) {
+  await query("insert into add_events (user_id, via) values ($1, $2)", [userId, via]).catch(() => null);
+}
+
+/** Someone has Liked open on screen this minute (sent about once a minute while they look at it). */
+export async function recordActive(userId: string, timezone: unknown) {
+  await query("insert into activity (user_id, minute) values ($1, date_trunc('minute', now())) on conflict do nothing", [userId]);
+  if (typeof timezone === "string" && timezone.length <= 64) {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: timezone }); // only real time zones
+      await query("update users set timezone = $2 where id = $1 and timezone is distinct from $2", [userId, timezone]);
+    } catch {
+      /* not a time zone */
+    }
+  }
+}

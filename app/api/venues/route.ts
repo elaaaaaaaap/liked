@@ -1,4 +1,4 @@
-import { addLike } from "@/lib/server/data";
+import { addLike, recordAdd } from "@/lib/server/data";
 import { websitePhoto } from "@/lib/server/google";
 import { authed, body, fail, json } from "@/lib/server/http";
 import { photoOf } from "@/lib/server/placePhoto";
@@ -109,6 +109,7 @@ async function websiteOf(osm: string | null): Promise<string | null> {
 
 /** Save a restaurant or hotel picked from the search results. */
 export const POST = authed(async (user, req) => {
+  await recordAdd(user.id, "search");
   const type = typeOf(req);
   const v = await body<VenueHit>(req);
   const name = typeof v.name === "string" ? v.name.trim().slice(0, 200) : "";

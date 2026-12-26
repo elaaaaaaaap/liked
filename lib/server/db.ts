@@ -106,6 +106,21 @@ alter table users add column if not exists photos_public boolean not null defaul
 alter table photos add column if not exists claimable boolean not null default false;
 -- Which one-time data changes have run (see MIGRATIONS).
 create table if not exists migrations (name text primary key, ran_at timestamptz not null default now());
+-- Each minute someone had Liked open on screen (for time spent and times of day in Insights).
+create table if not exists activity (
+  user_id text not null references users(id) on delete cascade,
+  minute timestamptz not null,
+  primary key (user_id, minute)
+);
+alter table users add column if not exists timezone text;
+-- Each time someone adds something, and how: share (phone Share button), button (computer bookmark),
+-- paste (a link in the add bar), search (books, films, places), photo (camera button), heart (someone else's), import.
+create table if not exists add_events (
+  user_id text not null references users(id) on delete cascade,
+  via text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists add_events_at on add_events (created_at);
 -- One row per person per day they opened Liked (for the founder's Insights).
 create table if not exists visits (
   user_id text not null references users(id) on delete cascade,

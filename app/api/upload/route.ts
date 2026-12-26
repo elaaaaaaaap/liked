@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { addLike, savePendingPhoto, savePhoto, setPhotos, userByClipToken } from "@/lib/server/data";
+import { addLike, recordAdd, savePendingPhoto, savePhoto, setPhotos, userByClipToken } from "@/lib/server/data";
 import { currentUser } from "@/lib/server/auth";
 
 export const maxDuration = 30;
@@ -72,6 +72,7 @@ export async function POST(req: Request) {
     price: null,
   });
   await setPhotos(user.id, like.id, [photoId], { adopt: true });
+  await recordAdd(user.id, "photo"); // the camera button in the add bar
   if (asJson) return Response.json({ next: `/new/${like.id}`, id: like.id, photo: photoId });
   return answer(`/new/${like.id}`);
 }

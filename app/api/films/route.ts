@@ -1,4 +1,4 @@
-import { addLike } from "@/lib/server/data";
+import { addLike, recordAdd } from "@/lib/server/data";
 import { authed, body, fail, json } from "@/lib/server/http";
 import type { BookHit } from "../books/route";
 
@@ -76,6 +76,7 @@ export const GET = authed(async (_user, req) => {
 });
 
 export const POST = authed(async (user, req) => {
+  await recordAdd(user.id, "search");
   const h = await body<FilmHit>(req);
   const title = typeof h.title === "string" ? h.title.trim().slice(0, 300) : "";
   if (!title || typeof h.url !== "string") return fail("Pick one from the list.");

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { WelcomeNote } from "./WelcomeNote";
 import { useEvery } from "@/lib/useEvery";
@@ -26,6 +26,26 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
   const [open, setOpen] = useState(false);
   // Counts refresh on their own every half minute, and when you come back to the app.
   const [badges, setBadges] = useState({ notifications: viewer?.notifications ?? 0, pendingRequests: viewer?.pendingRequests ?? 0 });
+  // About once a minute while Liked is on screen, say so (Insights counts minutes in the app and the hours people use it).
+  useEffect(() => {
+    if (!viewer) return;
+    const ping = () => {
+      if (document.visibilityState !== "visible") return;
+      fetch("/api/me/heartbeat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+    ping();
+    const t = setInterval(ping, 60_000);
+    document.addEventListener("visibilitychange", ping);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", ping);
+    };
+  }, [viewer]);
   useEvery(30_000, () => {
     if (!viewer) return;
     fetch("/api/me/badges", { cache: "no-store" })

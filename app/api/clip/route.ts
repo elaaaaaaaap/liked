@@ -1,4 +1,4 @@
-import { userByClipToken } from "@/lib/server/data";
+import { recordAdd, userByClipToken } from "@/lib/server/data";
 import { fail, handleError, json } from "@/lib/server/http";
 import { saveLink } from "@/lib/server/save";
 import { UnfurlError } from "@/lib/unfurl";
@@ -53,7 +53,10 @@ export async function POST(req: Request) {
     if (page.protocol !== "http:" && page.protocol !== "https:") return withCors(fail("Only web pages can be saved."));
     // From the button: the page as the browser saw it. From the phone shortcut: just the link.
     const html = typeof data.html === "string" ? data.html : "";
-    return withCors(json(await saveLink(user.id, page.href, html)));
+    const like = await saveLink(user.id, page.href, html);
+    // With the page's HTML it's the computer's bookmark button; just a link means a phone shortcut.
+    await recordAdd(user.id, html ? "button" : "share");
+    return withCors(json(like));
   } catch (e) {
     if (e instanceof UnfurlError) return withCors(fail(e.message, 422));
     return withCors(handleError(e));
