@@ -517,7 +517,7 @@ export async function saveFromFeed(viewerId: string, likeId: string): Promise<Li
   if (owner !== viewerId && !(await allowedCategories(owner, viewerId)).includes(row.category as string)) return null;
   const l = toLike(row);
   if (owner !== viewerId) await notify(owner, viewerId, "saved", likeId);
-  return addLike(viewerId, {
+  const saved = await addLike(viewerId, {
     url: l.url,
     title: l.title,
     image: l.image,
@@ -530,6 +530,20 @@ export async function saveFromFeed(viewerId: string, likeId: string): Promise<Li
     location: l.location,
     price: l.price,
   });
+  // Their own photos come too: copied into your account, so they stay if they delete theirs.
+  const theirs = parsePhotoIds(row.own_photos as string | null);
+  if (!saved || !theirs.length || (saved.photos?.length ?? 0) > 0) return saved;
+  const copies: string[] = [];
+  for (const id of theirs.slice(0, 10)) {
+    const data = await photoData(id);
+    if (!data) continue;
+    const copy = randomUUID();
+    await query("insert into photos (id, user_id, data) values ($1, $2, $3)", [copy, viewerId, data]);
+    copies.push(copy);
+  }
+  if (!copies.length) return saved;
+  const row2 = await one(`update likes set own_photos = $3 where id = $1 and user_id = $2 returning ${LIKE_COLUMNS}`, [saved.id, viewerId, JSON.stringify(copies)]);
+  return row2 ? toLike(row2) : saved;
 }
 
 export async function hasEmail(userId: string) {
