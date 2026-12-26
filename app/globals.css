@@ -2759,3 +2759,7 @@ a.card-score:hover { background: var(--ink); color: #fff; }
 /* Who can see one thing (in Edit) */
 .dialog .seg { display: flex; width: 100%; }
 .dialog .seg-item { flex: 1; padding: 7px 4px; white-space: nowrap; }
+
+.inline-button { display: inline-block; padding: 8px 14px; margin: 4px 0; text-decoration: none; }
+.prose-details { margin-top: 24px; }
+.prose-details summary { cursor: pointer; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }

@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { addLike, savePhoto, setPhotos, userByClipToken } from "@/lib/server/data";
+import { addLike, savePendingPhoto, savePhoto, setPhotos, userByClipToken } from "@/lib/server/data";
 import { currentUser } from "@/lib/server/auth";
 
 export const maxDuration = 30;
@@ -51,6 +51,12 @@ export async function POST(req: Request) {
     return problem("Liked couldn’t read that photo. Add Convert Image to JPEG in the shortcut before uploading.");
   }
 
+  // From the shortcut: keep it until the person whose phone sent it opens the link, signed in.
+  // (The shortcut may be someone else's copy, with their key in it.)
+  if (!asJson) {
+    const pending = await savePendingPhoto(user.id, `data:image/jpeg;base64,${jpeg.toString("base64")}`);
+    return answer(`/new/claim/${pending}`);
+  }
   const photoId = await savePhoto(user.id, `data:image/jpeg;base64,${jpeg.toString("base64")}`);
   const like = await addLike(user.id, {
     url: `${url.origin}/api/photo/${photoId}`,

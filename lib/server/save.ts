@@ -1,6 +1,7 @@
 import "server-only";
 import type { Like, LinkPreview } from "@/lib/types";
 import { parsePage, unfurl, UnfurlError } from "@/lib/unfurl";
+import { isPinterestLink, pinterestPin } from "./pinterest";
 import sharp from "sharp";
 import { addLike, savePhoto } from "./data";
 import { googlePlace, isGooglePlaceLink } from "./google";
@@ -75,6 +76,17 @@ export async function saveLink(userId: string, link: string, html?: string): Pro
     const post = await instagramLike(userId, link, html || undefined).catch(() => null);
     if (post) return addLike(userId, post);
     if (!html) throw new UnfurlError("Instagram only shows its pages to people who are signed in. Open it in Chrome and press your Add to Liked button instead.");
+  }
+  if (isPinterestLink(link)) {
+    const pin = await pinterestPin(link).catch(() => null);
+    if (pin) {
+      // A product pin: save the product itself (with the pin's picture if the shop gives none).
+      if (pin.source) {
+        const product = await unfurl(pin.source).catch(() => null);
+        if (product && product.title) return addLike(userId, { ...product, image: product.image ?? pin.preview.image, images: product.images?.length ? product.images : pin.preview.images });
+      }
+      return addLike(userId, pin.preview);
+    }
   }
   if (/imdb\.com\/(?:[a-z-]+\/)?title\/tt\d+/.test(link)) {
     const title = await imdbTitle(link).catch(() => null);

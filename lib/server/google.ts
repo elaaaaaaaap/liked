@@ -192,6 +192,9 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
   // "Papolchac - Coqui Coqui Coba Residences & Spa": try the full name, then the part after the dash.
   let osm = await lookup(name, fromLink.lat, fromLink.lon);
   if (!osm && / [-–] /.test(name)) osm = await lookup(name.split(/ [-–] /).pop()!, fromLink.lat, fromLink.lon);
+  // A search like "Fish Cheeks, 55 Bond St, New York": show just the place's name.
+  if (!osm && name.includes(",")) osm = await lookup(name.split(",")[0].trim(), fromLink.lat, fromLink.lon);
+  if (name.includes(",") && (finalUrl.searchParams.get("query") || finalUrl.searchParams.get("q"))) name = osm?.name || name.split(",")[0].trim();
   const { category, kind } = categoryOf(osm, name, travelHotel);
   const lat = fromLink.lat ?? (osm ? Number(osm.lat) : null);
   const lon = fromLink.lon ?? (osm ? Number(osm.lon) : null);

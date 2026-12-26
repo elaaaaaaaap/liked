@@ -821,3 +821,38 @@ export async function nicerPlacePhotos(userId: string, after = ""): Promise<{ up
   }
   return { updated, next: rows.length === 6 ? rows[rows.length - 1].id : null };
 }
+
+/** Keeps a photo from the shortcut until someone signed in opens its link. Returns its id (the claim code). */
+export async function savePendingPhoto(uploaderId: string, dataUrl: string): Promise<string> {
+  const id = await savePhoto(uploaderId, dataUrl);
+  await query("update photos set claimable = true where id = $1", [id]);
+  return id;
+}
+
+/**
+ * The person whose phone shared the photo opens its link: it becomes their like, whoever's shortcut sent it
+ * (so a shortcut shared around the family puts everyone's photos in their own account). Works once, within a day.
+ */
+export async function claimPhoto(userId: string, photoId: string, origin: string): Promise<string | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(photoId)) return null;
+  const photo = await one<{ id: string }>(
+    "update photos set user_id = $2, claimable = false where id = $1 and claimable and created_at > now() - interval '1 day' returning id",
+    [photoId, userId],
+  );
+  if (!photo) return null;
+  const like = await addLike(userId, {
+    url: `${origin}/api/photo/${photoId}`,
+    title: "New photo",
+    image: null,
+    images: [],
+    description: null,
+    site: "Your photo",
+    category: "Other",
+    kind: null,
+    brand: null,
+    location: null,
+    price: null,
+  });
+  await setPhotos(userId, like.id, [photoId], { adopt: true });
+  return like.id;
+}

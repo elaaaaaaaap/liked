@@ -104,6 +104,8 @@ alter table users add column if not exists welcome_pending boolean not null defa
 alter table likes add column if not exists visibility text;
 -- People whose photo-only posts are shared anyway (Ela's dad only posts photos).
 alter table users add column if not exists photos_public boolean not null default false;
+-- A photo sent by the iPhone shortcut, waiting for whoever opens its link (signed in) to claim it.
+alter table photos add column if not exists claimable boolean not null default false;
 update users set photos_public = true
   where not photos_public and (lower(replace(replace(replace(name, ' ', ''), '.', ''), '_', '')) = 'paulp'
     or lower(replace(replace(username, '.', ''), '_', '')) = 'paulp');

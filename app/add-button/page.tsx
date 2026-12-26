@@ -9,6 +9,8 @@ import { viewer } from "@/lib/server/viewer";
 
 export const dynamic = "force-dynamic";
 
+const SHORTCUT = "https://www.icloud.com/shortcuts/72d9946d8d2644dca7fc42f079442aa6";
+
 export default async function AddButtonPage() {
   const me = await viewer();
   if (!me) redirect("/welcome");
@@ -52,7 +54,31 @@ export default async function AddButtonPage() {
           </p>
           <h3 className="prose-sub">Android: share straight to Liked</h3>
           <p>Once Liked is on your home screen, it appears in the Share menu. In any app, tap Share and choose Liked.</p>
-          <h3 className="prose-sub">iPhone: make a “Liked” share shortcut (2 minutes, once)</h3>
+          <h3 className="prose-sub">iPhone: add the Liked shortcut (one tap)</h3>
+          <ol className="steps">
+            <li>
+              Sign in to Liked in <strong>Safari</strong> on your iPhone first (the shortcut uses that sign-in).
+            </li>
+            <li>
+              On your iPhone, tap{" "}
+              <a className="solid-button inline-button" href={SHORTCUT} target="_blank" rel="noopener noreferrer">
+                Get the Liked shortcut
+              </a>{" "}
+              and then <strong>Add Shortcut</strong>.
+            </li>
+            <li>
+              Now in any app with a Share button (Safari, Google Maps, Pinterest, your camera roll…): tap Share, scroll the row of
+              apps, and tap <strong>Liked</strong>.
+            </li>
+          </ol>
+          <p className="muted">
+            Links save straight away. Photos open Liked so you can say what they are. Don’t see Liked in the Share menu? Scroll to
+            the end of the row of apps, tap <em>More</em>, and add it. Instagram is the one app this can’t read, because it hides
+            its pages from anything that isn’t signed in. For those, use the button in Chrome on a computer.
+          </p>
+          <details className="prose-details">
+            <summary>Or build the shortcut yourself</summary>
+          <h3 className="prose-sub">Make a “Liked” share shortcut (2 minutes, once)</h3>
           <p>First, sign in to Liked in <strong>Safari</strong> on your iPhone (the shortcut uses that sign-in). Then:</p>
           <ol className="steps">
             <li>
@@ -101,6 +127,7 @@ export default async function AddButtonPage() {
             <li>Move your existing URL Encode and Open URLs actions under <em>Otherwise</em>, so links still work as before.</li>
           </ol>
           <CopyBox label="Your photo address (includes your private key)" value={`${origin}/api/upload?key=${token}`} secret />
+          </details>
         </div>
       </main>
     </div>
