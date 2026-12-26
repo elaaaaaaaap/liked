@@ -40,7 +40,9 @@ const NOUN: Record<string, [string, string]> = {
 function headline(p: FeedPost): string {
   const first = p.likes[0];
   const n = p.likes.length;
-  const [one, many] = NOUN[first.category] ?? ["thing", "things"];
+  const mixed = p.likes.some((l) => l.category !== first.category);
+  const [one, many] = (!mixed && NOUN[first.category]) || ["thing", "things"];
+  if (mixed) return p.action === "ticked" ? `ticked off ${n} things` : `liked ${n} things`;
   if (p.action === "ticked" && hasTick(first.category)) {
     const word = DONE_LABEL[first.category].label.toLowerCase(); // been, read, own…
     const verb = word === "own" ? "got" : word === "been" ? "went to" : word === "tried" ? "tried" : word;

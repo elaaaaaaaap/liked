@@ -442,32 +442,66 @@ export async function feedFor(viewerId: string, before?: number): Promise<{ post
       visByOwner.set(owner, await visibilityOf(owner));
       if (await isFamily(owner, viewerId)) familyOf.add(owner);
     }
-  const posts: FeedPost[] = [];
-  let last = 0;
+  // 1. Everything one person added (or ticked) within an hour of their latest goes in one bucket.
+  type Item = { like: Like & { score: number | null }; at: number };
+  type Bucket = { user: FeedPost["user"]; userId: string; action: FeedPost["action"]; newest: number; items: Item[] };
+  const buckets: Bucket[] = [];
+  const open = new Map<string, Bucket>();
   for (const r of rows) {
     if (r.user_id !== viewerId && !visible(visByOwner.get(r.user_id as string) ?? {}, r.category as string, true, familyOf.has(r.user_id as string))) continue;
     const like = { ...toLike(r), score: score.get(r.id as string) ?? null };
     const at = Number(r.at);
     const action = r.ticked_later ? "ticked" : "added";
-    const prev = posts[posts.length - 1];
-    // Same person, same kind of thing, same action, within half an hour: one post.
-    if (prev && prev.user.username === r.username && prev.action === action && prev.likes[0].category === like.category && prev.at - at < 30 * 60_000 && prev.likes.length < 50) {
-      prev.likes.push(like);
-    } else {
-      if (posts.length === 20) break;
-      posts.push({
-        key: `${r.user_id}-${like.id}-${action}`,
+    const k = `${r.user_id}|${action}`;
+    let b = open.get(k);
+    if (!b || b.newest - at >= 60 * 60_000 || b.items.length >= 120) {
+      b = {
         user: { username: r.username as string, name: r.user_name as string, avatarV: r.avatar_v == null ? null : Number(r.avatar_v) },
+        userId: r.user_id as string,
         action,
-        at,
-        likes: [like],
-      });
+        newest: at,
+        items: [],
+      };
+      open.set(k, b);
+      buckets.push(b);
     }
-    last = at;
+    b.items.push({ like, at });
   }
+
+  // 2. Split a bucket by kind of thing when it's a few clear groups (15 closet + 15 films → two posts);
+  //    a big mix stays one post. Small leftovers go together.
+  const all: FeedPost[] = [];
+  for (const b of buckets) {
+    const byCat = new Map<string, Item[]>();
+    for (const it of b.items) byCat.set(it.like.category, [...(byCat.get(it.like.category) ?? []), it]);
+    const groups: Item[][] = [];
+    if (byCat.size <= 3) groups.push(...byCat.values());
+    else {
+      const rest: Item[] = [];
+      for (const g of byCat.values()) (g.length >= 5 ? groups.push(g) : rest.push(...g));
+      if (rest.length) groups.push(rest.sort((x, y) => y.at - x.at));
+    }
+    for (const g of groups)
+      all.push({ key: `${b.userId}-${g[0].like.id}-${b.action}`, user: b.user, action: b.action, at: g[0].at, likes: g.map((i) => i.like) });
+  }
+  all.sort((a, b) => b.at - a.at);
+
+  // 3. A page of 20 posts. The next page starts below the oldest thing shown; posts that
+  //    overlap that point come on this page too, so nothing is skipped or shown twice.
+  const atOf = new Map<string, number>();
+  for (const b of buckets) for (const it of b.items) atOf.set(it.like.id, it.at);
+  const oldest = (p: FeedPost) => Math.min(...p.likes.map((l) => atOf.get(l.id) ?? p.at));
+  let take = Math.min(20, all.length);
+  let cursor = take ? Math.min(...all.slice(0, take).map(oldest)) : 0;
+  while (take < all.length && all[take].at >= cursor) {
+    cursor = Math.min(cursor, oldest(all[take]));
+    take++;
+  }
+  const posts = all.slice(0, take);
+  const last = cursor;
   const counts = await commentCounts(posts.flatMap((p) => p.likes.map((l) => l.id)));
   for (const p of posts) for (const l of p.likes) l.comments = counts[l.id] ?? 0;
-  const more = rows.length === 300 || posts.length === 20;
+  const more = rows.length === 300 || take < all.length;
   return { posts, next: more ? last : null };
 }
 
