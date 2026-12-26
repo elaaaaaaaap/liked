@@ -141,25 +141,33 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
   );
   // Likes waiting to be ranked, first one is being ranked now.
   const [rankQueue, setRankQueue] = useState<string[]>([]);
-  // Places: swap Wikipedia pictures for nicer, well-rated photos.
-  const [nicer, setNicer] = useState<string | null>(null);
-  useEffect(() => setNicer(null), [view]);
-  async function nicerPhotos() {
-    setNicer("working");
-    let after = "";
-    let total = 0;
-    for (let i = 0; i < 30; i++) {
-      const res = await fetch("/api/me/nicer-photos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ after }) }).catch(() => null);
-      if (!res?.ok) break;
-      const out = (await res.json()) as { updated: number; next: string | null };
-      total += out.updated;
-      if (!out.next) break;
-      after = out.next;
+  // Places: quietly swap old Wikipedia pictures for better ones in the background, at most once a day per device.
+  useEffect(() => {
+    if (!editable || view !== "Places") return;
+    const key = "liked:nicer-photos";
+    try {
+      if (localStorage.getItem(key) === new Date().toDateString()) return;
+      localStorage.setItem(key, new Date().toDateString());
+    } catch {
+      /* no storage: just run it */
     }
-    const fresh = await fetch("/api/likes", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (Array.isArray(fresh)) setLikes(fresh);
-    setNicer(total ? `${total} photo${total === 1 ? "" : "s"} updated ✓` : "No better photos found");
-  }
+    (async () => {
+      let after = "";
+      let total = 0;
+      for (let i = 0; i < 30; i++) {
+        const res = await fetch("/api/me/nicer-photos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ after }) }).catch(() => null);
+        if (!res?.ok) break;
+        const out = (await res.json()) as { updated: number; next: string | null };
+        total += out.updated;
+        if (!out.next) break;
+        after = out.next;
+      }
+      if (!total) return;
+      const fresh = await fetch("/api/likes", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (Array.isArray(fresh)) setLikes(fresh);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, editable]);
   const [doneFilter, setDoneFilter] = useState<"all" | "done" | "todo">("all");
   const [toast, setToast] = useState<{
     text: string;
@@ -692,11 +700,6 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
           <span className="view-count">{shown.length || ""}</span>
           {editable && view !== "All" && view !== "Deleted" && (
             <VisibilityPicker key={view} category={view} initial={visibility?.[view] ?? DEFAULT_VISIBILITY} onChange={(v) => visibility && (visibility[view] = v)} />
-          )}
-          {editable && view === "Places" && inView.length > 0 && !selecting && (
-            <button type="button" className="text-button view-action" disabled={nicer === "working"} onClick={nicerPhotos}>
-              {nicer === "working" ? "Finding photos…" : nicer ? nicer : "Nicer photos"}
-            </button>
           )}
           {editable && shown.length > 0 && (
             <button
