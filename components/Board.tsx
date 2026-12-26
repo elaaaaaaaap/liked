@@ -19,6 +19,7 @@ import {
   type Visibility,
   ARTIST_TYPES,
   DEFAULT_VISIBILITY,
+  VISIBILITY_LABEL,
 } from "@/lib/types";
 import { RankDialog } from "./RankDialog";
 import { PostComposer } from "./PostComposer";
@@ -816,6 +817,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
                 onHeart={!editable && viewer ? () => heart(l) : undefined}
                 onComments={viewer && view !== "Deleted" ? () => setCommenting(l) : undefined}
                 commentCount={commentCount[l.id] ?? 0}
+                photosPublic={!!viewer?.photosPublic}
                 hearted={hearts.has(l.url)}
                 onSaveNote={
                   editable && view !== "Deleted"
@@ -947,6 +949,8 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
       {editing && (
         <EditDialog
           like={editing}
+          listVisibility={visibility?.[editing.category] ?? DEFAULT_VISIBILITY}
+          photosPublic={!!viewer?.photosPublic}
           onClose={() => setEditing(null)}
           onUpdated={(l) =>
             setLikes((prev) => prev.map((x) => (x.id === l.id ? l : x)))
@@ -1051,12 +1055,18 @@ function Empty({
 
 function EditDialog({
   like,
+  listVisibility,
+  photosPublic,
   onClose,
   onSave,
   onDelete,
   onUpdated,
 }: {
   like: Like;
+  /** Who sees this item's list, for "Same as list". */
+  listVisibility: Visibility;
+  /** Photo-only posts are shared for this person. */
+  photosPublic: boolean;
   onClose: () => void;
   onSave: (patch: Partial<Like>) => void;
   onDelete: () => void;
@@ -1068,6 +1078,9 @@ function EditDialog({
   // Your own photo's address isn't a real link: start empty so you can add one.
   const ownPhotoLink = /\/api\/photo\//.test(like.url);
   const [link, setLink] = useState(ownPhotoLink ? "" : like.url);
+  // Who sees this one thing: same as its list, or its own setting. "Hidden" things count as private.
+  const [who, setWho] = useState<"list" | Visibility>(like.hidden ? "private" : (like.visibility ?? "list"));
+  const photoOnly = ownPhotoLink && !link.trim() && !photosPublic;
   const [photos, setPhotos] = useState(like.photos ?? []);
   const [uploading, setUploading] = useState(0);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -1134,7 +1147,7 @@ function EditDialog({
           e.preventDefault();
           const l = link.trim();
           const url = /^https?:\/\/\S+$/i.test(l) ? l : l && !/\s/.test(l) && l.includes(".") ? `https://${l}` : like.url;
-          onSave({ ...draft, title: draft.title || like.title, url });
+          onSave({ ...draft, title: draft.title || like.title, url, hidden: false, visibility: who === "list" ? null : who });
         }}
       >
         <h2 className="dialog-title">Edit</h2>
@@ -1312,18 +1325,30 @@ function EditDialog({
             }
           />
         </label>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={!!draft.hidden}
-            onChange={(e) => setDraft({ ...draft, hidden: e.target.checked })}
-          />
-          <span className="toggle-track" aria-hidden="true" />
-          <span>
-            Hide from my profile
-            <small>Only you will see it.</small>
-          </span>
-        </label>
+        <div className="field">
+          <span>Who can see this</span>
+          <div className="seg" role="radiogroup" aria-label="Who can see this">
+            {(["list", "private", "family", "public"] as const).map((o) => (
+              <button
+                key={o}
+                type="button"
+                role="radio"
+                aria-checked={who === o}
+                className={`seg-item ${who === o ? "is-active" : ""}`}
+                onClick={() => setWho(o)}
+              >
+                {o === "list" ? "Same as list" : VISIBILITY_LABEL[o].label}
+              </button>
+            ))}
+          </div>
+          <small className="muted">
+            {photoOnly && who !== "private"
+              ? "Photos without a link stay private. Add a link above to share it."
+              : who === "list"
+                ? `${VISIBILITY_LABEL[listVisibility].label}, like the rest of this list: ${VISIBILITY_LABEL[listVisibility].hint.toLowerCase()}.`
+                : VISIBILITY_LABEL[who].hint}
+          </small>
+        </div>
         <div className="dialog-actions">
           <button
             type="button"

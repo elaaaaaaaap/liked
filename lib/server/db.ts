@@ -100,6 +100,13 @@ create table if not exists follows (
 );
 create index if not exists follows_following on follows (following_id, status);
 alter table users add column if not exists welcome_pending boolean not null default false;
+-- Who can see one thing, overriding its list ("private" / "family" / "public"; null = same as the list).
+alter table likes add column if not exists visibility text;
+-- People whose photo-only posts are shared anyway (Ela's dad only posts photos).
+alter table users add column if not exists photos_public boolean not null default false;
+update users set photos_public = true
+  where not photos_public and (lower(replace(replace(replace(name, ' ', ''), '.', ''), '_', '')) = 'paulp'
+    or lower(replace(replace(username, '.', ''), '_', '')) = 'paulp');
 -- Perfume is now a section of Beauty, Styling of Fashion, and Podcasts of the new Audio list.
 update likes set category = 'Beauty',
   kind = case when kind ~* '(perfume|parfum|toilette|extrait|cologne|fragrance|body mist|scent)' then kind else 'Perfume' end

@@ -17,7 +17,7 @@ export interface Person extends User {
   inFamily: boolean;
 }
 
-const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at, also_in, note, rank_pos, hidden, own_photos";
+const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at, also_in, note, rank_pos, hidden, own_photos, visibility";
 
 function toLike(r: Record<string, unknown>): Like {
   return {
@@ -40,6 +40,7 @@ function toLike(r: Record<string, unknown>): Like {
     note: (r.note as string) || null,
     rankPos: r.rank_pos == null ? null : Number(r.rank_pos),
     hidden: !!r.hidden,
+    visibility: r.visibility === "private" || r.visibility === "family" || r.visibility === "public" ? (r.visibility as Visibility) : null,
     photos: parsePhotoIds(r.own_photos),
   };
 }
@@ -115,6 +116,44 @@ const visible = (vis: Record<string, Visibility>, category: string, follower: bo
   const v = vis[category] ?? DEFAULT_VISIBILITY;
   return v === "public" || (v === "family" && family);
 };
+
+/** A photo you uploaded with no link: it stays yours until you add a link (so Liked doesn't turn into Pinterest). */
+export const isPhotoOnly = (url: string) => /\/api\/photo\/[0-9a-f-]{36}/i.test(url);
+
+/** Who can see someone's things: their list settings, their family, and whether their photo-only posts are shared. */
+export interface Audience {
+  vis: Record<string, Visibility>;
+  follower: boolean;
+  family: boolean;
+  photosPublic: boolean;
+}
+
+export async function audienceOf(ownerId: string, viewerId: string | null): Promise<Audience> {
+  const rel = viewerId ? await relation(viewerId, ownerId) : "none";
+  const [vis, family, owner] = await Promise.all([
+    visibilityOf(ownerId),
+    isFamily(ownerId, viewerId),
+    one<{ photos_public: boolean }>("select photos_public from users where id = $1", [ownerId]),
+  ]);
+  return { vis, follower: rel === "following", family, photosPublic: !!owner?.photos_public };
+}
+
+/** Can this person see this one thing? Its own setting wins over its list's. */
+export function canSeeItem(l: { category: string; url: string; hidden?: unknown; visibility?: unknown }, a: Audience): boolean {
+  if (!a.follower || l.hidden) return false;
+  if (isPhotoOnly(l.url) && !a.photosPublic) return false;
+  const own = l.visibility === "private" || l.visibility === "family" || l.visibility === "public" ? (l.visibility as Visibility) : null;
+  const v = own ?? a.vis[l.category] ?? DEFAULT_VISIBILITY;
+  return v === "public" || (v === "family" && a.family);
+}
+
+/** Someone's likes as a viewer may see them: everything for themselves, otherwise only what they share with you. */
+export async function likesVisibleTo(ownerId: string, viewerId: string | null): Promise<Like[]> {
+  if (viewerId === ownerId) return likesFor(ownerId);
+  const a = await audienceOf(ownerId, viewerId);
+  if (!a.follower) return [];
+  return (await likesFor(ownerId, { includeHidden: false })).filter((l) => canSeeItem(l, a));
+}
 
 export async function isFamily(ownerId: string, memberId: string | null) {
   if (!memberId) return false;
@@ -201,6 +240,11 @@ export async function updateLike(userId: string, id: string, patch: Partial<Like
     sets.push(`url = $${params.length}`);
   }
   if ("hidden" in patch) sets.push(patch.hidden ? "hidden = true" : "hidden = false");
+  if ("visibility" in patch) {
+    const v = patch.visibility;
+    params.push(v === "private" || v === "family" || v === "public" ? v : null);
+    sets.push(`visibility = $${params.length}`);
+  }
   // Ticked: read, been, own…
   if ("done" in patch) sets.push(patch.done ? "done_at = coalesce(done_at, now())" : "done_at = null, rank_pos = null");
   // Where it sits in its category's ranking (higher is better).
@@ -448,20 +492,15 @@ export async function feedFor(viewerId: string, before?: number): Promise<{ post
   }
 
   // Nobody else sees what's in someone's private lists.
-  const visByOwner = new Map<string, Record<string, Visibility>>();
-  const familyOf = new Set<string>();
-  for (const owner of owners)
-    if (owner !== viewerId) {
-      visByOwner.set(owner, await visibilityOf(owner));
-      if (await isFamily(owner, viewerId)) familyOf.add(owner);
-    }
+  const audience = new Map<string, Audience>();
+  for (const owner of owners) if (owner !== viewerId) audience.set(owner, await audienceOf(owner, viewerId));
   // 1. Everything one person added (or ticked) within an hour of their latest goes in one bucket.
   type Item = { like: Like & { score: number | null }; at: number };
   type Bucket = { user: FeedPost["user"]; userId: string; action: FeedPost["action"]; newest: number; items: Item[] };
   const buckets: Bucket[] = [];
   const open = new Map<string, Bucket>();
   for (const r of rows) {
-    if (r.user_id !== viewerId && !visible(visByOwner.get(r.user_id as string) ?? {}, r.category as string, true, familyOf.has(r.user_id as string))) continue;
+    if (r.user_id !== viewerId && !canSeeItem(r as { category: string; url: string; visibility?: unknown }, audience.get(r.user_id as string)!)) continue;
     const like = { ...toLike(r), score: score.get(r.id as string) ?? null };
     const at = Number(r.at);
     const action = r.ticked_later ? "ticked" : "added";
@@ -527,7 +566,7 @@ export async function saveFromFeed(viewerId: string, likeId: string): Promise<Li
   if (!row) return null;
   const owner = row.user_id as string;
   // Only from lists you're allowed to see.
-  if (owner !== viewerId && !(await allowedCategories(owner, viewerId)).includes(row.category as string)) return null;
+  if (owner !== viewerId && !canSeeItem(row as { category: string; url: string; visibility?: unknown }, await audienceOf(owner, viewerId))) return null;
   const l = toLike(row);
   if (owner !== viewerId) await notify(owner, viewerId, "saved", likeId);
   const saved = await addLike(viewerId, {
@@ -642,13 +681,13 @@ export interface Comment {
 
 async function canSeeLike(viewerId: string, likeId: string): Promise<{ owner: string } | null> {
   if (!/^[A-Za-z0-9-]{1,64}$/.test(likeId)) return null;
-  const row = await one<{ user_id: string; category: string; hidden: boolean }>(
-    "select user_id, category, hidden from likes where id = $1 and deleted_at is null",
+  const row = await one<{ user_id: string; category: string; hidden: boolean; url: string; visibility: string | null }>(
+    "select user_id, category, hidden, url, visibility from likes where id = $1 and deleted_at is null",
     [likeId],
   );
   if (!row) return null;
   if (row.user_id === viewerId) return { owner: row.user_id };
-  if (row.hidden || !(await allowedCategories(row.user_id, viewerId)).includes(row.category)) return null;
+  if (!canSeeItem(row, await audienceOf(row.user_id, viewerId))) return null;
   return { owner: row.user_id };
 }
 
@@ -738,13 +777,12 @@ export async function searchFollowing(viewerId: string, q: string, category?: st
      limit 600`,
     params as never[],
   );
-  const vis = new Map<string, { v: Record<string, Visibility>; family: boolean }>();
+  const vis = new Map<string, Audience>();
   const out: SearchResult[] = [];
   for (const r of rows) {
     const owner = r.user_id as string;
-    if (!vis.has(owner)) vis.set(owner, { v: await visibilityOf(owner), family: await isFamily(owner, viewerId) });
-    const o = vis.get(owner)!;
-    if (!visible(o.v, r.category as string, true, o.family)) continue;
+    if (!vis.has(owner)) vis.set(owner, await audienceOf(owner, viewerId));
+    if (!canSeeItem(r as { category: string; url: string; visibility?: unknown }, vis.get(owner)!)) continue;
     out.push({ like: toLike(r), user: { username: r.username as string, name: r.user_name as string, avatarV: r.avatar_v == null ? null : Number(r.avatar_v) } });
     if (out.length === 200) break;
   }

@@ -2755,3 +2755,7 @@ a.card-score:hover { background: var(--ink); color: #fff; }
   color: var(--ink);
   background: rgba(255, 255, 255, 0.9);
 }
+
+/* Who can see one thing (in Edit) */
+.dialog .seg { display: flex; width: 100%; }
+.dialog .seg-item { flex: 1; padding: 7px 4px; white-space: nowrap; }

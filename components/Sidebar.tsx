@@ -14,6 +14,8 @@ export interface Viewer {
   /** Unread notifications. */
   notifications?: number;
   avatarV?: number | null;
+  /** Their photo-only posts are shared like anything else (most people's stay private until they add a link). */
+  photosPublic?: boolean;
 }
 
 export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?: ReactNode }) {

@@ -57,6 +57,8 @@ export interface Like extends LinkPreview {
   alsoIn?: Category[];
   /** Kept off your profile: only you see it. */
   hidden?: boolean;
+  /** Who can see this one thing, overriding its list; null means the same as the list. */
+  visibility?: Visibility | null;
   /** Your own photos (ids), shown instead of the shop's picture; swipe through them. */
   photos?: string[];
   /** Its place in the category's ranking; higher is better. */

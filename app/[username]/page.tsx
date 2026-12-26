@@ -3,7 +3,7 @@ import { Board } from "@/components/Board";
 import { FollowButton } from "@/components/FollowButton";
 import { ProfileHead } from "@/components/ProfileHead";
 import { Sidebar } from "@/components/Sidebar";
-import { allowedCategories, counts, likesFor, relation, savedUrls, userByUsername } from "@/lib/server/data";
+import { counts, likesVisibleTo, relation, savedUrls, userByUsername } from "@/lib/server/data";
 import { viewer } from "@/lib/server/viewer";
 
 export const dynamic = "force-dynamic";
@@ -22,8 +22,7 @@ export default async function Profile({ params }: { params: Promise<{ username: 
   );
 
   // Followers see their family and public lists; everyone else only their public lists; nobody their private ones.
-  const categories = await allowedCategories(person.id, me?.id ?? null);
-  const likes = await likesFor(person.id, { includeHidden: false, categories });
+  const likes = await likesVisibleTo(person.id, me?.id ?? null);
   if (likes.length) {
     const saved = me ? await savedUrls(me.id) : [];
     const note =

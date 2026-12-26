@@ -43,6 +43,7 @@ export function LinkCard({
   hearted,
   onComments,
   commentCount = 0,
+  photosPublic = false,
 }: {
   like: Like;
   onEdit?: () => void;
@@ -61,6 +62,8 @@ export function LinkCard({
   onHeart?: () => void;
   hearted?: boolean;
   onComments?: () => void;
+  /** The owner's photo-only posts are shared anyway. */
+  photosPublic?: boolean;
   commentCount?: number;
 }) {
   // Try the photo directly; if the shop blocks that, retry through our server, then give up.
@@ -117,8 +120,11 @@ export function LinkCard({
             </span>
           )}
 
-          {like.hidden && !selectable && onEdit && (
-            <span className="card-hidden" title="Hidden from your profile">Hidden</span>
+          {onEdit && !selectable && (like.hidden || like.visibility === "private") && (
+            <span className="card-hidden" title="Only you can see this">Only you</span>
+          )}
+          {onEdit && !selectable && !like.hidden && like.visibility !== "private" && !photosPublic && isOwnPhotoLink(like.url) && (
+            <span className="card-hidden" title="Photos without a link stay private. Add a link with Edit to share it.">Only you</span>
           )}
           {isInstagram(like.url) && !selectable && <InstagramMark />}
           {like.photos?.length ? (
