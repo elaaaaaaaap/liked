@@ -2601,3 +2601,34 @@ kbd {
 
 a.card-score { text-decoration: none; cursor: pointer; }
 a.card-score:hover { background: var(--ink); color: #fff; }
+
+/* People rows: soft pill buttons */
+.pill {
+  padding: 7px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--ink);
+  background: transparent;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.pill:hover { border-color: var(--ink); }
+.pill.is-solid { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.family-pill { color: var(--muted); }
+.family-pill.is-on { background: #4f6b52; border-color: #4f6b52; color: #fff; }
+.person-remove {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+.person-remove:hover { background: var(--tile); color: var(--ink); }
+.person-link { flex: 1; }
+.person-link > span { min-width: 0; }
+.person-name, .person-handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-actions { flex: none; gap: 6px; }

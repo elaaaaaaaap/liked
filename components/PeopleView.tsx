@@ -88,7 +88,7 @@ export function PeopleView({ initial }: { initial: Lists }) {
             {p.relation === "requested" ? (
               <Btn onClick={() => act(p.username, "unfollow")}>Requested</Btn>
             ) : (
-              <Btn onClick={() => act(p.username, "unfollow")}>Unfollow</Btn>
+              <Btn onClick={() => window.confirm(`Unfollow ${p.name}?`) && act(p.username, "unfollow")}>Following</Btn>
             )}
           </Row>
         ))}
@@ -102,11 +102,24 @@ export function PeopleView({ initial }: { initial: Lists }) {
         )}
         {lists.followers.map((p) => (
           <Row key={p.id} person={p}>
-            <Btn solid={p.inFamily} onClick={() => act(p.username, p.inFamily ? "unfamily" : "family")}>
-              {p.inFamily ? "✓ Family" : "Add to family"}
-            </Btn>
             {p.relation === "none" && <Btn onClick={() => act(p.username, "follow")}>Follow back</Btn>}
-            <Btn onClick={() => act(p.username, "remove")}>Remove</Btn>
+            <button
+              type="button"
+              className={`pill family-pill ${p.inFamily ? "is-on" : ""}`}
+              aria-pressed={!!p.inFamily}
+              onClick={() => act(p.username, p.inFamily ? "unfamily" : "family")}
+            >
+              {p.inFamily ? "✓ Family" : "+ Family"}
+            </button>
+            <button
+              type="button"
+              className="person-remove"
+              aria-label={`Remove ${p.name} as a follower`}
+              title="Remove follower"
+              onClick={() => window.confirm(`Remove ${p.name} as a follower? They won't see your lists any more.`) && act(p.username, "remove")}
+            >
+              ×
+            </button>
           </Row>
         ))}
       </Section>
@@ -140,7 +153,7 @@ function Row({ person, children }: { person: Person; children: React.ReactNode }
 
 function Btn({ solid, onClick, children }: { solid?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button className={solid ? "solid-button small" : "outline-button small"} onClick={onClick}>
+    <button type="button" className={`pill ${solid ? "is-solid" : ""}`} onClick={onClick}>
       {children}
     </button>
   );
