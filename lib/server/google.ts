@@ -60,10 +60,19 @@ interface Osm {
   extratags?: Record<string, string>;
 }
 
+// OpenStreetMap's search allows one request a second; faster than that it stops answering.
+let lastLookup = 0;
+async function politely() {
+  const wait = lastLookup + 1100 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastLookup = Date.now();
+}
+
 async function lookup(name: string, lat: number | null, lon: number | null): Promise<Osm | null> {
   const near = lat != null && lon != null ? `&viewbox=${lon - 0.05},${lat + 0.05},${lon + 0.05},${lat - 0.05}&bounded=1` : "";
   for (const extra of near ? [near, ""] : [""]) {
     try {
+      await politely();
       const res = await fetch(
         `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(name)}&format=jsonv2&addressdetails=1&extratags=1&limit=3&accept-language=en${extra}`,
         { headers: UA, signal: AbortSignal.timeout(7000) },
@@ -100,22 +109,34 @@ const simple = (s: string | undefined) => (s ?? "").toLowerCase().normalize("NFD
  * ("Papolchac - Coqui Coqui Coba Residences"). Never the name and address glued together: that finds nothing.
  */
 async function findPlace(name: string, address: string | null, lat: number | null, lon: number | null): Promise<Osm | null> {
-  const sameName = (o: Osm | null) => !!o?.name && (simple(o.name).includes(simple(name).split(" ")[0]) || simple(name).includes(simple(o.name)));
-  let osm = await lookup(name, lat, lon);
-  if (osm && (sameName(osm) || lat != null)) return osm;
+  const want = simple(name);
+  const sameName = (o: Osm | null) => {
+    const got = simple(o?.name);
+    return !!got && (got === want || got.includes(want) || want.includes(got));
+  };
+  // We know the spot (from the link): the name, near it.
+  if (lat != null && lon != null) {
+    const near = await lookup(name, lat, lon);
+    if (near) return near;
+  }
   if (address) {
-    const at = await lookup(address, lat, lon);
+    // The address usually finds the place itself ("5 Trebeck St, London" → Noble Rot Mayfair, a restaurant).
+    const at = await lookup(address, null, null);
     if (at && sameName(at)) return at;
+    // Otherwise the name, close to that address.
     if (at) {
       const near = await lookup(name, Number(at.lat), Number(at.lon));
       if (near) return near;
     }
   }
+  // Just a name: only trust a match with the same name ("Funny Bar" alone could be anywhere, so use the address above when there is one).
+  const byName = await lookup(name, null, null);
+  if (byName && sameName(byName) && !address) return byName;
   if (/ [-–] /.test(name)) {
     const after = await lookup(name.split(/ [-–] /).pop()!, lat, lon);
     if (after) return after;
   }
-  return osm;
+  return null;
 }
 
 /** Restaurants, cafés and bars go in Dining; everything else on a map in Places. */
@@ -286,6 +307,7 @@ export async function retypePlace(title: string, kind: string | null): Promise<{
   const better = osm ? categoryOf(osm, name, false).kind : null;
   const newKind = generic && better && better !== "Place" ? better : kind;
   const location = townOf(osm) ?? (address ? address.split(/,\s*/).slice(-2).join(", ") : null);
+  if (!osm && !address && name === title) return null;
   if (name === title && newKind === kind && !location) return null;
   return { title: name, kind: newKind, location, category: newKind ? listFor(newKind) : "Places" };
 }

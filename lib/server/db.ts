@@ -39,8 +39,6 @@ alter table likes add column if not exists also_in text;
 alter table likes add column if not exists note text;
 alter table likes add column if not exists rank_pos double precision;
 alter table likes add column if not exists hidden boolean not null default false;
-update likes set category = 'Stays' where category = 'Hotels';
-update likes set also_in = replace(also_in, '"Hotels"', '"Stays"') where also_in like '%"Hotels"%';
 alter table users add column if not exists category_visibility text;
 alter table users add column if not exists bio text;
 alter table users add column if not exists instagram text;
@@ -106,54 +104,76 @@ alter table likes add column if not exists visibility text;
 alter table users add column if not exists photos_public boolean not null default false;
 -- A photo sent by the iPhone shortcut, waiting for whoever opens its link (signed in) to claim it.
 alter table photos add column if not exists claimable boolean not null default false;
+-- Which one-time data changes have run (see MIGRATIONS).
+create table if not exists migrations (name text primary key, ran_at timestamptz not null default now());
 -- One row per person per day they opened Liked (for the founder's Insights).
 create table if not exists visits (
   user_id text not null references users(id) on delete cascade,
   day date not null default current_date,
   primary key (user_id, day)
 );
-update users set photos_public = true
-  where not photos_public and (lower(replace(replace(replace(name, ' ', ''), '.', ''), '_', '')) = 'paulp'
-    or lower(replace(replace(username, '.', ''), '_', '')) = 'paulp');
--- Perfume is now a section of Beauty, Styling of Fashion, and Podcasts of the new Audio list.
-update likes set category = 'Beauty',
-  kind = case when kind ~* '(perfume|parfum|toilette|extrait|cologne|fragrance|body mist|scent)' then kind else 'Perfume' end
-  where category = 'Perfume';
-update likes set category = 'Closet', kind = 'Styling' where category = 'Styling';
-update likes set category = 'Audio',
-  kind = case when kind ~* '(podcast|episode)' then kind else 'Podcast' end
-  where category = 'Podcasts';
-update likes set also_in = replace(replace(replace(also_in, '"Perfume"', '"Beauty"'), '"Styling"', '"Closet"'), '"Podcasts"', '"Audio"')
-  where also_in ~ '"(Perfume|Styling|Podcasts)"';
-update likes set kind = 'Beauty brand' where category = 'Brands' and kind = 'Perfume brand';
--- Fashion is now called Closet, and jewelry is a section of it.
-update likes set category = 'Closet' where category = 'Fashion';
-update likes set category = 'Closet', kind = coalesce(nullif(kind, ''), 'Jewelry') where category = 'Jewelry';
-update likes set kind = 'Fashion brand' where category = 'Brands' and kind = 'Jewelry brand';
-update likes set also_in = replace(replace(replace(also_in, '"Fashion"', '"Closet"'), '"Jewelry"', '"Closet"'), '"Closet","Closet"', '"Closet"')
-  where also_in ~ '"(Fashion|Jewelry)"';
-update users set category_visibility = replace(category_visibility::text, '"Fashion"', '"Closet"')
-  where category_visibility::text like '%"Fashion"%';
--- Restaurants is now Dining (restaurants, cafés and bars).
-update likes set category = 'Dining' where category = 'Restaurants';
-update likes set also_in = replace(also_in, '"Restaurants"', '"Dining"') where also_in like '%"Restaurants"%';
-update users set category_visibility = replace(category_visibility::text, '"Restaurants"', '"Dining"')
-  where category_visibility::text like '%"Restaurants"%';
--- Stays and Dining are now sections of Places.
-update likes set category = 'Places', kind = 'Restaurant' where category = 'Dining' and (kind is null or kind = '');
-update likes set category = 'Places' where category = 'Dining';
-update likes set category = 'Places',
-  kind = case when kind ~* '(hotel|motel|b&b|bed and breakfast|guest ?house|hostel|inn|lodge|resort|villa|cabin|cottage|chalet|airbnb|apartment|flat|loft|home|house|farm ?stay|agriturismo|masseria|riad|ryokan|retreat|camp|glamping|tent|yurt|treehouse|stay)' then kind else 'Hotel' end
-  where category = 'Stays';
-update likes set also_in = replace(also_in, '"Stays"', '"Places"') where also_in like '%"Stays"%';
--- Restaurants, cafés and bars have their own list again: Dining.
-update likes set category = 'Dining'
-  where category = 'Places' and kind ~* '(caf[eé]|coffee|bakery|pastry|patisserie|tea ?room|juice|ice cream|gelato|dessert|\mbars?\M|\mpub\M|cocktail|tavern|izakaya|speakeasy|lounge|nightclub|brewery|restaurant|bistro|trattoria|osteria|pizzeria|diner|eatery|brasserie|sushi|ramen|taqueria|steakhouse)';
--- Everyone follows Liked's founder (@ela).
-insert into follows (follower_id, following_id, status)
-  select u.id, e.id, 'accepted' from users u join users e on e.username = 'ela' where u.id <> e.id
-  on conflict (follower_id, following_id) do nothing;
 `;
+
+
+/**
+ * One-time data changes, run in order, each exactly once (recorded in the migrations table).
+ * Never edit or reorder a step that has shipped: add a new one.
+ */
+const MIGRATIONS: [string, string][] = [
+  ["2026-12-hotels-to-stays", `
+    update likes set category = 'Stays' where category = 'Hotels';
+    update likes set also_in = replace(also_in, '"Hotels"', '"Stays"') where also_in like '%"Hotels"%';`],
+  ["2026-12-26-paul-photos-public", `
+    update users set photos_public = true
+      where lower(replace(replace(replace(name, ' ', ''), '.', ''), '_', '')) = 'paulp'
+         or lower(replace(replace(username, '.', ''), '_', '')) = 'paulp';`],
+  ["2026-12-26-beauty-closet-audio", `
+    update likes set category = 'Beauty',
+      kind = case when kind ~* '(perfume|parfum|toilette|extrait|cologne|fragrance|body mist|scent)' then kind else 'Perfume' end
+      where category = 'Perfume';
+    update likes set category = 'Closet', kind = 'Styling' where category = 'Styling';
+    update likes set category = 'Audio', kind = case when kind ~* '(podcast|episode)' then kind else 'Podcast' end where category = 'Podcasts';
+    update likes set also_in = replace(replace(replace(also_in, '"Perfume"', '"Beauty"'), '"Styling"', '"Closet"'), '"Podcasts"', '"Audio"')
+      where also_in ~ '"(Perfume|Styling|Podcasts)"';
+    update likes set kind = 'Beauty brand' where category = 'Brands' and kind = 'Perfume brand';
+    update likes set category = 'Closet' where category = 'Fashion';
+    update likes set category = 'Closet', kind = coalesce(nullif(kind, ''), 'Jewelry') where category = 'Jewelry';
+    update likes set kind = 'Fashion brand' where category = 'Brands' and kind = 'Jewelry brand';
+    update likes set also_in = replace(replace(replace(also_in, '"Fashion"', '"Closet"'), '"Jewelry"', '"Closet"'), '"Closet","Closet"', '"Closet"')
+      where also_in ~ '"(Fashion|Jewelry)"';
+    update users set category_visibility = replace(category_visibility::text, '"Fashion"', '"Closet"') where category_visibility::text like '%"Fashion"%';`],
+  ["2026-12-26-restaurants-to-dining", `
+    update likes set category = 'Dining' where category = 'Restaurants';
+    update likes set also_in = replace(also_in, '"Restaurants"', '"Dining"') where also_in like '%"Restaurants"%';
+    update users set category_visibility = replace(category_visibility::text, '"Restaurants"', '"Dining"') where category_visibility::text like '%"Restaurants"%';`],
+  ["2026-12-26-stays-into-places", `
+    update likes set category = 'Places',
+      kind = case when kind ~* '(hotel|motel|b&b|bed and breakfast|guest ?house|hostel|inn|lodge|resort|villa|cabin|cottage|chalet|airbnb|apartment|flat|loft|home|house|farm ?stay|agriturismo|masseria|riad|ryokan|retreat|camp|glamping|tent|yurt|treehouse|stay)' then kind else 'Hotel' end
+      where category = 'Stays';
+    update likes set also_in = replace(also_in, '"Stays"', '"Places"') where also_in like '%"Stays"%';`],
+  // For a while restaurants, cafés and bars were folded into Places: they belong in Dining.
+  ["2026-12-26-dining-again", `
+    update likes set category = 'Dining'
+      where category = 'Places'
+        and (kind ~* '(caf[eé]|coffee|bakery|pastry|patisserie|tea ?room|juice|ice cream|gelato|dessert|cocktail|tavern|izakaya|speakeasy|lounge|nightclub|brewery|restaurant|bistro|trattoria|osteria|pizzeria|diner|eatery|brasserie|sushi|ramen|taqueria|steakhouse)' or kind ~* '(^|[^a-z])(bars?|pubs?)([^a-z]|$)');`],
+  // The first places repair matched "Funny Bar" to one in China; it's on Essex St, New York.
+  ["2026-12-26-fix-funny-bar", `
+    update likes set location = 'New York, United States' where title = 'Funny Bar' and location = 'Chaoyang District, China';`],
+  ["2026-12-26-everyone-follows-founder", `
+    insert into follows (follower_id, following_id, status)
+      select u.id, e.id, 'accepted' from users u join users e on e.username = 'ela' where u.id <> e.id
+      on conflict (follower_id, following_id) do nothing;`],
+];
+
+/** Runs the data changes that haven't run yet. */
+async function migrate(run: Runner) {
+  const done = new Set((await run("select name from migrations", [])).map((r) => r.name as string));
+  for (const [name, sql] of MIGRATIONS) {
+    if (done.has(name)) continue;
+    for (const statement of sql.split(/;\s*$/m).map((x) => x.trim()).filter(Boolean)) await run(statement, []);
+    await run("insert into migrations (name) values ($1) on conflict do nothing", [name]);
+  }
+}
 
 const globalForDb = globalThis as unknown as { likedDb?: Promise<Runner> };
 
@@ -165,6 +185,7 @@ async function connect(): Promise<Runner> {
     const sql = postgres(url, { prepare: false, max: 5, idle_timeout: 20 });
     run = async (text, params) => [...(await sql.unsafe(text, params as never[]))];
     await sql.unsafe(SCHEMA);
+    await migrate(run);
   } else if (process.env.VERCEL) {
     throw new Error("No database connected. Add a Postgres database (e.g. Neon) to the Vercel project.");
   } else {
@@ -173,6 +194,7 @@ async function connect(): Promise<Runner> {
     const db = new PGlite(process.env.PGLITE_DIR ?? ".data/pglite");
     run = async (text, params) => (await db.query<Record<string, unknown>>(text, params)).rows;
     await db.exec(SCHEMA);
+    await migrate(run);
   }
   return run;
 }
@@ -191,4 +213,9 @@ export async function query<T = Record<string, unknown>>(text: string, params: P
 
 export async function one<T = Record<string, unknown>>(text: string, params: Params = []): Promise<T | null> {
   return (await query<T>(text, params))[0] ?? null;
+}
+
+/** For tests: run any data changes that haven't run yet. */
+export async function migrateNow() {
+  await migrate(await runner());
 }
