@@ -2632,3 +2632,49 @@ a.card-score:hover { background: var(--ink); color: #fff; }
 .person-link > span { min-width: 0; }
 .person-name, .person-handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-actions { flex: none; gap: 6px; }
+
+/* Menu: the three main pages first and larger, everything else smaller and lighter */
+.nav-item.is-main { font-size: 14px; padding: 8px 0; }
+.nav-item.is-minor { font-size: 11px; color: var(--muted); padding: 5px 0; }
+.nav-item.is-minor:hover { color: var(--ink); }
+.nav-item.is-minor .nav-badge { color: var(--ink); }
+.nav-gap { height: 1px; background: var(--rule); margin: 14px 0 10px; }
+@media (max-width: 760px) {
+  .sidebar-foot.is-open .nav-item.is-main {
+    font-family: var(--serif);
+    font-style: italic;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 34px;
+    padding: 6px 0;
+  }
+  .sidebar-foot.is-open .nav-item.is-minor { font-size: 12px; padding: 9px 0; }
+  .sidebar-foot.is-open .nav-gap { display: block; margin: 18px 0 8px; }
+  .nav-gap { display: none; }
+}
+
+/* Someone's profile photo, tapped: shown large, like Instagram */
+.profile-photo.is-zoomable { cursor: zoom-in; }
+.photo-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: zoom-out;
+  animation: photo-zoom-in 0.18s ease-out;
+}
+.photo-zoom img {
+  width: min(320px, 78vw);
+  height: min(320px, 78vw);
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+}
+@keyframes photo-zoom-in {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: none; }
+}

@@ -49,37 +49,38 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
       <div className={`sidebar-foot ${open ? "is-open" : ""}`} onClick={(e) => (e.target as HTMLElement).closest("a, button") && setOpen(false)}>
         {viewer ? (
           <>
-            <Link className="nav-item" href="/feed">
+            <Link className="nav-item is-main" href="/feed">
               <span>Feed</span>
             </Link>
-            <Link className="nav-item" href="/">
+            <Link className="nav-item is-main" href="/">
               <span>My likes</span>
             </Link>
-            <Link className="nav-item" href="/search">
+            <Link className="nav-item is-main" href="/search">
               <span>Search for</span>
             </Link>
-            <Link className="nav-item" href="/notifications">
+            <div className="nav-gap" />
+            <Link className="nav-item is-minor" href="/notifications">
               <span>Notifications</span>
               {badges.notifications > 0 && <span className="nav-badge">{badges.notifications}</span>}
             </Link>
-            <Link className="nav-item" href="/add-button">
-              <span>Add to Liked button</span>
-            </Link>
-            <a className="nav-item" href="/api/backup?format=csv" download>
-              <span>Download backup</span>
-            </a>
-            <Link className="nav-item" href="/invite">
-              <span>Invite family &amp; friends</span>
-            </Link>
-            <Link className="nav-item" href="/settings">
-              <span>Settings</span>
-            </Link>
-            <Link className="nav-item" href="/people">
+            <Link className="nav-item is-minor" href="/people">
               <span>People</span>
               {badges.pendingRequests > 0 && <span className="nav-badge">{badges.pendingRequests}</span>}
             </Link>
+            <Link className="nav-item is-minor" href="/invite">
+              <span>Invite family &amp; friends</span>
+            </Link>
+            <Link className="nav-item is-minor" href="/add-button">
+              <span>Add to Liked button</span>
+            </Link>
+            <Link className="nav-item is-minor" href="/settings">
+              <span>Settings</span>
+            </Link>
+            <a className="nav-item is-minor" href="/api/backup?format=csv" download>
+              <span>Download backup</span>
+            </a>
             <button
-              className="nav-item"
+              className="nav-item is-minor"
               onClick={async () => {
                 await fetch("/api/auth/logout", { method: "POST" });
                 router.push("/welcome");

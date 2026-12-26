@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -71,6 +71,14 @@ export function ProfileHead({
       <span>{word === "following" ? `${n} following` : plural(n, word)}</span>
     );
 
+  const [zoom, setZoom] = useState(false);
+  useEffect(() => {
+    if (!zoom) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setZoom(false);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [zoom]);
+
   return (
     <div className="profile-head">
       <div className="profile-who">
@@ -85,8 +93,18 @@ export function ProfileHead({
             <Avatar username={person.username} name={person.name} v={v} size={84} />
             <span className="profile-photo-edit">{v ? "Change" : "Add photo"}</span>
           </button>
+        ) : v ? (
+          <button type="button" className="profile-photo is-zoomable" onClick={() => setZoom(true)} aria-label={`See ${person.name}'s photo`}>
+            <Avatar username={person.username} name={person.name} v={v} size={84} />
+          </button>
         ) : (
           <Avatar username={person.username} name={person.name} v={v} size={84} />
+        )}
+        {zoom && v && (
+          <div className="photo-zoom" role="dialog" aria-label={`${person.name}'s photo`} onClick={() => setZoom(false)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/avatar/${encodeURIComponent(person.username)}?v=${v}`} alt={person.name} />
+          </div>
         )}
         <div>
           <p className="profile-name">{person.name}</p>
