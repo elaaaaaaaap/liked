@@ -150,7 +150,7 @@ export const DONE_LABEL: Record<Category, { label: string; todo: string; color: 
  * What a like is ranked against, Beli-style: its own category,
  * or for fashion its section (tops against tops, shoes against shoes).
  */
-export function rankGroup(l: Pick<Like, "category" | "kind">): string {
+export function rankGroup(l: Pick<Like, "category" | "kind"> & { title?: string; description?: string | null }): string {
   return subsectionOf(l) ?? l.category;
 }
 
@@ -212,9 +212,20 @@ export const isArtist = (kind: string | null) => !!kind && ARTIST_TYPES.some((t)
 export const PLACE_SECTIONS = ["Countries", "Cities & towns", "Stays", "Restaurants", "Cafés", "Bars", "Culture", "Nature", "Stores"] as const;
 export type PlaceSection = (typeof PLACE_SECTIONS)[number];
 export const STAY_KIND = /hotel|motel|b&b|bed and breakfast|guest ?house|hostel|inn\b|lodge|resort|villa|cabin|cottage|chalet|airbnb|apartment|flat\b|loft|home\b|house\b|farm ?stay|agriturismo|masseria|riad|ryokan|retreat|camp|glamping|tent|yurt|treehouse|stay/;
-export function placeSection(kind: string | null): PlaceSection {
+export function placeSection(kind: string | null, words = ""): PlaceSection {
   const k = (kind ?? "").toLowerCase();
-  if (!k) return "Cities & towns";
+  // No clear type ("Place"): read its name and description ("Eco de Mare · rooms, suites, book your stay" is a stay).
+  if (!k || k === "place") {
+    const w = words.toLowerCase();
+    if (/\b(hotel|resort|rooms|suites|book your stay|your stay|accommodation|guest ?house|b&b|villa|lodge|check-in|airbnb|boutique hotel|stay with us)\b/.test(w)) return "Stays";
+    if (/\b(caf[eé]|coffee|bakery|patisserie)\b/.test(w)) return "Cafés";
+    if (/\b(cocktails?|wine bar|bar|pub)\b/.test(w)) return "Bars";
+    if (/\b(restaurant|menu|reservations|book a table|dinner|lunch|chef|trattoria|osteria|bistro)\b/.test(w)) return "Restaurants";
+    if (/\b(museum|gallery|theatre|theater|opera)\b/.test(w)) return "Culture";
+    if (/\b(beach|park|lake|national park|viewpoint|waterfall)\b/.test(w)) return "Nature";
+    if (/\b(shop|store|boutique)\b/.test(w)) return "Stores";
+    return "Cities & towns";
+  }
   if (/^(country|countries)$/.test(k)) return "Countries";
   if (STAY_KIND.test(k)) return "Stays";
   if (/caf[eé]|coffee|bakery|pastry|patisserie|pâtisserie|tea ?room|tea house|juice|ice cream|gelato|dessert/.test(k)) return "Cafés";
@@ -252,11 +263,11 @@ export const WELLNESS_SECTIONS = ["Wellness", "Workouts"] as const;
 export const isWorkout = (kind: string | null) => /workout|exercise|training/i.test(kind ?? "");
 
 /** Which section of its category a like is in (tops, shoes… films, TV); null when the category has none. */
-export function subsectionOf(l: Pick<Like, "category" | "kind">, category: Category | string = l.category): string | null {
+export function subsectionOf(l: Pick<Like, "category" | "kind"> & { title?: string; description?: string | null }, category: Category | string = l.category): string | null {
   if (category === "Closet") return fashionSection(l.kind);
   if (category === "Film & TV") return isTv(l.kind) ? "TV" : "Films";
   if (category === "Art") return isArtist(l.kind) ? "Artists" : "Artworks";
-  if (category === "Places") return placeSection(l.kind);
+  if (category === "Places") return placeSection(l.kind, `${l.title ?? ""} ${l.description ?? ""}`);
   if (category === "Beauty") return isPerfume(l.kind) ? "Perfume" : "Beauty";
   if (category === "Audio") return isPodcast(l.kind) ? "Podcasts" : "Music";
   if (category === "Wellness") return isWorkout(l.kind) ? "Workouts" : "Wellness";

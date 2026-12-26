@@ -494,13 +494,18 @@ export async function feedFor(viewerId: string, before?: number): Promise<{ post
   // Nobody else sees what's in someone's private lists.
   const audience = new Map<string, Audience>();
   for (const owner of owners) if (owner !== viewerId) audience.set(owner, await audienceOf(owner, viewerId));
+  // Your own posts show only if someone else could see them too: things only you can see stay off the feed.
+  if (owners.includes(viewerId)) {
+    const me = await one<{ photos_public: boolean }>("select photos_public from users where id = $1", [viewerId]);
+    audience.set(viewerId, { vis: await visibilityOf(viewerId), follower: true, family: true, photosPublic: !!me?.photos_public });
+  }
   // 1. Everything one person added (or ticked) within an hour of their latest goes in one bucket.
   type Item = { like: Like & { score: number | null }; at: number };
   type Bucket = { user: FeedPost["user"]; userId: string; action: FeedPost["action"]; newest: number; items: Item[] };
   const buckets: Bucket[] = [];
   const open = new Map<string, Bucket>();
   for (const r of rows) {
-    if (r.user_id !== viewerId && !canSeeItem(r as { category: string; url: string; visibility?: unknown }, audience.get(r.user_id as string)!)) continue;
+    if (!canSeeItem(r as { category: string; url: string; visibility?: unknown }, audience.get(r.user_id as string)!)) continue;
     const like = { ...toLike(r), score: score.get(r.id as string) ?? null };
     const at = Number(r.at);
     const action = r.ticked_later ? "ticked" : "added";
@@ -855,4 +860,10 @@ export async function claimPhoto(userId: string, photoId: string, origin: string
   });
   await setPhotos(userId, like.id, [photoId], { adopt: true });
   return like.id;
+}
+
+/** Un-like something you'd saved from someone else: your copy goes to Recently deleted. */
+export async function unsaveUrl(userId: string, url: string) {
+  if (typeof url !== "string" || !url) return;
+  await query("update likes set deleted_at = now() where user_id = $1 and url = $2 and deleted_at is null", [userId, url.slice(0, 2000)]);
 }

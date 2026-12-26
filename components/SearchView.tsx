@@ -62,6 +62,15 @@ export function SearchView({ savedUrls }: { savedUrls: string[] }) {
       });
   }
 
+  async function unsave(url: string) {
+    setSaved((s) => {
+      const next = new Set(s);
+      next.delete(url);
+      return next;
+    });
+    await fetch("/api/likes/save-from", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) }).catch(() => null);
+  }
+
   const people = results ? new Set(results.map((r) => r.user.username)).size : 0;
 
   return (
@@ -104,7 +113,7 @@ export function SearchView({ savedUrls }: { savedUrls: string[] }) {
                 <LinkCard
                   like={like}
                   hearted={saved.has(like.url)}
-                  onHeart={() => !saved.has(like.url) && save(like.id, like.url)}
+                  onHeart={() => (saved.has(like.url) ? unsave(like.url) : save(like.id, like.url))}
                   onComments={() => setCommenting(like)}
                   commentCount={counts[like.id] ?? 0}
                 />

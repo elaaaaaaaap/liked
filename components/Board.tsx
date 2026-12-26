@@ -84,6 +84,16 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   async function heart(l: Like) {
+    // Liked already: tapping again un-likes it.
+    if (hearts.has(l.url)) {
+      setHearts((h) => {
+        const n = new Set(h);
+        n.delete(l.url);
+        return n;
+      });
+      await fetch("/api/likes/save-from", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: l.url }) }).catch(() => null);
+      return;
+    }
     setHearts((h) => new Set(h).add(l.url));
     const res = await fetch("/api/likes/save-from", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: l.id }) }).catch(() => null);
     if (!res?.ok)

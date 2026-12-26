@@ -2112,7 +2112,6 @@ kbd {
 
 .card-heart.is-on {
   color: #b3263a;
-  cursor: default;
 }
 
 /* On other people's cards the heart is always shown (not only on hover). */
@@ -2763,3 +2762,8 @@ a.card-score:hover { background: var(--ink); color: #fff; }
 .inline-button { display: inline-block; padding: 8px 14px; margin: 4px 0; text-decoration: none; }
 .prose-details { margin-top: 24px; }
 .prose-details summary { cursor: pointer; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+
+/* The app itself doesn't zoom (double-tap or pinch); photos do, in the viewer */
+html { touch-action: manipulation; }
+.photo-viewer-stage { overflow: hidden; max-width: 100%; display: grid; place-items: center; }
+.photo-viewer-stage img { touch-action: none; transform-origin: center; transition: transform 0.05s linear; user-select: none; -webkit-user-select: none; }

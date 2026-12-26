@@ -71,6 +71,16 @@ export function FeedView({ initial, me, savedUrls }: { initial: { posts: FeedPos
   }
 
   async function save(id: string, url: string) {
+    // Liked already: tapping again un-likes it.
+    if (saved.has(url)) {
+      setSaved((s) => {
+        const n = new Set(s);
+        n.delete(url);
+        return n;
+      });
+      await fetch("/api/likes/save-from", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) }).catch(() => null);
+      return;
+    }
     setSaved((s) => new Set(s).add(url));
     const res = await fetch("/api/likes/save-from", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => null);
     if (!res?.ok)
@@ -265,7 +275,7 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
           {!mine && (
             <button
               className={`post-save ${saved.has(current.url) ? "is-saved" : ""}`}
-              onClick={() => !saved.has(current.url) && onSave(current.id, current.url)}
+              onClick={() => onSave(current.id, current.url)}
               aria-pressed={saved.has(current.url)}
             >
               {saved.has(current.url) ? "♥ Liked" : "♡ Like"}

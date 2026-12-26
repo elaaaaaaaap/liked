@@ -233,6 +233,7 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Wine", ["wine", "vineyard", "domaine", "château", "chateau"]],
   ],
   Pantry: [
+    ["Snack", ["snack", "snacks", "chips", "crisps", "puffs", "cheetos", "doritos", "pringles", "takis", "popcorn", "pretzel", "pretzels", "crackers", "cookies", "biscuits", "oreo", "oreos", "candy", "sweets", "gummy", "gummies", "chocolate bar", "kitkat", "kit kat", "m&ms", "skittles", "haribo", "trail mix", "granola bar", "jerky"]],
     ["Olive oil", ["olive oil", "extra virgin"]],
     ["Coffee", ["coffee", "espresso", "beans"]],
     ["Tea", ["tea", "matcha", "chai"]],

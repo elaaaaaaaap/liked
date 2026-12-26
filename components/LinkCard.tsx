@@ -251,10 +251,10 @@ export function LinkCard({
         <div className="card-actions">
           <button
             className={`card-heart ${hearted ? "is-on" : ""}`}
-            onClick={() => !hearted && onHeart()}
+            onClick={() => onHeart()}
             aria-pressed={!!hearted}
-            aria-label={hearted ? `${like.title} is in your Liked` : `Save ${like.title} to your Liked`}
-            title={hearted ? "In your Liked" : "Save to your Liked"}
+            aria-label={hearted ? `Un-like ${like.title}` : `Save ${like.title} to your Liked`}
+            title={hearted ? "In your Liked · tap to un-like" : "Save to your Liked"}
           >
             {hearted ? "♥" : "♡"}
           </button>
