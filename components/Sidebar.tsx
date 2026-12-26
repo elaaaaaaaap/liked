@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
-import { WelcomeNote } from "./WelcomeNote";
 import { useEvery } from "@/lib/useEvery";
 
 export interface Viewer {
@@ -55,7 +54,6 @@ export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?
   });
   return (
     <aside className="sidebar">
-      {viewer && <WelcomeNote />}
       <Link className="logo" href="/feed">
         Liked.
       </Link>

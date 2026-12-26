@@ -74,7 +74,7 @@ export async function signUp(username: string, name: string, password: string, r
   if (await one("select 1 from users where username = $1", [u])) throw new AuthError("That username is taken.");
   if (await one("select 1 from users where lower(email) = $1", [email])) throw new AuthError("There’s already an account with that email. Try signing in.");
   const user: User = { id: randomUUID(), username: u, name: name.trim().slice(0, 60) || u };
-  await query("insert into users (id, username, name, password_hash, email, welcome_pending) values ($1, $2, $3, $4, $5, true)", [user.id, user.username, user.name, await hashPassword(password), email]);
+  await query("insert into users (id, username, name, password_hash, email) values ($1, $2, $3, $4, $5)", [user.id, user.username, user.name, await hashPassword(password), email]);
   // Joined from someone's invite link: you follow them straight away (they invited you, so no request),
   // and they get a notification. Following you back is up to them.
   const inviter = invitedBy ? await one<{ id: string }>("select id from users where username = $1", [invitedBy.toLowerCase()]) : null;

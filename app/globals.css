@@ -2562,26 +2562,6 @@ kbd {
   transition: outline-color 0.6s;
 }
 
-/* Welcome note from the founder */
-.welcome-note p {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.55;
-}
-.welcome-from {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.welcome-note .welcome-sign {
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: 20px;
-}
 
 /* Search */
 .search-sub { margin: -8px 0 20px; color: var(--muted); font-size: 14px; }
