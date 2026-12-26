@@ -462,20 +462,9 @@ export async function feedFor(viewerId: string, before?: number): Promise<{ post
   );
   if (!rows.length) return { posts: [], next: null };
 
-  // Scores, from each person's own rankings.
+  // Scores, from each person's own rankings (counted the same way as on their page).
   const owners = [...new Set(rows.map((r) => r.user_id as string))];
-  const ranked = await query<Record<string, unknown>>(
-    `select ${LIKE_COLUMNS} , user_id from likes where user_id = any(string_to_array($1::text, ',')) and rank_pos is not null and deleted_at is null`,
-    [owners.join(",")],
-  );
-  const score = new Map<string, number>();
-  for (const owner of owners) {
-    const mine = ranked.filter((r) => r.user_id === owner).map(toLike);
-    for (const group of new Set(mine.map(rankGroup))) {
-      const list = rankedIn(mine, group);
-      list.forEach((l, i) => score.set(l.id, scoreAt(i, list.length)));
-    }
-  }
+  const ranks = await ranksFor(owners, viewerId);
 
   // Nobody else sees what's in someone's private lists.
   const audience = new Map<string, Audience>();
@@ -492,7 +481,7 @@ export async function feedFor(viewerId: string, before?: number): Promise<{ post
   const open = new Map<string, Bucket>();
   for (const r of rows) {
     if (!canSeeItem(r as { category: string; url: string; visibility?: unknown }, audience.get(r.user_id as string)!)) continue;
-    const like = { ...toLike(r), score: score.get(r.id as string) ?? null };
+    const like = { ...toLike(r), score: ranks.get(r.id as string)?.score ?? null };
     const at = Number(r.at);
     const action = r.ticked_later ? "ticked" : "added";
     const k = `${r.user_id}|${action}`;
@@ -779,24 +768,10 @@ export async function searchFollowing(viewerId: string, q: string, category?: st
     out.push({ like: toLike(r), user: { username: r.username as string, name: r.user_name as string, avatarV: r.avatar_v == null ? null : Number(r.avatar_v) } });
     if (out.length === 200) break;
   }
-  // Each person's score for what they've ranked, out of 10 within its group (as on their own page).
+  // Each person's score for what they've ranked (counted the same way as on their page).
   const shown = new Set(out.map((r) => r.like.id));
-  const owners = [...new Set(rows.filter((r) => shown.has(r.id as string)).map((r) => r.user_id as string))];
-  if (owners.length) {
-    const ranked = await query<Record<string, unknown>>(
-      `select ${LIKE_COLUMNS}, user_id from likes where user_id = any(string_to_array($1::text, ',')) and rank_pos is not null and deleted_at is null`,
-      [owners.join(",")],
-    );
-    const rankOf = new Map<string, SearchResult["rank"]>();
-    for (const owner of owners) {
-      const mine = ranked.filter((r) => r.user_id === owner).map(toLike);
-      for (const group of new Set(mine.map(rankGroup))) {
-        const list = rankedIn(mine, group);
-        list.forEach((l, k) => rankOf.set(l.id, { score: scoreAt(k, list.length), place: k + 1, of: list.length, group }));
-      }
-    }
-    for (const r of out) r.rank = rankOf.get(r.like.id);
-  }
+  const ranks = await ranksFor([...new Set(rows.filter((r) => shown.has(r.id as string)).map((r) => r.user_id as string))], viewerId);
+  for (const r of out) r.rank = ranks.get(r.like.id);
   return out;
 }
 
@@ -812,7 +787,7 @@ export async function nicerPlacePhotos(userId: string, after = ""): Promise<{ up
     `select id, title, location, image, url, kind from likes
      where user_id = $1 and category in ('Places', 'Dining') and deleted_at is null and id > $2
        and (own_photos is null or own_photos = '' or own_photos = '[]')
-       and (image is null or image like '%upload.wikimedia.org%')
+       and (image is null or image like '%wikimedia.org%')
      order by id limit 6`,
     [userId, after],
   );
@@ -917,4 +892,31 @@ export async function recordActive(userId: string, timezone: unknown) {
       /* not a time zone */
     }
   }
+}
+
+export type Rank = { score: number; place: number; of: number; group: string };
+
+/**
+ * Scores out of 10 for what people have ranked, the same everywhere: on their page, in the feed and in Discover.
+ * For someone else's things, only what the viewer is allowed to see counts (like on their page); your own count in full.
+ */
+export async function ranksFor(owners: string[], viewerId: string): Promise<Map<string, Rank>> {
+  const out = new Map<string, Rank>();
+  if (!owners.length) return out;
+  const ranked = await query<Record<string, unknown>>(
+    `select ${LIKE_COLUMNS}, user_id from likes where user_id = any(string_to_array($1::text, ',')) and rank_pos is not null and deleted_at is null`,
+    [owners.join(",")],
+  );
+  for (const owner of owners) {
+    let mine = ranked.filter((r) => r.user_id === owner).map(toLike);
+    if (owner !== viewerId) {
+      const a = await audienceOf(owner, viewerId);
+      mine = mine.filter((l) => canSeeItem(l, a));
+    }
+    for (const group of new Set(mine.map(rankGroup))) {
+      const list = rankedIn(mine, group);
+      list.forEach((l, i) => out.set(l.id, { score: scoreAt(i, list.length), place: i + 1, of: list.length, group }));
+    }
+  }
+  return out;
 }
