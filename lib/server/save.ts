@@ -79,7 +79,7 @@ export async function saveLink(userId: string, link: string, html?: string): Pro
   }
   const preview = html ? parsePage(html, new URL(link)) : await unfurl(link).catch((e) => {
     // A blocked shop we can still fill in from its link.
-    if (/net-a-porter|mrporter/.test(link)) return { url: link, title: "", image: null, images: [], description: null, site: "Net-a-Porter", category: "Fashion", kind: null, brand: null, location: null, price: null } as LinkPreview;
+    if (/net-a-porter|mrporter/.test(link)) return { url: link, title: "", image: null, images: [], description: null, site: "Net-a-Porter", category: "Closet", kind: null, brand: null, location: null, price: null } as LinkPreview;
     throw e;
   });
   return addLike(userId, fillFromLink(link, await airbnbRetry(link, preview)));

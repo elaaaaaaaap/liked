@@ -726,7 +726,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
               aria-pressed={section === null}
               onClick={() => setSection(null)}
             >
-              {view === "Fashion" ? "All fashion" : "All"}
+              {view === "Closet" ? "All closet" : "All"}
               <span className="subnav-count">{inView.length}</span>
             </button>
             {sections.filter((s) => sectionCounts.has(s)).map((s) => (
@@ -1164,7 +1164,7 @@ function EditDialog({
             </select>
           </label>
         )}
-        {cats(draft).includes("Fashion") && (
+        {cats(draft).includes("Closet") && (
           <label className="field">
             <span>Section</span>
             <select

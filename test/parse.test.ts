@@ -38,7 +38,7 @@ test("shoes on a multi-brand retailer", () => {
     ),
     new URL("https://www.net-a-porter.com/en-gb/shop/product/miu-miu/shoes/flat-shoes/leather-ballet-flats/1647597307624668"),
   );
-  assert.equal(p.category, "Fashion");
+  assert.equal(p.category, "Closet");
   assert.equal(p.kind, "Shoes");
   assert.equal(p.brand, "MIU MIU");
   assert.equal(p.price, "£850");
@@ -47,7 +47,7 @@ test("shoes on a multi-brand retailer", () => {
 
 test("unknown brand site still spots a dress", () => {
   const p = parsePage(page(og({ "og:title": "The Juliette Midi Dress - Ivory", "og:type": "product" })), new URL("https://somesmalllabel.com/products/juliette"));
-  assert.equal(p.category, "Fashion");
+  assert.equal(p.category, "Closet");
   assert.equal(p.kind, "Dress");
 });
 
@@ -90,9 +90,10 @@ test("book by author", () => {
   assert.equal(p.brand, "Gabrielle Zevin");
 });
 
-test("jewelry", () => {
+test("jewelry", async () => {
   const p = parsePage(page(og({ "og:title": "Dôme Ring | Mejuri", "og:type": "product" })), new URL("https://mejuri.com/shop/products/dome-ring"));
-  assert.equal(p.category, "Jewelry");
+  assert.equal(p.category, "Closet");
+  assert.equal((await import("../lib/types")).subsectionOf(p), "Jewelry");
   assert.equal(p.kind, "Ring");
   assert.equal(p.title, "Dôme Ring");
 });
@@ -140,7 +141,7 @@ test("pages that never name the thing are still sorted by their clues", async ()
   const { categorize } = await import("../lib/categorize");
   const base = { ogType: null, ldTypes: [], breadcrumbs: [], keywords: null, ldLocation: null, person: null };
   const boot = categorize({ ...base, host: "mou-online.com", path: "/en-us/shoponline/eskimo-18", title: "Eskimo 18", description: "Handcrafted in warm double-face sheepskin.", site: "Mou | Official website" });
-  assert.equal(boot.category, "Fashion");
+  assert.equal(boot.category, "Closet");
   assert.equal(boot.brand, "Mou");
   const food = categorize({ ...base, host: "beku.com", path: "/", title: "Beku", description: "We are a plant based frozen dessert company.", site: "Beku" });
   assert.equal(food.category, "Pantry");
@@ -154,12 +155,12 @@ test("search finds other forms of a word", async () => {
   assert.deepEqual(variants("la"), ["los angeles"]);
 });
 
-test("new homes: styling in Fashion, podcasts in Audio, workout videos in Wellness", async () => {
+test("new homes: styling in Closet, podcasts in Audio, workout videos in Wellness", async () => {
   const { categorize } = await import("../lib/categorize");
   const { subsectionOf } = await import("../lib/types");
   const base = { ogType: null, ldTypes: [], breadcrumbs: [], keywords: null, ldLocation: null, person: null, site: null };
   const pin = categorize({ ...base, host: "pinterest.com", path: "/pin/123", title: "Autumn outfit", description: null });
-  assert.equal(pin.category, "Fashion");
+  assert.equal(pin.category, "Closet");
   assert.equal(subsectionOf(pin), "Styling");
   const pod = categorize({ ...base, host: "podcasts.apple.com", path: "/us/podcast/x/id1", title: "The Diary of a CEO", description: null });
   assert.equal(pod.category, "Audio");

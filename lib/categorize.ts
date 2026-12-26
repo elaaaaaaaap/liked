@@ -4,7 +4,7 @@ import type { Category } from "./types";
  * What the sorter scores. Perfume, Styling, Podcasts and Music are told apart here,
  * then filed as sections of Beauty, Fashion and Audio (see categorize below).
  */
-type Cat = Category | "Perfume" | "Styling" | "Podcasts" | "Music";
+type Cat = Category | "Fashion" | "Jewelry" | "Perfume" | "Styling" | "Podcasts" | "Music";
 
 export interface PageSignals {
   host: string;
@@ -541,10 +541,12 @@ export function cleanSite(site: string | null): string | null {
   return out || site;
 }
 
-/** Where each scored kind of thing now lives: perfume in Beauty, styling in Fashion, podcasts and music in Audio. */
-const HOME: Partial<Record<Cat, { category: Category; kind: (k: string | null) => string }>> = {
+/** Where each scored kind of thing lives: clothes, jewelry and styling in Closet, perfume in Beauty, podcasts and music in Audio. */
+const HOME: Partial<Record<Cat, { category: Category; kind: (k: string | null) => string | null }>> = {
+  Fashion: { category: "Closet", kind: (k) => k },
+  Jewelry: { category: "Closet", kind: (k) => k ?? "Jewelry" },
   Perfume: { category: "Beauty", kind: (k) => (k && /perfume|parfum|toilette|extrait|cologne|mist|fragrance/i.test(k) ? k : "Perfume") },
-  Styling: { category: "Fashion", kind: () => "Styling" },
+  Styling: { category: "Closet", kind: () => "Styling" },
   Podcasts: { category: "Audio", kind: (k) => (k && /podcast|episode/i.test(k) ? k : "Podcast") },
   Music: { category: "Audio", kind: (k) => k ?? "Music" },
 };
@@ -555,7 +557,7 @@ export function categorize(s: PageSignals): Result {
   const r = score(s);
   const moved = HOME[r.category];
   const alsoIn = r.alsoIn?.map(homeOf);
-  const kind = r.category === "Brands" && r.kind === "Perfume brand" ? "Beauty brand" : r.kind;
+  const kind = r.category === "Brands" ? ({ "Perfume brand": "Beauty brand", "Jewelry brand": "Fashion brand" } as Record<string, string>)[r.kind ?? ""] ?? r.kind : r.kind;
   if (!moved) return { ...r, category: r.category as Category, alsoIn, kind };
   return { ...r, category: moved.category, alsoIn, kind: moved.kind(r.kind) };
 }

@@ -17,7 +17,7 @@ function subtitle(l: Like): string {
  * Things you buy are shown whole, never cropped: shop photos are often square or wide, and cropping
  * them to the card cut off the product (the "zoomed in" look). Places, stays and people still fill the card.
  */
-const WHOLE = new Set(["Fashion", "Beauty", "Jewelry", "Home", "Kids", "Gifts", "Brands", "Pantry", "Wine", "Wellness", "Books", "Film & TV", "Audio", "Art", "Other"]);
+const WHOLE = new Set(["Closet", "Beauty", "Home", "Kids", "Gifts", "Brands", "Pantry", "Wine", "Wellness", "Books", "Film & TV", "Audio", "Art", "Other"]);
 
 /** "3 Dec", or "3 Dec 2025" when it isn't this year. */
 function addedOn(at: number) {

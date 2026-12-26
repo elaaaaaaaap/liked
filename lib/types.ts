@@ -1,7 +1,6 @@
 export const CATEGORIES = [
-  "Fashion",
+  "Closet",
   "Beauty",
-  "Jewelry",
   "Home",
   "Kids",
   "Gifts",
@@ -66,7 +65,7 @@ export interface Like extends LinkPreview {
   done?: boolean;
 }
 
-/** Sections inside Fashion, worked out from a like's kind. */
+/** Sections inside Closet (clothes, shoes, bags, jewelry…), worked out from a like's kind. */
 export const FASHION_SECTIONS = [
   "Tops",
   "Knitwear",
@@ -76,9 +75,10 @@ export const FASHION_SECTIONS = [
   "Shoes",
   "Bags",
   "Accessories",
+  "Jewelry",
   "Lingerie & swim",
   "Styling",
-  "Other fashion",
+  "Other",
 ] as const;
 
 export type FashionSection = (typeof FASHION_SECTIONS)[number];
@@ -104,6 +104,15 @@ const SECTION_OF_KIND: Record<string, FashionSection> = {
   swimwear: "Lingerie & swim",
   lingerie: "Lingerie & swim",
   styling: "Styling",
+  jewelry: "Jewelry",
+  jewellery: "Jewelry",
+  earrings: "Jewelry",
+  necklace: "Jewelry",
+  bracelet: "Jewelry",
+  ring: "Jewelry",
+  watch: "Jewelry",
+  brooch: "Jewelry",
+  anklet: "Jewelry",
   outfit: "Styling",
   look: "Styling",
 };
@@ -111,15 +120,14 @@ const SECTION_OF_KIND: Record<string, FashionSection> = {
 /** Which Fashion section a like belongs in; also accepts a section name typed as its kind. */
 export function fashionSection(kind: string | null): FashionSection {
   const k = (kind ?? "").trim().toLowerCase();
-  if (!k) return "Other fashion";
+  if (!k) return "Other";
   const direct = FASHION_SECTIONS.find((s) => s.toLowerCase() === k);
-  return direct ?? SECTION_OF_KIND[k] ?? "Other fashion";
+  return direct ?? SECTION_OF_KIND[k] ?? "Other";
 }
 
 /** What a tick means in each category, and its badge colour. */
 export const DONE_LABEL: Record<Category, { label: string; todo: string; color: string }> = {
-  Fashion: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
-  Jewelry: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
+  Closet: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
   Beauty: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
   Home: { label: "Own", todo: "Wishlist", color: "#4f6b52" },
   Books: { label: "Read", todo: "To read", color: "#3d5a80" },
@@ -177,7 +185,7 @@ export const isTv = (kind: string | null) => /\b(tv|show|series|season|docuserie
 
 /** The sections a category is split into, if any. */
 export function sectionsOf(category: Category | string): readonly string[] | null {
-  return category === "Fashion"
+  return category === "Closet"
     ? FASHION_SECTIONS
     : category === "Film & TV"
       ? FILM_SECTIONS
@@ -211,7 +219,7 @@ export const isWorkout = (kind: string | null) => /workout|exercise|training/i.t
 
 /** Which section of its category a like is in (tops, shoes… films, TV); null when the category has none. */
 export function subsectionOf(l: Pick<Like, "category" | "kind">, category: Category | string = l.category): string | null {
-  if (category === "Fashion") return fashionSection(l.kind);
+  if (category === "Closet") return fashionSection(l.kind);
   if (category === "Film & TV") return isTv(l.kind) ? "TV" : "Films";
   if (category === "Art") return isArtist(l.kind) ? "Artists" : "Artworks";
   if (category === "Beauty") return isPerfume(l.kind) ? "Perfume" : "Beauty";

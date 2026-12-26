@@ -104,13 +104,21 @@ alter table users add column if not exists welcome_pending boolean not null defa
 update likes set category = 'Beauty',
   kind = case when kind ~* '(perfume|parfum|toilette|extrait|cologne|fragrance|body mist|scent)' then kind else 'Perfume' end
   where category = 'Perfume';
-update likes set category = 'Fashion', kind = 'Styling' where category = 'Styling';
+update likes set category = 'Closet', kind = 'Styling' where category = 'Styling';
 update likes set category = 'Audio',
   kind = case when kind ~* '(podcast|episode)' then kind else 'Podcast' end
   where category = 'Podcasts';
-update likes set also_in = replace(replace(replace(also_in, '"Perfume"', '"Beauty"'), '"Styling"', '"Fashion"'), '"Podcasts"', '"Audio"')
+update likes set also_in = replace(replace(replace(also_in, '"Perfume"', '"Beauty"'), '"Styling"', '"Closet"'), '"Podcasts"', '"Audio"')
   where also_in ~ '"(Perfume|Styling|Podcasts)"';
 update likes set kind = 'Beauty brand' where category = 'Brands' and kind = 'Perfume brand';
+-- Fashion is now called Closet, and jewelry is a section of it.
+update likes set category = 'Closet' where category = 'Fashion';
+update likes set category = 'Closet', kind = coalesce(nullif(kind, ''), 'Jewelry') where category = 'Jewelry';
+update likes set kind = 'Fashion brand' where category = 'Brands' and kind = 'Jewelry brand';
+update likes set also_in = replace(replace(replace(also_in, '"Fashion"', '"Closet"'), '"Jewelry"', '"Closet"'), '"Closet","Closet"', '"Closet"')
+  where also_in ~ '"(Fashion|Jewelry)"';
+update users set category_visibility = replace(category_visibility::text, '"Fashion"', '"Closet"')
+  where category_visibility::text like '%"Fashion"%';
 -- Everyone follows Liked's founder (@ela).
 insert into follows (follower_id, following_id, status)
   select u.id, e.id, 'accepted' from users u join users e on e.username = 'ela' where u.id <> e.id
