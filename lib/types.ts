@@ -193,6 +193,8 @@ export function sectionsOf(category: Category | string): readonly string[] | nul
         ? ART_SECTIONS
         : category === "Dining"
           ? DINING_SECTIONS
+          : category === "Places"
+            ? PLACE_SECTIONS
           : category === "Beauty"
           ? BEAUTY_SECTIONS
           : category === "Audio"
@@ -206,6 +208,16 @@ export function sectionsOf(category: Category | string): readonly string[] | nul
 export const ART_SECTIONS = ["Artworks", "Artists"] as const;
 export const ARTIST_TYPES = ["Artist", "Painter", "Ceramicist", "Sculptor", "Photographer", "Illustrator", "Printmaker", "Textile artist", "Muralist", "Filmmaker", "Designer"];
 export const isArtist = (kind: string | null) => !!kind && ARTIST_TYPES.some((t) => t.toLowerCase() === kind.toLowerCase());
+
+/** Places splits into countries, cities & towns, spots (beaches, parks, museums…) and stores, each ranked on its own. */
+export const PLACE_SECTIONS = ["Countries", "Cities & towns", "Spots", "Stores"] as const;
+export function placeSection(kind: string | null): (typeof PLACE_SECTIONS)[number] {
+  const k = (kind ?? "").toLowerCase();
+  if (/^(country|countries)$/.test(k)) return "Countries";
+  if (/city|cities|town|village|neighbou?rhood|island|region|area|state|province/.test(k)) return "Cities & towns";
+  if (/shop|store|boutique|market|concept store|bookshop|bookstore|gallery shop/.test(k)) return "Stores";
+  return "Spots";
+}
 
 /** Dining splits into restaurants, cafés and bars, each ranked on its own. */
 export const DINING_SECTIONS = ["Restaurants", "Cafés", "Bars"] as const;
@@ -234,6 +246,7 @@ export function subsectionOf(l: Pick<Like, "category" | "kind">, category: Categ
   if (category === "Film & TV") return isTv(l.kind) ? "TV" : "Films";
   if (category === "Art") return isArtist(l.kind) ? "Artists" : "Artworks";
   if (category === "Dining") return diningSection(l.kind);
+  if (category === "Places") return placeSection(l.kind);
   if (category === "Beauty") return isPerfume(l.kind) ? "Perfume" : "Beauty";
   if (category === "Audio") return isPodcast(l.kind) ? "Podcasts" : "Music";
   if (category === "Wellness") return isWorkout(l.kind) ? "Workouts" : "Wellness";

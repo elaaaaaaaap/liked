@@ -1223,9 +1223,9 @@ function EditDialog({
             </select>
           </label>
         )}
-        {(["Dining", "Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
+        {(["Places", "Dining", "Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
           // Picking a section sets the type: Perfume / Podcast / Workout / Café…, or back to the plain list.
-          const KIND: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar" };
+          const KIND: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar", Countries: "Country", "Cities & towns": "Town", Spots: "Place", Stores: "Store" };
           const current = subsectionOf(draft, c);
           return (
             <label className="field" key={c}>
