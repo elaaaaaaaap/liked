@@ -2674,3 +2674,19 @@ a.card-score:hover { background: var(--ink); color: #fff; }
   from { opacity: 0; transform: scale(0.9); }
   to { opacity: 1; transform: none; }
 }
+
+/* Inside a category on a phone: just the photo and name, so the list starts sooner */
+@media (max-width: 760px) {
+  .head-compact .email-prompt,
+  .head-compact .profile-meta,
+  .head-compact .profile-bio,
+  .head-compact .profile-links,
+  .head-compact .profile-actions,
+  .head-compact .profile-photo-edit,
+  .head-compact .profile-follow,
+  .head-compact .profile-head > :not(.profile-who) { display: none; }
+  .head-compact .profile-head { padding-bottom: 16px; margin-bottom: 8px; }
+  .head-compact .profile-who { align-items: center; gap: 12px; }
+  .head-compact .avatar { width: 44px !important; height: 44px !important; font-size: 18px !important; }
+  .head-compact .profile-name { font-size: 22px; margin: 0; }
+}

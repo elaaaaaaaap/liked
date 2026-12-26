@@ -623,7 +623,8 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
       </Sidebar>
 
       <main className="main">
-        {header}
+        {/* Inside a category, phones show just your name and photo (see .head-compact). */}
+        {header && <div className={view === "All" ? undefined : "head-compact"}>{header}</div>}
         {editable && (
           <>
             <PostComposer
