@@ -259,6 +259,7 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
   if (/\/placelists?\b|\/lists?\//.test(finalUrl.pathname) || /shared places list|saved places|\blist\s*·/i.test(pageTitle))
     throw new UnfurlError("That’s a Google Maps list, not one place. Open the list and share each place from it instead.");
   const fromLink = fromUrl(finalUrl);
+  console.info("[googlePlace-links]", JSON.stringify([...new Set((html.replace(/\\u003d/gi, "=").replace(/\\u0026/gi, "&").replace(/\\\//g, "/").match(/https?:\/\/(?:www\.)?google\.[a-z.]+\/maps[^"'\s<>\\]{0,300}/g) ?? []))].slice(0, 6)));
   console.info("[googlePlace]", JSON.stringify({ start: start.hostname + start.pathname, final: finalUrl.hostname + finalUrl.pathname.slice(0, 80), q: finalUrl.searchParams.get("q")?.slice(0, 120) ?? null, htmlLen: html.length, title: $("title").first().text().slice(0, 80), og: $('meta[property="og:title"]').attr("content")?.slice(0, 80) ?? null, fromLink }));
   const travelHotel = /\/travel\/hotels\b/.test(finalUrl.pathname) || /\/travel\/hotels\b/.test(start.pathname);
 
