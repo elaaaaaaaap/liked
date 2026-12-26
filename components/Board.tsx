@@ -129,12 +129,13 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
   const [rankQueue, setRankQueue] = useState<string[]>([]);
   // Places: swap Wikipedia pictures for nicer, well-rated photos.
   const [nicer, setNicer] = useState<string | null>(null);
+  useEffect(() => setNicer(null), [view]);
   async function nicerPhotos() {
     setNicer("working");
     let after = "";
     let total = 0;
     for (let i = 0; i < 30; i++) {
-      const res = await fetch("/api/me/nicer-photos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ after }) }).catch(() => null);
+      const res = await fetch("/api/me/nicer-photos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ after, category: view }) }).catch(() => null);
       if (!res?.ok) break;
       const out = (await res.json()) as { updated: number; next: string | null };
       total += out.updated;
@@ -143,7 +144,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
     }
     const fresh = await fetch("/api/likes", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (Array.isArray(fresh)) setLikes(fresh);
-    setNicer(total ? `${total} new photo${total === 1 ? "" : "s"} ✓` : "No better photos found");
+    setNicer(total ? `${total} photo${total === 1 ? "" : "s"} fixed ✓` : view === "Places" ? "No better photos found" : "Nothing to fix");
   }
   const [doneFilter, setDoneFilter] = useState<"all" | "done" | "todo">("all");
   const [toast, setToast] = useState<{
@@ -678,9 +679,9 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
           {editable && view !== "All" && view !== "Deleted" && (
             <VisibilityPicker key={view} category={view} initial={visibility?.[view] ?? DEFAULT_VISIBILITY} onChange={(v) => visibility && (visibility[view] = v)} />
           )}
-          {editable && view === "Places" && inView.length > 0 && !selecting && (
+          {editable && (view === "Places" || view === "Dining" || view === "Stays") && inView.length > 0 && !selecting && (
             <button type="button" className="text-button view-action" disabled={nicer === "working"} onClick={nicerPhotos}>
-              {nicer === "working" ? "Finding photos…" : nicer ? nicer : "Nicer photos"}
+              {nicer === "working" ? "Finding photos…" : nicer ? nicer : view === "Places" ? "Nicer photos" : "Fix photos"}
             </button>
           )}
           {editable && shown.length > 0 && (

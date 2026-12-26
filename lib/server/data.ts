@@ -755,7 +755,8 @@ export async function searchFollowing(viewerId: string, q: string, category?: st
  * Nicer photos for places already saved: replaces Wikipedia/Commons pictures (never your own photos
  * or a shop's or Google's) with a well-rated Commons photo, a few at a time. `after` continues a pass.
  */
-export async function nicerPlacePhotos(userId: string, after = ""): Promise<{ updated: number; next: string | null }> {
+export async function nicerPlacePhotos(userId: string, after = "", category = "Places"): Promise<{ updated: number; next: string | null }> {
+  if (category === "Dining" || category === "Stays") return fixVenuePhotos(userId, after, category);
   const { prettyPhotoOf } = await import("./placePhoto");
   const rows = await query<{ id: string; title: string; location: string | null; image: string | null }>(
     `select id, title, location, image from likes
@@ -775,4 +776,27 @@ export async function nicerPlacePhotos(userId: string, after = ""): Promise<{ up
     }
   }
   return { updated, next: rows.length === 6 ? rows[rows.length - 1].id : null };
+}
+
+/**
+ * Restaurants, cafés, bars and stays whose picture came from a Wikipedia/Commons name search
+ * (often the wrong thing): use the place's own website photo, or no picture rather than a wrong one.
+ */
+async function fixVenuePhotos(userId: string, after: string, category: string): Promise<{ updated: number; next: string | null }> {
+  const { websitePhoto } = await import("./google");
+  const rows = await query<{ id: string; url: string; image: string | null }>(
+    `select id, url, image from likes
+     where user_id = $1 and category = $3 and deleted_at is null and id > $2
+       and (own_photos is null or own_photos = '' or own_photos = '[]')
+       and image like '%upload.wikimedia.org%'
+     order by id limit 8`,
+    [userId, after, category],
+  );
+  let updated = 0;
+  for (const r of rows) {
+    const own = /^https?:\/\//.test(r.url) && !/google\.|goo\.gl|beliapp|apple\.com\/maps/.test(r.url) ? await websitePhoto(r.url) : null;
+    await query("update likes set image = $2, images = $3 where id = $1 and user_id = $4", [r.id, own, JSON.stringify(own ? [own] : []), userId]);
+    updated++;
+  }
+  return { updated, next: rows.length === 8 ? rows[rows.length - 1].id : null };
 }

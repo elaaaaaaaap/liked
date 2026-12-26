@@ -118,7 +118,7 @@ export const POST = authed(async (user, req) => {
   const area = typeof v.area === "string" ? v.area.slice(0, 200) : null;
   const country = typeof v.country === "string" ? v.country.slice(0, 100) : null;
   const website = await websiteOf(typeof v.osm === "string" ? v.osm : null);
-  const image = (await websitePhoto(website ?? undefined)) ?? (await photoOf(name, country, lat, lon));
+  const image = (await websitePhoto(website ?? undefined)) ?? (await photoOf(name, country, lat, lon, { venue: true }));
   const like = await addLike(user.id, {
     // Its own website when it has one; otherwise it on Google Maps.
     url: website ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, area].filter(Boolean).join(", "))}`,

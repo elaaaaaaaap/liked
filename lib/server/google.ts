@@ -185,7 +185,7 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
   const lon = fromLink.lon ?? (osm ? Number(osm.lon) : null);
 
   image ??= await websitePhoto(osm?.extratags?.website ?? osm?.extratags?.["contact:website"]);
-  if (!image && lat != null && lon != null) image = await photoOf(name, osm?.address?.country ?? null, lat, lon);
+  if (!image && lat != null && lon != null) image = await photoOf(name, osm?.address?.country ?? null, lat, lon, { venue: category === "Dining" || category === "Stays", pretty: category === "Places" });
 
   // Keep the short share link if that's what was pasted; it's the one that opens the app.
   return {

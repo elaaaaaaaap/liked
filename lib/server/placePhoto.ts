@@ -52,7 +52,7 @@ export async function prettyPhotoOf(name: string, country: string | null): Promi
 }
 
 /** A photo of the place: a well-rated Commons photo when asked for, else the lead photo of its Wikipedia article, else any Commons photo. */
-export async function photoOf(name: string, country: string | null, lat: number, lon: number, opts: { pretty?: boolean } = {}): Promise<string | null> {
+export async function photoOf(name: string, country: string | null, lat: number, lon: number, opts: { pretty?: boolean; venue?: boolean } = {}): Promise<string | null> {
   if (opts.pretty) {
     const pretty = await prettyPhotoOf(name, country);
     if (pretty) return pretty;
@@ -69,8 +69,11 @@ export async function photoOf(name: string, country: string | null, lat: number,
     const want = plain(name);
     const match =
       pages.find((p) => plain(p.title) === want && isPhoto(p.thumbnail?.source)) ??
-      pages.find((p) => plain(p.title).startsWith(want) && isPhoto(p.thumbnail?.source));
+      (opts.venue ? undefined : pages.find((p) => plain(p.title).startsWith(want) && isPhoto(p.thumbnail?.source)));
     if (match) return match.thumbnail!.source;
+    // A restaurant, café, bar or hotel: only a Wikipedia article about that very place.
+    // Searching its name finds the wrong things ("Fish Cheeks" → a chipmunk).
+    if (opts.venue) return null;
 
     // Search by name (bigger places have their article centre further away).
     const byName = await fetch(
