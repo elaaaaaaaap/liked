@@ -2641,12 +2641,8 @@ a.card-score:hover { background: var(--ink); color: #fff; }
 .nav-gap { height: 1px; background: var(--rule); margin: 14px 0 10px; }
 @media (max-width: 760px) {
   .sidebar-foot.is-open .nav-item.is-main {
-    font-family: var(--serif);
-    font-style: italic;
-    text-transform: none;
-    letter-spacing: 0;
-    font-size: 34px;
-    padding: 6px 0;
+    font-size: 17px;
+    padding: 12px 0;
   }
   .sidebar-foot.is-open .nav-item.is-minor { font-size: 12px; padding: 9px 0; }
   .sidebar-foot.is-open .nav-gap { display: block; margin: 18px 0 8px; }
