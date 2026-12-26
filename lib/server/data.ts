@@ -787,7 +787,7 @@ export async function searchFollowing(viewerId: string, q: string, category?: st
  */
 export async function nicerPlacePhotos(userId: string, after = ""): Promise<{ updated: number; next: string | null }> {
   const { prettyPhotoOf } = await import("./placePhoto");
-  const { websitePhoto } = await import("./google");
+  const { websitePhoto, venueWebsitePhoto } = await import("./google");
   const rows = await query<{ id: string; title: string; location: string | null; image: string | null; url: string; kind: string | null }>(
     `select id, title, location, image, url, kind from likes
      where user_id = $1 and category in ('Places', 'Dining') and deleted_at is null and id > $2
@@ -800,7 +800,8 @@ export async function nicerPlacePhotos(userId: string, after = ""): Promise<{ up
   for (const r of rows) {
     let src: string | null;
     if (isVenue(r.kind)) {
-      src = /^https?:\/\//.test(r.url) && !/google\.|goo\.gl|beliapp|apple\.com\/maps|airbnb\./.test(r.url) ? await websitePhoto(r.url) : null;
+      // Its own website: the link itself, or (for a Google Maps link) the website OpenStreetMap lists for it.
+      src = /^https?:\/\//.test(r.url) && !/google\.|goo\.gl|beliapp|apple\.com\/maps|airbnb\./.test(r.url) ? await websitePhoto(r.url) : await venueWebsitePhoto(r.title, r.location);
       if (!src && !r.image) continue; // nothing to fix
     } else {
       src = await prettyPhotoOf(r.title.split(",")[0].trim(), r.location?.split(",").pop()?.trim() || null);

@@ -322,3 +322,10 @@ export async function retypePlace(title: string, kind: string | null, knownTown:
   if (name === title && newKind === kind && !location) return null;
   return { title: name, kind: newKind, location, category: newKind ? listFor(newKind) : "Places" };
 }
+
+/** A restaurant's, café's, bar's or hotel's own photo, found through its website on OpenStreetMap. */
+export async function venueWebsitePhoto(title: string, town: string | null): Promise<string | null> {
+  const { name, address } = splitNameAddress(title.replace(/[’‘]/g, "'"));
+  const osm = await findPlace(name, address ?? town, null, null);
+  return websitePhoto(osm?.extratags?.website ?? osm?.extratags?.["contact:website"]);
+}

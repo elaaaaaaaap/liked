@@ -129,12 +129,13 @@ function socialProfile(link: string): LinkPreview | null {
   else if (/(^|\.)tiktok\.com$/.test(host) && parts.length === 1 && parts[0].startsWith("@")) [network, handle] = ["tiktok", parts[0].slice(1)];
   else if (/^(x|twitter)\.com$/.test(host) && parts.length === 1 && !/^(home|explore|search|i|settings)$/.test(parts[0])) [network, handle] = ["x", parts[0]];
   if (!network || !handle || !/^[\w.]{1,40}$/.test(handle)) return null;
-  const image = `https://unavatar.io/${network}/${handle}`;
+  // Their profile picture can't be read without signing in: the card shows their initial.
+  const image = null;
   return {
     url: `https://${host}/${network === "tiktok" ? "@" : ""}${handle}/`,
     title: `@${handle}`,
     image,
-    images: [image],
+    images: [],
     description: null,
     site: network === "x" ? "X" : network === "tiktok" ? "TikTok" : "Instagram",
     category: "People",

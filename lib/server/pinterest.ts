@@ -53,9 +53,10 @@ export async function pinterestPin(raw: string): Promise<{ source: string | null
   const fromPage = html ? parsePage(html, finalUrl) : null;
   const words = (pin?.rich_metadata?.title || pin?.title || pin?.grid_title || pin?.description || "").trim();
   const imgs = pin?.images ? Object.values(pin.images).sort((a, b) => b.width - a.width) : [];
-  const image = imgs[0]?.url ?? fromPage?.image ?? null;
+  // Pinterest's widget hands out 564px pictures; the same picture comes at 736px.
+  const image = (imgs[0]?.url ?? fromPage?.image ?? null)?.replace(/\/(236x|474x|564x)\//, "/736x/") ?? null;
   if (!pin && !fromPage) return null;
-  const title = (words || fromPage?.title || "Pin").replace(/\s+/g, " ").slice(0, 140);
+  const title = decodeEntities(words || fromPage?.title || "Pin").replace(/\s+/g, " ").slice(0, 140);
   const guess = categorize({
     host: "pinterest.com",
     path: "/pin/x",
@@ -86,4 +87,15 @@ export async function pinterestPin(raw: string): Promise<{ source: string | null
       price: null,
     },
   };
+}
+
+/** "Cotton &amp; Linen" → "Cotton & Linen" */
+function decodeEntities(t: string): string {
+  return t
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
 }
