@@ -339,10 +339,12 @@ async function resolveShortLink(link: URL): Promise<URL> {
   let url = link;
   for (let hop = 0; hop < 5; hop++) {
     const res = await fetch(url, { redirect: "manual", headers: { "User-Agent": "curl/8.7.1", Accept: "*/*" }, signal: AbortSignal.timeout(7000) }).catch(() => null);
+    console.info("[resolveShortLink-hop]", hop, res?.status ?? "no response", (res?.headers.get("location") ?? "").slice(0, 160));
     const next = res && res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
     if (!next) break;
     url = new URL(next, url);
     if (/google\.[a-z.]+$/.test(url.hostname) && /\/maps/.test(url.pathname)) break;
   }
+  console.info("[resolveShortLink]", link.pathname, "→", url.hostname + url.pathname.slice(0, 120), url.searchParams.get("q")?.slice(0, 100) ?? "");
   return url;
 }
