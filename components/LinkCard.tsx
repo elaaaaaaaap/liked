@@ -5,6 +5,7 @@ import { DONE_LABEL, hasTick, type Like } from "@/lib/types";
 import { uncropped } from "@/lib/imageUrl";
 import { InstagramMark, isInstagram } from "./InstagramMark";
 import { CommentIcon } from "./CommentIcon";
+import { isOwnPhotoLink, PhotoViewer } from "./PhotoViewer";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
 
@@ -71,6 +72,7 @@ export function LinkCard({
   const tick = DONE_LABEL[like.category] ?? DONE_LABEL.Other;
   const done = !!like.doneAt;
   const [noting, setNoting] = useState(false);
+  const [viewing, setViewing] = useState(false);
   const [draft, setDraft] = useState(like.note ?? "");
   const saveNote = () => {
     setNoting(false);
@@ -78,6 +80,8 @@ export function LinkCard({
     if (next !== (like.note ?? null)) onSaveNote?.(next);
   };
   return (
+    <>
+    {viewing && <PhotoViewer src={like.photos?.length ? `/api/photo/${like.photos[0]}` : like.url} title={like.title} onClose={() => setViewing(false)} />}
     <article
       id={`like-${like.id}`}
       className={`card ${selectable ? "is-selectable" : ""} ${selected ? "is-selected" : ""}`}
@@ -89,7 +93,14 @@ export function LinkCard({
         rel="noopener noreferrer"
         aria-pressed={selectable ? !!selected : undefined}
         onClick={(e) => {
-          if (!selectable) return;
+          if (!selectable) {
+            // Your own uploaded photo has no web page: open it here, with a way back.
+            if (isOwnPhotoLink(like.url)) {
+              e.preventDefault();
+              setViewing(true);
+            }
+            return;
+          }
           e.preventDefault();
           onToggle?.();
         }}
@@ -267,6 +278,7 @@ export function LinkCard({
         </div>
       )}
     </article>
+    </>
   );
 }
 

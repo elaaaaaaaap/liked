@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import type { FeedPost } from "@/lib/feed";
 import { uncropped } from "@/lib/imageUrl";
-import { DONE_LABEL, hasTick } from "@/lib/types";
+import { DONE_LABEL, hasTick, type Like } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { InstagramMark, isInstagram } from "./InstagramMark";
 import { PostComposer } from "./PostComposer";
 import { CommentsDialog, CommentsPreview } from "./CommentsDialog";
+import { isOwnPhotoLink, PhotoViewer } from "./PhotoViewer";
 import { CommentIcon } from "./CommentIcon";
 import { useEvery } from "@/lib/useEvery";
 
@@ -164,6 +165,7 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
   const [at, setAt] = useState(0);
   const shown = post.likes.slice(0, 10);
   const [commenting, setCommenting] = useState(false);
+  const [viewing, setViewing] = useState<Like | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>(() => Object.fromEntries(post.likes.map((l) => [l.id, l.comments ?? 0])));
   const current = shown[Math.min(at, shown.length - 1)];
   const go = (step: number) => {
@@ -173,6 +175,9 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
   const sub = [current.brand, current.kind, current.location].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(" · ");
   return (
     <article className="post">
+      {viewing && (
+        <PhotoViewer src={viewing.photos?.length ? `/api/photo/${viewing.photos[0]}` : viewing.url} title={viewing.title} onClose={() => setViewing(null)} />
+      )}
       <header className="post-head">
         <Link href={mine ? "/" : `/${post.user.username}`} className="post-who">
           <Avatar username={post.user.username} name={post.user.name} v={post.user.avatarV} size={34} />
@@ -192,7 +197,18 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
           onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
         >
           {shown.map((l) => (
-            <a key={l.id} href={l.url} target="_blank" rel="noopener noreferrer" className="post-slide">
+            <a
+              key={l.id}
+              href={l.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="post-slide"
+              onClick={(e) => {
+                if (!isOwnPhotoLink(l.url)) return;
+                e.preventDefault();
+                setViewing(l);
+              }}
+            >
               <PostImage src={l.photos?.length ? `/api/photo/${l.photos[0]}` : l.image} title={l.title} whole={!l.photos?.length && !["Stays", "Dining", "Places", "People", "Photos"].includes(l.category)} />
             </a>
           ))}
@@ -233,7 +249,17 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
       <div className="post-body">
         <div className="post-line">
           <div>
-            <a href={current.url} target="_blank" rel="noopener noreferrer" className="post-title">
+            <a
+              href={current.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="post-title"
+              onClick={(e) => {
+                if (!isOwnPhotoLink(current.url)) return;
+                e.preventDefault();
+                setViewing(current);
+              }}
+            >
               {current.title}
             </a>
             {sub && <p className="post-sub">{sub}</p>}
