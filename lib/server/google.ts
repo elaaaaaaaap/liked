@@ -248,7 +248,7 @@ export async function googlePlace(raw: string, pageHtml?: string): Promise<LinkP
   // Short share links (maps.app.goo.gl) answer servers with Firebase's "open in the app" page, which has no address.
   // Asked plainly, they redirect to the real place (name, address and coordinates).
   const shared = start;
-  if (!pageHtml && /^(maps\.app\.goo\.gl|goo\.gl)$/.test(start.hostname)) start = await resolveShortLink(start);
+  if (!pageHtml && /^(maps\.app\.goo\.gl|goo\.gl|share\.google|g\.co)$/.test(start.hostname.replace(/^www\./, ""))) start = await resolveShortLink(start);
   let html = pageHtml ?? "";
   let finalUrl = start;
   if (!pageHtml) {
@@ -355,5 +355,6 @@ async function resolveShortLink(link: URL): Promise<URL> {
     url = new URL(next, url);
     if (/google\.[a-z.]+$/.test(url.hostname) && /\/maps/.test(url.pathname)) break;
   }
-  return url;
+  // A link Google doesn't know (share.google/error): keep the one that was shared.
+  return /\/error\b/.test(url.pathname) ? link : url;
 }
