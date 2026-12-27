@@ -1,6 +1,6 @@
 import "server-only";
 import { query } from "./db";
-import { DEFAULT_VISIBILITY } from "@/lib/types";
+import { listVisibility, parseVisibility } from "./data";
 
 export interface Insights {
   totals: { label: string; value: number; week: number | null; note?: string }[];
@@ -116,7 +116,7 @@ export async function insights(): Promise<Insights> {
 
   // Recent activity: only what the person shares with their followers (never private things or photo-only posts).
   const recentRows = await query<Record<string, unknown>>(`
-    select u.name as who, u.category_visibility as vis, u.photos_public, l.title, l.category, l.url, l.visibility, to_char(l.created_at, 'DD Mon, HH24:MI') as at
+    select u.name as who, u.category_visibility as vis, u.photos_public, l.title, l.category, l.kind, l.description, l.url, l.visibility, to_char(l.created_at, 'DD Mon, HH24:MI') as at
     from likes l join users u on u.id = l.user_id
     where l.deleted_at is null and not l.hidden and coalesce(l.visibility, '') <> 'private'
     order by l.created_at desc limit 80`);
@@ -124,13 +124,7 @@ export async function insights(): Promise<Insights> {
     .filter((r) => {
       if (String(r.url).includes("/api/photo/") && !r.photos_public) return false;
       if (r.visibility) return true; // family or public, set on the item
-      let vis: Record<string, string> = {};
-      try {
-        vis = JSON.parse(String(r.vis ?? "{}"));
-      } catch {
-        /* defaults */
-      }
-      return (vis[String(r.category)] ?? DEFAULT_VISIBILITY) !== "private";
+      return listVisibility(r as { category: string }, parseVisibility(r.vis as string | null)) !== "private";
     })
     .slice(0, 15)
     .map((r) => ({ who: String(r.who), title: String(r.title).slice(0, 80), category: String(r.category), at: String(r.at) }));

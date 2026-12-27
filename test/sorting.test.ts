@@ -85,3 +85,17 @@ test("ranking groups never mix lists: Closet's leftovers, Pantry's and the Other
   assert.notEqual(rankGroup({ category: "Other", kind: null, title: "Phone case" }), rankGroup({ category: "Other", kind: null, title: "Detergents" }));
   assert.equal(rankGroup({ category: "Other", kind: "Phone case", title: "a" }), rankGroup({ category: "Other", kind: "phone case", title: "b" }));
 });
+
+test("a section's privacy overrides its list's; in two sections, the more private wins", async () => {
+  const { listVisibility } = await import("../lib/types");
+  const ring = { category: "Closet", kind: "Ring", title: "Gold ring" };
+  const dress = { category: "Closet", kind: "Dress", title: "Silk dress" };
+  const vis = { Closet: "public", "Closet › Jewelry": "private" } as const;
+  assert.equal(listVisibility(ring, { ...vis }), "private");
+  assert.equal(listVisibility(dress, { ...vis }), "public");
+  assert.equal(listVisibility(ring, { Closet: "family" }), "family");
+  // A coffee machine sits in Coffee and Appliances: hiding either hides it.
+  const machine = { category: "Pantry", kind: "Coffee machine", title: "Breville Barista Express" };
+  assert.equal(listVisibility(machine, { Pantry: "public", "Pantry › Appliances": "private" }), "private");
+  assert.equal(listVisibility(machine, { Pantry: "public", "Pantry › Coffee": "family" }), "family");
+});

@@ -1,5 +1,6 @@
 import { categorize } from "@/lib/categorize";
 import { FOUNDER } from "@/lib/server/auth";
+import { listVisibility, parseVisibility } from "@/lib/server/data";
 import { query } from "@/lib/server/db";
 import { authed, fail, json } from "@/lib/server/http";
 
@@ -10,14 +11,14 @@ import { authed, fail, json } from "@/lib/server/http";
 export const GET = authed(async (user, req) => {
   if (user.username !== FOUNDER) return fail("Only Liked's founder can do this.", 403);
   const q = new URL(req.url).searchParams.get("q")?.trim().toLowerCase() ?? "";
-  const rows = await query<{ id: string; owner: string; title: string; category: string; kind: string | null; also_in: string | null; url: string; site: string | null; rank_pos: number | null; created_at: string }>(
-    `select l.id, u.username as owner, l.title, l.category, l.kind, l.also_in, l.url, l.site, l.rank_pos, l.created_at
+  const rows = await query<{ id: string; owner: string; title: string; category: string; kind: string | null; also_in: string | null; url: string; site: string | null; rank_pos: number | null; created_at: string; description: string | null; vis: string | null; visibility: string | null }>(
+    `select l.id, u.username as owner, l.title, l.category, l.kind, l.also_in, l.url, l.site, l.rank_pos, l.created_at, l.description, l.visibility, u.category_visibility as vis
        from likes l join users u on u.id = l.user_id
       where l.deleted_at is null and not coalesce(l.hidden, false) and coalesce(l.visibility, '') <> 'private'
         and ($1 = '' or lower(l.title) like '%' || $1 || '%')
       order by l.created_at desc`,
     [q.replace(/[%_\\]/g, "")],
-  );
+  ).then((all) => all.filter((r) => !!r.visibility || listVisibility(r, parseVisibility(r.vis)) !== "private"));
   // ?check=1: run today's rules on each item's name, link and site, and list the ones that would now be sorted differently.
   if (new URL(req.url).searchParams.get("check")) {
     const diff = [];

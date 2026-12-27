@@ -13,6 +13,7 @@ import {
   hasTick,
   rankGroup,
   rankGroupLabel,
+  listVisibility as listVisibilityOf,
   rankedIn,
   scoreAt,
   type Category,
@@ -586,7 +587,21 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
           </h1>
           <span className="view-count">{shown.length || ""}</span>
           {editable && view !== "All" && view !== "Deleted" && (
-            <VisibilityPicker key={view} category={view} initial={visibility?.[view] ?? DEFAULT_VISIBILITY} onChange={(v) => visibility && (visibility[view] = v)} />
+            section && sections?.includes(section) ? (
+              <VisibilityPicker
+                key={`${view} › ${section}`}
+                category={`${view} › ${section}`}
+                initial={visibility?.[`${view} › ${section}`] ?? null}
+                inherited={visibility?.[view] ?? DEFAULT_VISIBILITY}
+                onChange={(v) => {
+                  if (!visibility) return;
+                  if (v) visibility[`${view} › ${section}`] = v;
+                  else delete visibility[`${view} › ${section}`];
+                }}
+              />
+            ) : (
+              <VisibilityPicker key={view} category={view} initial={visibility?.[view] ?? DEFAULT_VISIBILITY} onChange={(v) => visibility && v && (visibility[view] = v)} />
+            )
           )}
           {editable && shown.length > 0 && (
             <button
@@ -852,7 +867,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
       {editing && (
         <EditDialog
           like={editing}
-          listVisibility={visibility?.[editing.category] ?? DEFAULT_VISIBILITY}
+          listVisibility={listVisibilityOf(editing, visibility ?? {})}
           photosPublic={!!viewer?.photosPublic}
           onClose={() => setEditing(null)}
           onUpdated={(l) =>
@@ -1280,7 +1295,7 @@ function EditDialog({
             {photoOnly && who !== "private"
               ? "Photos without a link stay private. Add a link above to share it."
               : who === "list"
-                ? `${VISIBILITY_LABEL[listVisibility].label}, like the rest of this list: ${VISIBILITY_LABEL[listVisibility].hint.toLowerCase()}.`
+                ? `${VISIBILITY_LABEL[listVisibility].label}, like the rest of where it’s filed: ${VISIBILITY_LABEL[listVisibility].hint.toLowerCase()}.`
                 : VISIBILITY_LABEL[who].hint}
           </small>
         </div>

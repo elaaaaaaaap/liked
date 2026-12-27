@@ -2,7 +2,9 @@ import "server-only";
 import { variants } from "@/lib/searchWords";
 import { uncropped } from "@/lib/imageUrl";
 import type { FeedPost } from "@/lib/feed";
-import { DEFAULT_VISIBILITY, isVenue, rankGroup, rankGroupLabel, rankedIn, scoreAt, type Visibility } from "@/lib/types";
+import { DEFAULT_VISIBILITY, isVenue, rankGroup, rankGroupLabel, rankedIn, scoreAt, sectionsOf, type Visibility } from "@/lib/types";
+import { listVisibility } from "@/lib/types";
+export { listVisibility };
 import { randomBytes, randomUUID } from "node:crypto";
 import { CATEGORIES, type Category, type Like, type LinkPreview } from "../types";
 import { one, query } from "./db";
@@ -89,7 +91,7 @@ export async function likesFor(userId: string, { includeHidden = true, categorie
 
 const VIS = new Set(["private", "family", "public"]);
 
-function parseVisibility(raw: unknown): Record<string, Visibility> {
+export function parseVisibility(raw: unknown): Record<string, Visibility> {
   try {
     const v = JSON.parse(String(raw ?? "{}"));
     return Object.fromEntries(Object.entries(v ?? {}).filter(([, x]) => VIS.has(x as string))) as Record<string, Visibility>;
@@ -102,10 +104,18 @@ export async function visibilityOf(userId: string): Promise<Record<string, Visib
   return parseVisibility((await one<{ v: string | null }>("select category_visibility as v from users where id = $1", [userId]))?.v);
 }
 
-export async function setVisibility(userId: string, category: string, visibility: Visibility) {
-  if (!(CATEGORIES as readonly string[]).includes(category) || !VIS.has(visibility)) throw new Error("bad visibility");
+/**
+ * Who can see one of your lists ("Closet"), or one section of it ("Closet › Jewelry").
+ * A section set to null goes back to following its list.
+ */
+export async function setVisibility(userId: string, key: string, visibility: Visibility | null) {
+  const [category, section] = key.split(" › ");
+  if (!(CATEGORIES as readonly string[]).includes(category)) throw new Error("bad visibility");
+  if (section !== undefined && !sectionsOf(category)?.includes(section)) throw new Error("bad visibility");
+  if (visibility === null ? section === undefined : !VIS.has(visibility)) throw new Error("bad visibility");
   const now = await visibilityOf(userId);
-  now[category] = visibility;
+  if (visibility === null) delete now[key];
+  else now[key] = visibility;
   await query("update users set category_visibility = $2 where id = $1", [userId, JSON.stringify(now)]);
   return now;
 }
@@ -132,12 +142,12 @@ export async function audienceOf(ownerId: string, viewerId: string | null): Prom
   return { vis, follower: rel === "following", family, photosPublic: !!owner?.photos_public };
 }
 
-/** Can this person see this one thing? Its own setting wins over its list's. */
-export function canSeeItem(l: { category: string; url: string; hidden?: unknown; visibility?: unknown }, a: Audience): boolean {
+/** Can this person see this one thing? Its own setting wins over its section's, which wins over its list's. */
+export function canSeeItem(l: { category: string; url: string; hidden?: unknown; visibility?: unknown; kind?: unknown; title?: unknown; description?: unknown }, a: Audience): boolean {
   if (!a.follower || l.hidden) return false;
   if (isPhotoOnly(l.url) && !a.photosPublic) return false;
   const own = l.visibility === "private" || l.visibility === "family" || l.visibility === "public" ? (l.visibility as Visibility) : null;
-  const v = own ?? a.vis[l.category] ?? DEFAULT_VISIBILITY;
+  const v = own ?? listVisibility(l, a.vis);
   return v === "public" || (v === "family" && a.family);
 }
 
@@ -673,8 +683,8 @@ export interface Comment {
 
 async function canSeeLike(viewerId: string, likeId: string): Promise<{ owner: string } | null> {
   if (!/^[A-Za-z0-9-]{1,64}$/.test(likeId)) return null;
-  const row = await one<{ user_id: string; category: string; hidden: boolean; url: string; visibility: string | null }>(
-    "select user_id, category, hidden, url, visibility from likes where id = $1 and deleted_at is null",
+  const row = await one<{ user_id: string; category: string; hidden: boolean; url: string; visibility: string | null; kind: string | null; title: string; description: string | null }>(
+    "select user_id, category, hidden, url, visibility, kind, title, description from likes where id = $1 and deleted_at is null",
     [likeId],
   );
   if (!row) return null;

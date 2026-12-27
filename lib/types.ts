@@ -324,3 +324,17 @@ export function sectionsFor(l: Pick<Like, "category" | "kind"> & { title?: strin
   if (category === "Pantry" && isCoffeeMachine(l.kind)) return ["Coffee", "Appliances"];
   return [main];
 }
+
+const STRICT: Record<Visibility, number> = { private: 0, family: 1, public: 2 };
+
+/**
+ * Who can see an item through its list: its section's setting if that has one ("Closet › Jewelry"; the most private,
+ * if it's in two sections), otherwise its list's.
+ */
+export function listVisibility(l: { category: string; kind?: unknown; title?: unknown; description?: unknown }, vis: Record<string, Visibility>): Visibility {
+  const own = sectionsFor({ category: l.category as Category, kind: (l.kind as string) ?? null, title: (l.title as string) ?? "", description: (l.description as string) ?? null })
+    .map((s) => vis[`${l.category} › ${s}`])
+    .filter((v): v is Visibility => !!v);
+  if (own.length) return own.reduce((a, b) => (STRICT[b] < STRICT[a] ? b : a));
+  return vis[l.category] ?? DEFAULT_VISIBILITY;
+}
