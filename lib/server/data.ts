@@ -2,7 +2,7 @@ import "server-only";
 import { variants } from "@/lib/searchWords";
 import { uncropped } from "@/lib/imageUrl";
 import type { FeedPost } from "@/lib/feed";
-import { DEFAULT_VISIBILITY, isVenue, rankGroup, rankedIn, scoreAt, type Visibility } from "@/lib/types";
+import { DEFAULT_VISIBILITY, isVenue, rankGroup, rankGroupLabel, rankedIn, scoreAt, type Visibility } from "@/lib/types";
 import { randomBytes, randomUUID } from "node:crypto";
 import { CATEGORIES, type Category, type Like, type LinkPreview } from "../types";
 import { one, query } from "./db";
@@ -926,7 +926,7 @@ export async function ranksFor(owners: string[], viewerId: string): Promise<Map<
     }
     for (const group of new Set(mine.map(rankGroup))) {
       const list = rankedIn(mine, group);
-      list.forEach((l, i) => out.set(l.id, { score: scoreAt(i, list.length), place: i + 1, of: list.length, group }));
+      list.forEach((l, i) => out.set(l.id, { score: scoreAt(i, list.length), place: i + 1, of: list.length, group: rankGroupLabel(group, l.kind) }));
     }
   }
   return out;

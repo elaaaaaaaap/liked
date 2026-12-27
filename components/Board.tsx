@@ -12,6 +12,7 @@ import {
   subsectionOf,
   hasTick,
   rankGroup,
+  rankGroupLabel,
   rankedIn,
   scoreAt,
   type Category,
@@ -312,7 +313,7 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
           score: scoreAt(i, list.length),
           place: i + 1,
           of: list.length,
-          group,
+          group: rankGroupLabel(group, l.kind),
         }),
       );
     }

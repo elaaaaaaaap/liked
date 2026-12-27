@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { positionBetween, rankGroup, type Like } from "@/lib/types";
+import { positionBetween, rankGroup, rankGroupLabel, type Like } from "@/lib/types";
 import { uncropped } from "@/lib/imageUrl";
 
 const proxied = (src: string) => `/api/image?u=${encodeURIComponent(src)}`;
@@ -73,7 +73,7 @@ export function RankDialog({
     <dialog ref={ref} className="dialog rank-dialog" onClose={onClose}>
       <div className="dialog-body">
         <p className="rank-kicker">
-          {subject.rankPos != null ? "Re-ranking" : "Ranking"} {subject.category === "Film & TV" ? "films & TV" : rankGroup(subject).toLowerCase()}
+          {subject.rankPos != null ? "Re-ranking" : "Ranking"} {subject.category === "Film & TV" ? "films & TV" : rankGroupLabel(rankGroup(subject), subject.kind).toLowerCase()}
           {left > 0 ? ` · ${left} more after this` : ""}
         </p>
         <h2 className="dialog-title">{QUESTION[subject.category] ?? "Which do you love more?"}</h2>

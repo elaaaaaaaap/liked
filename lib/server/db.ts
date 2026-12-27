@@ -186,6 +186,23 @@ const MIGRATIONS: [string, string][] = [
   ["2026-12-26-blue-door-west-palm-beach", `
     update likes set location = 'West Palm Beach, United States', kind = 'Restaurant', category = 'Dining'
       where url like '%maps.app.goo.gl/HzZFHYX3Qh2YPtTw7%' and title ilike '%blue door%';`],
+  // Dec 27 sorting audit: things that fell into Other (or Closet's leftovers) under the old rules. A ranking made in the
+  // wrong group means nothing in the new one, so those are cleared to be ranked again.
+  ["2026-12-27-sorting-audit", `
+    update likes set category = 'Wellness', kind = 'Class', rank_pos = null
+      where deleted_at is null and category = 'Other' and url ~* '^https?://(www\\.)?fuzehouse\\.com';
+    update likes set kind = 'Pants', rank_pos = null
+      where deleted_at is null and category = 'Closet' and coalesce(kind, '') = '' and title ~* 'sweat ?pants?|track ?pants?|joggers|cargo pants?';
+    update likes set category = 'Wellness', kind = 'Equipment', rank_pos = null
+      where deleted_at is null and category = 'Other' and title ~* 'dumbbell|kettlebell|yoga mat|resistance band|foam roller';
+    update likes set category = 'Closet', kind = 'Shoes', rank_pos = null
+      where deleted_at is null and category = 'Other' and url ~* '^https?://(www\\.)?mou-online\\.com';
+    update likes set category = 'Home', kind = 'Cleaning', rank_pos = null
+      where deleted_at is null and category = 'Other' and title ~* 'detergent|laundry';
+    update likes set category = 'Home', kind = 'Cushion', rank_pos = null
+      where deleted_at is null and category = 'Other' and title ~* 'cushion|pillow ?case';
+    update likes set category = 'People', kind = null, rank_pos = null
+      where deleted_at is null and category = 'Other' and title ~* '\\(@[a-z0-9_.]+\\) *(on|•|·|\\|) *(tiktok|instagram)';`],
 ];
 
 /** Runs the data changes that haven't run yet. */

@@ -58,7 +58,7 @@ const DOMAINS: Partial<Record<Exclude<Cat, "Other">, string[]>> = {
   Beauty: ["sephora.com", "sephora.co.uk", "ulta.com", "cultbeauty.co.uk", "cultbeauty.com", "spacenk.com", "lookfantastic.com", "glossier.com", "charlottetilbury.com", "fentybeauty.com", "rarebeauty.com", "rhodeskin.com", "theordinary.com", "deciem.com", "aesop.com", "drunkelephant.com", "laneige.com", "kiehls.com", "lancome.com", "narscosmetics.com", "maccosmetics.com", "esteelauder.com", "clinique.com", "tatcha.com", "summerfridays.com", "olaplex.com", "dyson.com", "victoriabeckhambeauty.com", "patmcgrath.com", "hourglasscosmetics.com", "ilia.com", "merit.com", "westman-atelier.com", "beautypie.com", "boots.com", "feelunique.com", "dermstore.com", "glowrecipe.com", "lagunabeauty.com", "augustinusbader.com"],
   Perfume: ["fragrantica.com", "byredo.com", "diptyqueparis.com", "lelabofragrances.com", "jomalone.com", "jomalone.co.uk", "creedfragrances.com", "creedboutique.com", "parfums-de-marly.com", "bykilian.com", "fredericmalle.com", "franciskurkdjian.com", "essentialparfums.com", "maisonmargiela-fragrances.com", "penhaligons.com", "floraperfumes.com", "ormondejayne.com", "perfumesociety.org", "basenotes.com", "theperfumeshop.com", "xerjoff.com", "initio-parfums.com", "phlur.com", "dsandDurga.com", "dsanddurga.com", "goldfieldandbanks.com", "abelodor.com", "glossierfragrance.com", "escentric.com"],
   Jewelry: ["tiffany.com", "tiffany.co.uk", "cartier.com", "vancleefarpels.com", "bulgari.com", "mejuri.com", "monicavinader.com", "catbirdnyc.com", "missoma.com", "astleyclarke.com", "pandora.net", "swarovski.com", "messika.com", "chopard.com", "graff.com", "sophiebuhai.com", "anitako.com", "jennifermeyer.com", "aurate.com", "ana-luisa.com", "laurenrubinski.com", "boodles.com", "davidyurman.com", "alighieri.co.uk", "completedworks.com", "rolex.com", "omegawatches.com"],
-  Fashion: ["net-a-porter.com", "mytheresa.com", "farfetch.com", "ssense.com", "matchesfashion.com", "matches.com", "zara.com", "hm.com", "cos.com", "arket.com", "mango.com", "thereformation.com", "everlane.com", "toteme-studio.com", "theory.com", "aritzia.com", "revolve.com", "fwrd.com", "shopbop.com", "nordstrom.com", "saksfifthavenue.com", "bergdorfgoodman.com", "selfridges.com", "harveynichols.com", "uniqlo.com", "nike.com", "adidas.com", "adidas.co.uk", "newbalance.com", "newbalance.co.uk", "gucci.com", "prada.com", "miumiu.com", "louisvuitton.com", "hermes.com", "celine.com", "bottegaveneta.com", "ysl.com", "loewe.com", "khaite.com", "jacquemus.com", "ganni.com", "sezane.com", "rouje.com", "shopdoen.com", "lululemon.com", "aloyoga.com", "skims.com", "vinted.com", "vinted.co.uk", "depop.com", "therealreal.com", "vestiairecollective.com", "poshmark.com", "asos.com", "zalando.co.uk", "endclothing.com", "mrporter.com", "theoutnet.com", "jcrew.com", "madewell.com", "stories.com", "massimodutti.com", "reiss.com", "allsaints.com", "acnestudios.com", "thefrankieshop.com", "agolde.com", "levi.com", "converse.com", "vans.com", "drmartens.com", "manoloblahnik.com", "jimmychoo.com", "aquazzura.com", "gianvitorossi.com", "therow.com", "staud.clothing", "faithfullthebrand.com", "realisationpar.com", "maje.com", "sandro-paris.com", "balenciaga.com", "valentino.com", "versace.com", "fendi.com", "dior.com", "chanel.com", "burberry.com", "ralphlauren.com", "polene-paris.com", "aspinaloflondon.com", "freepeople.com", "urbanoutfitters.com", "hollandcooper.com", "boden.com", "jigsaw-online.com", "me-and-em.com", "whistles.com", "kitri.co"],
+  Fashion: ["net-a-porter.com", "mytheresa.com", "farfetch.com", "ssense.com", "matchesfashion.com", "matches.com", "zara.com", "hm.com", "cos.com", "arket.com", "mango.com", "thereformation.com", "everlane.com", "toteme-studio.com", "theory.com", "aritzia.com", "revolve.com", "fwrd.com", "shopbop.com", "nordstrom.com", "saksfifthavenue.com", "bergdorfgoodman.com", "selfridges.com", "harveynichols.com", "uniqlo.com", "nike.com", "adidas.com", "adidas.co.uk", "newbalance.com", "newbalance.co.uk", "gucci.com", "prada.com", "miumiu.com", "louisvuitton.com", "hermes.com", "celine.com", "bottegaveneta.com", "ysl.com", "loewe.com", "khaite.com", "jacquemus.com", "ganni.com", "sezane.com", "rouje.com", "shopdoen.com", "lululemon.com", "aloyoga.com", "skims.com", "vinted.com", "vinted.co.uk", "depop.com", "therealreal.com", "vestiairecollective.com", "poshmark.com", "asos.com", "zalando.co.uk", "endclothing.com", "mrporter.com", "theoutnet.com", "jcrew.com", "madewell.com", "stories.com", "massimodutti.com", "reiss.com", "allsaints.com", "acnestudios.com", "thefrankieshop.com", "agolde.com", "levi.com", "converse.com", "vans.com", "drmartens.com", "manoloblahnik.com", "jimmychoo.com", "aquazzura.com", "gianvitorossi.com", "therow.com", "staud.clothing", "faithfullthebrand.com", "realisationpar.com", "maje.com", "sandro-paris.com", "balenciaga.com", "valentino.com", "versace.com", "fendi.com", "dior.com", "chanel.com", "burberry.com", "ralphlauren.com", "polene-paris.com", "aspinaloflondon.com", "freepeople.com", "urbanoutfitters.com", "hollandcooper.com", "boden.com", "jigsaw-online.com", "me-and-em.com", "whistles.com", "kitri.co", "mou-online.com"],
   Home: ["ikea.com", "westelm.com", "westelm.co.uk", "potterybarn.com", "cb2.com", "crateandbarrel.com", "rh.com", "conranshop.co.uk", "hay.com", "hay.dk", "fermliving.com", "audocph.com", "muuto.com", "vitra.com", "soho-home.com", "sohohome.com", "loafsofa.com", "loaf.com", "habitat.co.uk", "johnlewis.com", "zarahome.com", "hm.com/home", "hayneedle.com", "jonathanadler.com", "anthropologie.com", "heals.com", "made.com", "maisonsdumonde.com", "skandium.com", "matilda-goad.com", "matildagoad.com", "lagervelt.com", "astier-de-villatte.com"],
 };
 
@@ -128,7 +128,7 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Jacket", ["jacket", "blazer", "bomber", "gilet", "shacket", "kimono", "windbreaker"]],
     ["Knitwear", ["sweater", "jumper", "cardigan", "knit", "knitted", "knitwear", "turtleneck", "rollneck", "roll-neck", "crewneck", "pullover", "cashmere", "mohair"]],
     ["Skirt", ["skirt", "miniskirt", "skort", "sarong"]],
-    ["Pants", ["pant", "pants", "trousers", "trouser", "leggings", "joggers", "palazzo", "capri", "track pant"]],
+    ["Pants", ["pant", "pants", "trousers", "trouser", "leggings", "joggers", "palazzo", "capri", "track pant", "sweatpant", "trackpant", "sweats", "cargo pant", "cargos", "chinos", "flares", "culottes"]],
     ["Swimwear", ["bikini", "swimsuit", "swimwear", "one-piece", "swim", "bikini bottom", "bikini top", "reversible bottom", "boardshort"]],
     ["Lingerie", ["bra", "bralette", "thong", "lingerie", "briefs", "underwear", "pyjama", "pajama", "nightdress", "slip", "sleep"]],
     ["Top", ["top", "blouse", "shirt", "tee", "t-shirt", "long sleeve", "longsleeve", "baby tee", "button up", "button-up", "camisole", "cami", "tank", "bodysuit", "polo", "sweatshirt", "hoodie", "corset"]],
@@ -198,6 +198,7 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Tableware", ["plate", "bowl", "glass", "glassware", "tableware", "mug", "cup", "carafe", "cutlery", "dinnerware", "ceramic"]],
     ["Art", ["print", "poster", "artwork", "painting"]],
     ["Storage", ["shelf", "shelving", "bookcase", "cabinet", "basket"]],
+    ["Cleaning", ["detergent", "laundry", "fabric softener", "washing up liquid", "dish soap", "stain remover", "cleaning spray", "surface cleaner"]],
   ],
   Art: [
     ["Exhibition", ["exhibition", "show", "retrospective"]],
@@ -222,7 +223,8 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Workout", ["workout", "work out", "exercise", "hiit", "full body", "abs", "glutes", "pilates workout", "yoga flow", "home workout", "strength training", "stretching routine", "stretch routine", "cardio", "mobility"]],
     ["Supplement", ["supplement", "vitamin", "magnesium", "collagen", "probiotic", "adaptogen", "capsules", "greens powder", "electrolytes"]],
     ["Tea", ["herbal tea", "tea", "tisane", "infusion"]],
-    ["Class", ["pilates", "yoga", "reformer", "barre", "spin class", "hiit", "membership", "studio"]],
+    ["Equipment", ["dumbbell", "kettlebell", "yoga mat", "exercise mat", "resistance band", "foam roller", "ankle weights", "jump rope", "skipping rope", "pilates ring", "yoga block", "weight plate"]],
+    ["Class", ["pilates", "yoga", "reformer", "barre", "spin class", "hiit", "membership", "studio", "fitness class", "workout class", "fitness studio", "gym", "bootcamp", "lagree", "sculpt class", "boxing class", "cycling class"]],
     ["Spa", ["spa", "sauna", "massage", "facial", "bathhouse", "cold plunge", "treatment"]],
     ["Device", ["massage gun", "red light", "wearable", "tracker", "sleep mask", "acupressure"]],
     ["App", ["meditation app", "meditation", "breathwork"]],
@@ -446,6 +448,17 @@ function score(s: PageSignals): RawResult {
     forcedKind = "Workout";
   }
 
+  // A studio or gym's page: "Classes", "Pilates & sculpt classes", "Book a class". Not a product (a yoga mat is Equipment).
+  const fitness = /\b(workouts?|fitness|pilates|yoga|barre|spin|cycling|sculpt|lagree|reformer|boxing|hiit|bootcamp|strength|gym)\b/i;
+  const classes = /\b(class(es)?|studios?|gym|memberships?|timetable|schedule|book a class|intro offer|first class free)\b/i;
+  if (!isProduct && ((fitness.test(`${title} \n ${desc}`) && classes.test(`${title} \n ${desc} \n ${s.site ?? ""}`)) || /^\s*(classes|our classes|class schedule|timetable|book a class)\s*$/i.test(title))) {
+    add("Wellness", 12);
+    forcedKind = "Class";
+  }
+
+  // Someone's TikTok or Instagram profile: "Natalia (@nataliaspotts) on TikTok", "Ann (@ann) • Instagram photos and videos".
+  if (/\(@[\w.]+\)\s*(on|•|·|\|)\s*(tiktok|instagram)/i.test(title)) add("People", 20);
+
   // An artist's own site (or their page on a gallery): "Jane Doe — Painter", "Ceramicist based in Lisbon".
   const role = artistRole(`${title} \n ${desc} \n ${s.keywords ?? ""}`);
   const notAProduct = !isProduct;
@@ -468,7 +481,7 @@ function score(s: PageSignals): RawResult {
   }
 
   const kind =
-    forcedKind && (OG_TYPES.some(([, c, k]) => k === forcedKind && c === category) || (category === "Art" && forcedKind === role) || (category === "Wellness" && forcedKind === "Workout"))
+    forcedKind && (OG_TYPES.some(([, c, k]) => k === forcedKind && c === category) || (category === "Art" && forcedKind === role) || (category === "Wellness" && (forcedKind === "Workout" || forcedKind === "Class")))
       ? forcedKind
       : findKind(category, title, crumbs, body);
 

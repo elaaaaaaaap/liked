@@ -1,3 +1,4 @@
+import { categorize } from "@/lib/categorize";
 import { FOUNDER } from "@/lib/server/auth";
 import { query } from "@/lib/server/db";
 import { authed, fail, json } from "@/lib/server/http";
@@ -17,6 +18,20 @@ export const GET = authed(async (user, req) => {
       order by l.created_at desc`,
     [q.replace(/[%_\\]/g, "")],
   );
+  // ?check=1: run today's rules on each item's name, link and site, and list the ones that would now be sorted differently.
+  if (new URL(req.url).searchParams.get("check")) {
+    const diff = [];
+    for (const r of rows) {
+      let u: URL | null = null;
+      try {
+        u = new URL(r.url);
+      } catch {}
+      if (!u || u.hostname.endsWith(".invalid")) continue;
+      const now = categorize({ host: u.hostname.replace(/^www\./, ""), path: u.pathname, title: r.title, description: null, site: r.site, ogType: null, ldTypes: [], breadcrumbs: [], keywords: null, ldLocation: null, person: null });
+      if (now.category !== "Other" && now.category !== r.category) diff.push({ title: r.title, host: u.hostname, saved: `${r.category}/${r.kind ?? ""}`, rules: `${now.category}/${now.kind ?? ""}` });
+    }
+    return json({ checked: rows.length, diff });
+  }
   return json({
     items: rows.map((r) => {
       let host = "";

@@ -148,8 +148,15 @@ function socialProfile(link: string): LinkPreview | null {
 
 /** A shop that turned Liked away ("Home", "Access denied", "Just a moment…"): name it from its link instead. */
 function nameFromLinkIfBlocked(link: string, p: LinkPreview): LinkPreview {
-  if (p.title && !/^(home|homepage|access denied|just a moment|attention required|forbidden|403|404|page not found|not found|robot check|are you a robot|captcha|error)\b/i.test(p.title.trim())) return p;
-  const slug = new URL(link).pathname.split("/").filter(Boolean).pop() ?? "";
-  const name = titleCase(decodeURIComponent(slug).replace(/\.[a-z]+$/i, "").replace(/[_+]/g, "-").replace(/-?\d{5,}$/, ""));
+  // A title that names the page, not the thing: "Home", "Access denied", or a site whose every page is called "Classes".
+  const generic = /^(home|homepage|access denied|just a moment|attention required|forbidden|403|404|page not found|not found|robot check|are you a robot|captcha|error|welcome|classes|our classes|shop|shop all|store|new|new in|book now|untitled)\b/i;
+  if (p.title && !(generic.test(p.title.trim()) && p.title.trim().split(/\s+/).length <= 3)) return p;
+  const u = new URL(link);
+  const slug = u.pathname.split("/").filter(Boolean).pop() ?? "";
+  // The page's picture is often its logo, named after the business: ".../Fuze+House+Logo.png" → "Fuze House".
+  const logo = p.image?.match(/\/([^/]+?)[-_+ %20]*logo[^/]*$/i)?.[1];
+  const fromLogo = logo ? titleCase(decodeURIComponent(logo.replace(/\+/g, " ")).replace(/[-_]+/g, " ").trim()) : "";
+  const fromSlug = titleCase(decodeURIComponent(slug).replace(/\.[a-z]+$/i, "").replace(/[_+]/g, "-").replace(/-?\d{5,}$/, ""));
+  const name = fromLogo || fromSlug || titleCase(u.hostname.replace(/^www\./, "").split(".")[0]);
   return name ? { ...p, title: name } : p;
 }

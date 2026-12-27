@@ -32,6 +32,24 @@ const CASES: [string, string, string, string | null, string | null, string, stri
   ["equinox.com", "/clubs/london", "Equinox Kensington gym", "Luxury gym and fitness club.", null, "Wellness", null],
   ["tate.org.uk", "/visit/tate-modern", "Tate Modern", "Museum of modern art. Free entry.", null, "Places", "Culture"],
   ["airbnb.com", "/rooms/123", "Cabin in Lansing · ★4.9 · 2 bedrooms", null, "Airbnb", "Places", "Stays"],
+  // Classes and studios, gym kit (Dec 27 audit)
+  ["fuzehouse.com", "/", "Classes", null, "Classes", "Wellness", "Workouts"],
+  ["clevelandyoga.com", "/", "Cleveland Yoga", "Hot yoga and vinyasa classes in Cleveland. New student intro offer.", null, "Wellness", "Workouts"],
+  ["corepoweryoga.com", "/", "Yoga Classes, Yoga Sculpt & Hot Yoga Near You", null, "CorePower Yoga", "Wellness", "Workouts"],
+  ["barrys.com", "/london", "Barry's London — The Best Workout in the World", "Book a class at our Soho studio.", null, "Wellness", "Workouts"],
+  ["amazon.com", "/dp/B0X", "Ader Chrome Dumbbell, Sold as Pairs (Chrome, 10 lb)", null, "Amazon", "Wellness", "Workouts"],
+  ["manduka.com", "/products/prolite-yoga-mat", "PROlite Yoga Mat 4.7mm", null, "Manduka", "Wellness", "Workouts"],
+  // Clothes that never say "pants" on their own
+  ["marcelhemp.com", "/products/womens-hemp-cargo-sweatpants", "Womens Hemp Cargo Sweatpants", "Womens hemp cargo sweatpants made from hemp and organic cotton. Straight-leg, mid-low rise, comfy fit with pockets and a drawstring.", "Hemp Clothing | Marcel Hemp | Santa Barbara CA", "Closet", "Trousers & jeans"],
+  ["mou-online.com", "/products/eskimo-18", "Eskimo 18", null, "Mou", "Closet", null],
+  // Home bits
+  ["moziwash.com", "/collections/detergents", "Detergents", "Gentle laundry detergent for delicates.", "Mozi Wash", "Home", null],
+  ["thesoftivory.co.kr", "/product/cushion", "Textured leaf cushion case (olive)", null, null, "Home", null],
+  // People's profiles
+  ["tiktok.com", "/@nataliaspotts", "Natalia (@nataliaspotts) on TikTok", "Watch the latest videos.", "TikTok", "People", null],
+  // Things that must NOT become classes
+  ["britishairways.com", "/first", "First Class lounges at Heathrow", "Relax before your flight.", "British Airways", "Other", null],
+  ["masterclass.com", "/classes/x", "Gordon Ramsay Teaches Cooking", null, "MasterClass", "Other", null],
 ];
 
 for (const [host, path, title, description, site, list, section] of CASES) {
@@ -47,4 +65,15 @@ test("a machine Liked sorts itself also shows in Home; a coffee machine is in Co
   const r = categorize({ ...base, host: "amazon.com", path: "/dp/B00", title: "Breville Barista Express Espresso Machine", description: null, site: "Amazon" });
   assert.deepEqual(r.alsoIn, ["Home"]);
   assert.deepEqual(sectionsFor({ category: r.category, kind: r.kind }), ["Coffee", "Appliances"]);
+});
+
+test("ranking groups never mix lists: Closet's leftovers, Pantry's and the Other list are three groups", async () => {
+  const { rankGroup } = await import("../lib/types");
+  const closet = rankGroup({ category: "Closet", kind: null });
+  const pantry = rankGroup({ category: "Pantry", kind: null });
+  const other = rankGroup({ category: "Other", kind: null, title: "workout class" });
+  assert.equal(new Set([closet, pantry, other]).size, 3);
+  // In the Other list, only the same type of thing is ranked together.
+  assert.notEqual(rankGroup({ category: "Other", kind: null, title: "Phone case" }), rankGroup({ category: "Other", kind: null, title: "Detergents" }));
+  assert.equal(rankGroup({ category: "Other", kind: "Phone case", title: "a" }), rankGroup({ category: "Other", kind: "phone case", title: "b" }));
 });

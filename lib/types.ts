@@ -153,7 +153,23 @@ export const DONE_LABEL: Record<Category, { label: string; todo: string; color: 
  * or for fashion its section (tops against tops, shoes against shoes).
  */
 export function rankGroup(l: Pick<Like, "category" | "kind"> & { title?: string; description?: string | null }): string {
-  return subsectionOf(l) ?? l.category;
+  // Always named with its list, so a section called "Other" in Closet is never the same group as Pantry's or the Other list.
+  if (l.category === "Other") {
+    // The Other list is a mix of unrelated things: only the same type of thing is ranked together, and something with
+    // no type stands alone (a workout class is never weighed against sweatpants).
+    const kind = l.kind?.trim().toLowerCase();
+    return kind ? `Other › ${kind}` : `Other › ${(l.title ?? "").trim().toLowerCase()}`;
+  }
+  const section = subsectionOf(l);
+  return section ? `${l.category} › ${section}` : l.category;
+}
+
+/** How a ranking group reads on screen: "Bags", "Workouts", "other Closet things". */
+export function rankGroupLabel(group: string, kind?: string | null): string {
+  const [category, section] = group.split(" › ");
+  if (!section) return category;
+  if (category === "Other") return kind?.trim() || "Other";
+  return section === "Other" ? `other ${category} things` : section;
 }
 
 /** Ranked likes in a group, best first. */
@@ -275,7 +291,8 @@ export const isPodcast = (kind: string | null) => /podcast|episode/i.test(kind ?
 /** Wellness splits into workouts (videos and classes to follow), salons & spas, and everything else. */
 export const WELLNESS_SECTIONS = ["Wellness", "Workouts", "Salons & spas"] as const;
 export const isSalon = (kind: string | null) => /salon|spa\b|barber|hair|nail|massage|sauna|bath|facial|lash|brow|wax/i.test(kind ?? "");
-export const isWorkout = (kind: string | null) => /workout|exercise|training/i.test(kind ?? "");
+// Workouts: videos and routines, classes and studios you go to, and the kit you train with.
+export const isWorkout = (kind: string | null) => /workout|exercise|training|class|studio|gym|fitness|equipment/i.test(kind ?? "");
 
 /** Which section of its category a like is in (tops, shoes… films, TV); null when the category has none. */
 export function subsectionOf(l: Pick<Like, "category" | "kind"> & { title?: string; description?: string | null }, category: Category | string = l.category): string | null {
