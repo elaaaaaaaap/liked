@@ -2840,3 +2840,38 @@ html { touch-action: manipulation; }
 }
 .follows-tabs button.is-active { color: var(--ink); border-bottom-color: var(--ink); }
 .main > .follows-back + .people-section { margin-top: 24px; }
+
+/* Tagging people in comments */
+.comment-form { position: relative; }
+.comment-tag { color: var(--ink); font-weight: 600; }
+.tag-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  z-index: 5;
+}
+.tag-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.tag-list button:hover,
+.tag-list button:focus-visible { background: rgba(0, 0, 0, 0.05); }
+.tag-name { font-size: 14px; }
+.tag-handle { font-size: 13px; color: var(--muted); }

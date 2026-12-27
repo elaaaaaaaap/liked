@@ -20,6 +20,14 @@ function ago(at: number): string {
 function What({ n }: { n: Notification }) {
   if (n.type === "joined") return <>joined Liked from your invite and followed you.</>;
   if (n.type === "accepted") return <>accepted your follow request.</>;
+  if (n.type === "mentioned")
+    return (
+      <>
+        tagged you in a comment on{" "}
+        {n.like ? <Link href={`/${n.like.owner}?item=${n.like.id}&comments=1`}>{n.like.title}</Link> : "a like"}
+        .
+      </>
+    );
   if (n.type === "commented")
     return (
       <>
@@ -51,7 +59,7 @@ export default async function Notifications() {
           <header className="view-head">
             <h1 className="view-title">Notifications</h1>
           </header>
-          {list.length === 0 && <p className="empty-text">Nothing yet. When someone joins from your invite, or saves one of your likes, you’ll see it here.</p>}
+          {list.length === 0 && <p className="empty-text">Nothing yet. When someone joins from your invite, saves or comments on one of your likes, or tags you, you’ll see it here.</p>}
           <ul className="note-list">
             {list.map((n) => (
               <li key={n.id} className={`note ${n.read ? "" : "is-new"}`}>
@@ -67,7 +75,7 @@ export default async function Notifications() {
                 {n.type === "joined" && n.actor.relation !== "following" ? (
                   <FollowButton username={n.actor.username} initial={n.actor.relation} />
                 ) : n.like ? (
-                  <Link href={`/?item=${n.like.id}${n.type === "commented" ? "&comments=1" : ""}`} className="note-thumb-link" aria-label={`See ${n.like.title}`}>
+                  <Link href={`${n.type === "mentioned" ? `/${n.like.owner}` : "/"}?item=${n.like.id}${n.type === "commented" || n.type === "mentioned" ? "&comments=1" : ""}`} className="note-thumb-link" aria-label={`See ${n.like.title}`}>
                     {n.like.image ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img className="note-thumb" src={n.like.image} alt="" referrerPolicy="no-referrer" />

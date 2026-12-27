@@ -595,13 +595,13 @@ export async function hasEmail(userId: string) {
 
 // Notifications: someone joined from your invite, accepted your request, or saved one of your likes.
 
-export type NotificationType = "joined" | "accepted" | "saved" | "commented";
+export type NotificationType = "joined" | "accepted" | "saved" | "commented" | "mentioned";
 
 export async function notify(userId: string, actorId: string, type: NotificationType, likeId: string | null = null) {
   if (userId === actorId) return;
   // Saving the same thing twice doesn't notify twice; several comments in a row make one unread notification.
   if (type === "saved" && (await one("select 1 from notifications where user_id = $1 and actor_id = $2 and like_id = $3 and type = 'saved'", [userId, actorId, likeId]))) return;
-  if (type === "commented" && (await one("select 1 from notifications where user_id = $1 and actor_id = $2 and like_id = $3 and type = 'commented' and read_at is null", [userId, actorId, likeId]))) return;
+  if ((type === "commented" || type === "mentioned") && (await one("select 1 from notifications where user_id = $1 and actor_id = $2 and like_id = $3 and type = $4 and read_at is null", [userId, actorId, likeId, type]))) return;
   await query("insert into notifications (id, user_id, actor_id, type, like_id) values ($1, $2, $3, $4, $5)", [randomUUID(), userId, actorId, type, likeId]);
 }
 
@@ -611,7 +611,7 @@ export interface Notification {
   at: number;
   read: boolean;
   actor: { username: string; name: string; avatarV: number | null; relation: Relation };
-  like: { id: string; title: string; image: string | null; url: string } | null;
+  like: { id: string; title: string; image: string | null; url: string; owner: string } | null;
 }
 
 export async function notificationsFor(userId: string): Promise<Notification[]> {
@@ -620,11 +620,12 @@ export async function notificationsFor(userId: string): Promise<Notification[]> 
     `select n.id, n.type, extract(epoch from n.created_at) * 1000 as at, n.read_at is not null as read,
             a.username, a.name, a.avatar_v,
             case when mine.status = 'accepted' then 'following' when mine.status = 'pending' then 'requested' else 'none' end as relation,
-            l.id as like_id, l.title as like_title, l.image as like_image, l.url as like_url
+            l.id as like_id, l.title as like_title, l.image as like_image, l.url as like_url, o.username as like_owner
      from notifications n
      join users a on a.id = n.actor_id
      left join follows mine on mine.follower_id = $1 and mine.following_id = a.id
      left join likes l on l.id = n.like_id and l.deleted_at is null
+     left join users o on o.id = l.user_id
      where n.user_id = $1
      order by n.created_at desc
      limit 60`,
@@ -636,7 +637,7 @@ export async function notificationsFor(userId: string): Promise<Notification[]> 
     at: Number(r.at),
     read: !!r.read,
     actor: { username: r.username as string, name: r.name as string, avatarV: r.avatar_v == null ? null : Number(r.avatar_v), relation: r.relation as Relation },
-    like: r.like_id ? { id: r.like_id as string, title: r.like_title as string, image: (r.like_image as string) ?? null, url: r.like_url as string } : null,
+    like: r.like_id ? { id: r.like_id as string, title: r.like_title as string, image: (r.like_image as string) ?? null, url: r.like_url as string, owner: r.like_owner as string } : null,
   }));
 }
 
@@ -706,6 +707,14 @@ export async function addComment(viewerId: string, likeId: string, raw: string):
   if (!like) return false;
   await query("insert into comments (id, like_id, user_id, body) values ($1, $2, $3, $4)", [randomUUID(), likeId, viewerId, body]);
   await notify(like.owner, viewerId, "commented", likeId);
+  // @tags: each person tagged hears about it, if they can see the thing (a tag never shows anyone a private like).
+  // The owner already gets "commented".
+  const tagged = [...new Set([...body.matchAll(/(?:^|[^\w@])@([a-z0-9_.]{2,30})/gi)].map((m) => m[1].toLowerCase().replace(/\.+$/, "")))].slice(0, 10);
+  for (const username of tagged) {
+    const person = await one<{ id: string }>("select id from users where lower(username) = $1", [username]);
+    if (!person || person.id === like.owner || person.id === viewerId) continue;
+    if (await canSeeLike(person.id, likeId)) await notify(person.id, viewerId, "mentioned", likeId);
+  }
   return true;
 }
 

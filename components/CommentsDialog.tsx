@@ -12,6 +12,46 @@ interface Comment {
   canDelete: boolean;
 }
 
+interface Tag {
+  username: string;
+  name: string;
+  avatarV?: number | null;
+}
+
+/** A comment's words, with each @username a link to that person. */
+function Body({ text }: { text: string }) {
+  const parts = text.split(/(@[a-z0-9_.]{2,30})/i);
+  return (
+    <>
+      {parts.map((p, i) => {
+        const m = p.match(/^@([a-z0-9_.]{2,30})$/i);
+        // Not a tag inside an email address ("ela@gmail.com").
+        if (!m || /[\w@]$/.test(parts[i - 1] ?? "")) return p;
+        const username = m[1].replace(/\.+$/, "");
+        return (
+          <Link key={i} href={`/${username}`} className="comment-tag" onClick={(e) => e.stopPropagation()}>
+            @{username}
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
+// People you can tag: those you follow and those who follow you, fetched once per visit.
+let tagPeople: Promise<Tag[]> | null = null;
+function peopleToTag(): Promise<Tag[]> {
+  tagPeople ??= fetch("/api/people", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d: { following?: Tag[]; followers?: Tag[] } | null) => {
+      const all = new Map<string, Tag>();
+      for (const p of [...(d?.following ?? []), ...(d?.followers ?? [])]) all.set(p.username, p);
+      return [...all.values()];
+    })
+    .catch(() => []);
+  return tagPeople;
+}
+
 function ago(at: number) {
   const m = Math.max(1, Math.round((Date.now() - at) / 60000));
   if (m < 60) return `${m}m`;
@@ -28,6 +68,52 @@ export function CommentsDialog({ likeId, title, onClose, onCount }: { likeId: st
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [people, setPeople] = useState<Tag[]>([]);
+  // The @word being typed, if any: suggestions show for it.
+  const [tagging, setTagging] = useState<string | null>(null);
+  useEffect(() => {
+    peopleToTag().then(setPeople);
+  }, []);
+
+  function typed(value: string) {
+    setText(value);
+    const caret = input.current?.selectionStart ?? value.length;
+    const m = value.slice(0, caret).match(/(?:^|\s)@([\w.]*)$/);
+    setTagging(m ? m[1].toLowerCase() : null);
+  }
+
+  function tag(username: string) {
+    const el = input.current;
+    const caret = el?.selectionStart ?? text.length;
+    const before = text.slice(0, caret).replace(/@[\w.]*$/, `@${username} `);
+    const next = before + text.slice(caret);
+    setText(next);
+    setTagging(null);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(before.length, before.length);
+    });
+  }
+
+  // Everyone else on Liked who matches, looked up as you type (your own people come first).
+  const [found, setFound] = useState<Tag[]>([]);
+  useEffect(() => {
+    if (!tagging) return setFound([]);
+    const t = setTimeout(() => {
+      fetch(`/api/people?q=${encodeURIComponent(tagging)}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { results?: Tag[] } | null) => setFound(d?.results ?? []))
+        .catch(() => setFound([]));
+    }, 200);
+    return () => clearTimeout(t);
+  }, [tagging]);
+
+  const matches = (p: Tag) => !tagging || p.username.toLowerCase().startsWith(tagging) || p.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(tagging));
+  const suggestions =
+    tagging === null
+      ? []
+      : [...people.filter(matches), ...found.filter((f) => !people.some((p) => p.username === f.username))].slice(0, 5);
 
   useEffect(() => {
     ref.current?.showModal();
@@ -76,7 +162,7 @@ export function CommentsDialog({ likeId, title, onClose, onCount }: { likeId: st
                 <Link href={`/${c.author.username}`}>
                   <strong>{c.author.name}</strong>
                 </Link>{" "}
-                {c.body} <span className="comment-time">{ago(c.at)}</span>
+                <Body text={c.body} /> <span className="comment-time">{ago(c.at)}</span>
               </p>
               <button type="button" className="comment-reply" onClick={() => setText((t) => (t.startsWith(`@${c.author.username} `) ? t : `@${c.author.username} ${t}`))}>
                 Reply
@@ -96,7 +182,35 @@ export function CommentsDialog({ likeId, title, onClose, onCount }: { likeId: st
             send();
           }}
         >
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment…" maxLength={1000} />
+          {suggestions.length > 0 && (
+            <ul className="tag-list" role="listbox" aria-label="Tag someone">
+              {suggestions.map((p) => (
+                <li key={p.username}>
+                  <button type="button" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => tag(p.username)}>
+                    <Avatar username={p.username} name={p.name} v={p.avatarV ?? null} size={24} />
+                    <span className="tag-name">{p.name}</span>
+                    <span className="tag-handle">@{p.username}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <input
+            ref={input}
+            value={text}
+            onChange={(e) => typed(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && suggestions.length) {
+                e.preventDefault();
+                tag(suggestions[0].username);
+              } else if (e.key === "Escape" && suggestions.length) {
+                e.preventDefault();
+                setTagging(null);
+              }
+            }}
+            placeholder="Add a comment… type @ to tag someone"
+            maxLength={1000}
+          />
           <button className="solid-button" type="submit" disabled={busy || !text.trim()}>
             {busy ? "…" : "Post"}
           </button>
@@ -127,7 +241,7 @@ export function CommentsPreview({ likeId, onOpen }: { likeId: string; onOpen: ()
     <ul className="comment-preview" onClick={onOpen}>
       {list.slice(-2).map((c) => (
         <li key={c.id}>
-          <strong>{c.author.name}</strong> {c.body}
+          <strong>{c.author.name}</strong> <Body text={c.body} />
         </li>
       ))}
     </ul>
