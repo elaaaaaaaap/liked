@@ -1676,19 +1676,43 @@ kbd {
   cursor: pointer;
 }
 
-.own-photo-first {
+.own-photo-bar {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  border: 0;
-  padding: 3px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
   font-size: 9px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+
+.own-photo-bar button {
+  width: 24px;
+  height: 22px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
   cursor: pointer;
+}
+
+.own-photo-bar button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.own-photo[draggable="true"] {
+  cursor: grab;
+}
+
+.own-photo.is-dragging {
+  opacity: 0.4;
 }
 
 .own-photo-add {
@@ -2801,9 +2825,9 @@ html { touch-action: manipulation; }
 .search-bar .search-count { margin: 0; }
 
 /* Someone's followers / following */
-.follows-back { margin: 8px 0 0; font-size: 13px; }
-.follows-back a { color: var(--muted); }
-.follows-back a:hover { color: var(--ink); }
+.follows-back { margin: 8px 0 20px; font-size: 13px; }
+.follows-back a, .follows-back button { color: var(--muted); font: inherit; padding: 0; background: none; border: 0; cursor: pointer; }
+.follows-back a:hover, .follows-back button:hover { color: var(--ink); }
 .follows-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--rule); margin-bottom: 8px; }
 .follows-tabs button {
   padding: 0 0 10px;

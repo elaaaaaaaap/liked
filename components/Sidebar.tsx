@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { useEvery } from "@/lib/useEvery";
@@ -20,6 +20,18 @@ export interface Viewer {
 }
 
 export function Sidebar({ viewer, children }: { viewer: Viewer | null; children?: ReactNode }) {
+  // Counts moves inside Liked this visit, so a profile's Back button knows there's somewhere to go back to.
+  const path = usePathname();
+  useEffect(() => {
+    try {
+      const last = sessionStorage.getItem("liked:path");
+      if (last && last !== path) sessionStorage.setItem("liked:moves", String(Number(sessionStorage.getItem("liked:moves") ?? 0) + 1));
+      sessionStorage.setItem("liked:path", path);
+    } catch {
+      /* private browsing: Back just goes to the feed */
+    }
+  }, [path]);
+
   const router = useRouter();
   // On phones the links below live in a menu behind ☰.
   const [open, setOpen] = useState(false);

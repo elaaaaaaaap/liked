@@ -1,26 +1,50 @@
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/BackLink";
 import { Board } from "@/components/Board";
 import { FollowButton } from "@/components/FollowButton";
 import { ProfileHead } from "@/components/ProfileHead";
 import { Sidebar } from "@/components/Sidebar";
-import { counts, likesVisibleTo, relation, savedUrls, userByUsername } from "@/lib/server/data";
+import {
+  counts,
+  likesVisibleTo,
+  relation,
+  savedUrls,
+  userByUsername,
+} from "@/lib/server/data";
 import { viewer } from "@/lib/server/viewer";
 
 export const dynamic = "force-dynamic";
 
-export default async function Profile({ params }: { params: Promise<{ username: string }> }) {
+export default async function Profile({
+  params,
+}: {
+  params: Promise<{ username: string }>;
+}) {
   const { username } = await params;
-  const [me, person] = await Promise.all([viewer(), userByUsername(decodeURIComponent(username).replace(/^@/, ""))]);
+  const [me, person] = await Promise.all([
+    viewer(),
+    userByUsername(decodeURIComponent(username).replace(/^@/, "")),
+  ]);
   if (!person) notFound();
   if (me?.id === person.id) redirect("/");
 
-  const [rel, stats] = await Promise.all([relation(me?.id ?? null, person.id), counts(person.id)]);
+  const [rel, stats] = await Promise.all([
+    relation(me?.id ?? null, person.id),
+    counts(person.id),
+  ]);
   // Followers and following open like everything else: if you can see their likes (or they have public lists).
   const likes = await likesVisibleTo(person.id, me?.id ?? null);
   const header = (
-    <ProfileHead person={person} stats={stats} listsHidden={!me || (rel !== "following" && !likes.length)}>
-      {me && <FollowButton username={person.username} initial={rel} />}
-    </ProfileHead>
+    <>
+      {me && <BackLink />}
+      <ProfileHead
+        person={person}
+        stats={stats}
+        listsHidden={!me || (rel !== "following" && !likes.length)}
+      >
+        {me && <FollowButton username={person.username} initial={rel} />}
+      </ProfileHead>
+    </>
   );
 
   // Followers see their family and public lists; everyone else only their public lists; nobody their private ones.

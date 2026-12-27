@@ -1016,6 +1016,14 @@ function EditDialog({
     }
   }
 
+  const [dragging, setDragging] = useState<string | null>(null);
+  /** Moves a photo one place earlier or later; the first is the cover. */
+  function movePhoto(i: number, by: -1 | 1) {
+    const next = [...photos];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    keepPhotos(next);
+  }
+
   async function keepPhotos(next: string[]) {
     setPhotos(next);
     const res = await fetch(`/api/likes/${like.id}/photos`, {
@@ -1160,20 +1168,42 @@ function EditDialog({
           <span>Your photos</span>
           <div className="own-photos">
             {photos.map((id, i) => (
-              <span key={id} className="own-photo">
+              <span
+                key={id}
+                className={`own-photo ${dragging === id ? "is-dragging" : ""}`}
+                draggable={photos.length > 1}
+                onDragStart={(e) => {
+                  setDragging(id);
+                  e.dataTransfer.effectAllowed = "move";
+                }}
+                onDragOver={(e) => {
+                  if (!dragging || dragging === id) return;
+                  e.preventDefault();
+                  // Shows the new order while dragging; it's saved on drop.
+                  setPhotos((now) => {
+                    const rest = now.filter((x) => x !== dragging);
+                    rest.splice(rest.indexOf(id) + (now.indexOf(dragging) < now.indexOf(id) ? 1 : 0), 0, dragging);
+                    return rest;
+                  });
+                }}
+                onDrop={(e) => e.preventDefault()}
+                onDragEnd={() => {
+                  setDragging(null);
+                  keepPhotos(photos);
+                }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/photo/${id}`} alt="" />
-                {i > 0 && (
-                  <button
-                    type="button"
-                    className="own-photo-first"
-                    title="Make this the cover"
-                    onClick={() =>
-                      keepPhotos([id, ...photos.filter((x) => x !== id)])
-                    }
-                  >
-                    Cover
-                  </button>
+                <img src={`/api/photo/${id}`} alt="" draggable={false} />
+                {photos.length > 1 && (
+                  <span className="own-photo-bar">
+                    <button type="button" aria-label="Move earlier" disabled={i === 0} onClick={() => movePhoto(i, -1)}>
+                      ‹
+                    </button>
+                    <span>{i === 0 ? "Cover" : i + 1}</span>
+                    <button type="button" aria-label="Move later" disabled={i === photos.length - 1} onClick={() => movePhoto(i, 1)}>
+                      ›
+                    </button>
+                  </span>
                 )}
                 <button
                   type="button"
@@ -1201,7 +1231,9 @@ function EditDialog({
           <small className="field-hint">
             {photoError ??
               (photos.length
-                ? "Your photos show instead of the shop’s picture. Swipe through them on the card."
+                ? photos.length > 1
+                  ? "The first photo is the cover. Use the arrows (or drag) to change the order."
+                  : "Your photo shows instead of the shop’s picture. Add more to swipe through."
                 : "Use your own pictures as the cover. Add a few to swipe through.")}
           </small>
           <input
