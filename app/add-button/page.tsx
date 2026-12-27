@@ -72,6 +72,10 @@ export default async function AddButtonPage() {
             </li>
           </ol>
           <p className="muted">
+            Places from Google Maps not saving (“There was no link in what you shared”)? Open the Shortcuts app, tap ⋯ on Liked,
+            tap the blue types next to <em>Receive</em> at the top, choose <strong>Select All</strong>, and tap Done.
+          </p>
+          <p className="muted">
             Links save straight away. Photos open Liked so you can say what they are. Don’t see Liked in the Share menu? Scroll to
             the end of the row of apps, tap <em>More</em>, and add it. Instagram is the one app this can’t read, because it hides
             its pages from anything that isn’t signed in. For those, use the button in Chrome on a computer.
@@ -88,6 +92,10 @@ export default async function AddButtonPage() {
             <li>
               Tap the name again, choose <em>Details</em> (or tap ⓘ at the bottom), turn on <strong>Show in Share Sheet</strong>,
               then tap Done.
+            </li>
+            <li>
+              At the top it says <em>Receive … from Share Sheet</em>: tap the blue word(s) and choose <strong>Select All</strong>{" "}
+              (Google Maps sends places as a location, not a link, and they arrive empty otherwise).
             </li>
             <li>
               Tap <em>Search Actions</em>, find <strong>URL Encode</strong> and tap it. It should say <em>URL Encode Shortcut Input</em>

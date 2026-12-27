@@ -18,7 +18,16 @@ export function ShareSaver({ link }: { link: string | null }) {
       .catch(() => setState({ error: "Couldn’t reach Liked. Check your connection." }));
   }, [link]);
 
-  if (!link) return <p className="welcome-tagline">There was no link in what you shared.</p>;
+  if (!link)
+    return (
+      <>
+        <p className="welcome-tagline">Nothing arrived from what you shared.</p>
+        <p className="share-title">
+          If this was Google Maps: open the Shortcuts app, tap ⋯ on Liked, tap the blue types next to “Receive” at the top, choose
+          Select All, then tap Done and share again.
+        </p>
+      </>
+    );
   if (!state) return <p className="welcome-tagline">Saving…</p>;
   if (state.error)
     return (
