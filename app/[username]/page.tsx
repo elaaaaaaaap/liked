@@ -15,14 +15,15 @@ export default async function Profile({ params }: { params: Promise<{ username: 
   if (me?.id === person.id) redirect("/");
 
   const [rel, stats] = await Promise.all([relation(me?.id ?? null, person.id), counts(person.id)]);
+  // Followers and following open like everything else: if you can see their likes (or they have public lists).
+  const likes = await likesVisibleTo(person.id, me?.id ?? null);
   const header = (
-    <ProfileHead person={person} stats={stats}>
+    <ProfileHead person={person} stats={stats} listsHidden={!me || (rel !== "following" && !likes.length)}>
       {me && <FollowButton username={person.username} initial={rel} />}
     </ProfileHead>
   );
 
   // Followers see their family and public lists; everyone else only their public lists; nobody their private ones.
-  const likes = await likesVisibleTo(person.id, me?.id ?? null);
   if (likes.length) {
     const saved = me ? await savedUrls(me.id) : [];
     const note =

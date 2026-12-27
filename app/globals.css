@@ -2799,3 +2799,20 @@ html { touch-action: manipulation; }
 .card-badge ~ .card-hidden ~ .ig-mark { bottom: 72px; }
 .search-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 20px; }
 .search-bar .search-count { margin: 0; }
+
+/* Someone's followers / following */
+.follows-back { margin: 8px 0 0; font-size: 13px; }
+.follows-back a { color: var(--muted); }
+.follows-back a:hover { color: var(--ink); }
+.follows-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--rule); margin-bottom: 8px; }
+.follows-tabs button {
+  padding: 0 0 10px;
+  margin-bottom: -1px;
+  border-bottom: 1px solid transparent;
+  font-family: var(--serif);
+  font-size: 26px;
+  color: var(--muted);
+  font-variant-numeric: lining-nums;
+}
+.follows-tabs button.is-active { color: var(--ink); border-bottom-color: var(--ink); }
+.main > .follows-back + .people-section { margin-top: 24px; }

@@ -23,12 +23,15 @@ export function ProfileHead({
   person,
   stats,
   editable,
+  listsHidden,
   children,
 }: {
   person: { username: string; name: string; avatarV?: number | null; bio?: string | null; instagram?: string | null; tiktok?: string | null };
   stats: { likes: number; followers: number; following: number };
   /** Your own profile: the photo can be changed. */
   editable?: boolean;
+  /** Their followers and following can't be opened (a private account you don't follow, or you're signed out). */
+  listsHidden?: boolean;
   children?: ReactNode;
 }) {
   const router = useRouter();
@@ -56,12 +59,12 @@ export function ProfileHead({
 
 
   const followLink = (n: number, word: string) =>
-    editable ? (
-      <Link href="/people" className="profile-stat">
+    listsHidden ? (
+      <span>{word === "following" ? `${n} following` : plural(n, word)}</span>
+    ) : (
+      <Link href={editable ? "/people" : `/${person.username}/${word === "following" ? "following" : "followers"}`} className="profile-stat">
         {word === "following" ? `${n} following` : plural(n, word)}
       </Link>
-    ) : (
-      <span>{word === "following" ? `${n} following` : plural(n, word)}</span>
     );
 
   const [zoom, setZoom] = useState(false);

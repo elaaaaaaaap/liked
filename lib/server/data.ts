@@ -384,6 +384,17 @@ export async function people(viewerId: string) {
   return { requests, following, followers };
 }
 
+/** Who follows someone, or who they follow (accepted only), as seen by the viewer: you first, then people you follow, then the rest. */
+export async function followList(personId: string, viewerId: string, which: "followers" | "following"): Promise<Person[]> {
+  const v = safeId(viewerId);
+  const join = which === "followers" ? "f.follower_id = u.id and f.following_id = $1" : "f.following_id = u.id and f.follower_id = $1";
+  return query<Person>(
+    `select ${PERSON(v)} join follows f on ${join} and f.status = 'accepted'
+     order by (u.id = '${v}') desc, coalesce(mine.status = 'accepted', false) desc, lower(u.name)`,
+    [personId],
+  );
+}
+
 const AVATAR = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 /** Saves a profile photo (already resized in the browser), or removes it with null. */
