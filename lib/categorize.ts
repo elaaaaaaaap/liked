@@ -118,6 +118,10 @@ const OG_TYPES: [RegExp, Cat, string | null][] = [
  * the rest are words that suggest it. Earlier entries win when several match.
  */
 const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
+  Gifts: [
+    ["Stationery", ["journal", "notebook", "stationery", "planner", "diary", "notecards", "greeting card", "fountain pen"]],
+    ["Gift card", ["gift card", "gift voucher", "e-gift"]],
+  ],
   Fashion: [
     ["Shoes", ["shoe", "sneaker", "trainer", "boot", "bootie", "bottillon", "bottine", "flip flop", "flip-flop", "slide", "ankle boot", "heel", "pump", "loafer", "sandal", "mule", "slingback", "ballet flat", "ballerina", "flats", "espadrille", "slipper", "clog", "platform", "derby", "oxford shoe", "kitten heel", "stiletto", "footwear"]],
     ["Bag", ["bag", "tote", "clutch", "handbag", "crossbody", "cross-body", "purse", "shoulder bag", "backpack", "hobo", "pouch", "satchel", "wallet"]],
@@ -206,7 +210,7 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Painting", ["painting", "oil on canvas", "acrylic on canvas", "watercolour", "watercolor"]],
     ["Photograph", ["photograph", "photography"]],
     ["Sculpture", ["sculpture", "ceramic sculpture"]],
-    ["Artwork", ["artwork", "artist", "canvas"]],
+    ["Artwork", ["artwork", "artist", "on canvas", "canvas print"]],
   ],
   Music: [
     ["Playlist", ["playlist", "mix"]],
@@ -226,7 +230,7 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Equipment", ["dumbbell", "kettlebell", "yoga mat", "exercise mat", "resistance band", "foam roller", "ankle weights", "jump rope", "skipping rope", "pilates ring", "yoga block", "weight plate"]],
     ["Class", ["pilates", "yoga", "reformer", "barre", "spin class", "hiit", "membership", "studio", "fitness class", "workout class", "fitness studio", "gym", "bootcamp", "lagree", "sculpt class", "boxing class", "cycling class"]],
     ["Spa", ["spa", "sauna", "massage", "facial", "bathhouse", "cold plunge", "treatment"]],
-    ["Device", ["massage gun", "red light", "wearable", "tracker", "sleep mask", "acupressure"]],
+    ["Device", ["massage gun", "red light", "red light therapy", "light therapy", "wearable", "tracker", "sleep mask", "acupressure", "infrared"]],
     ["App", ["meditation app", "meditation", "breathwork"]],
   ],
   Wine: [
@@ -309,8 +313,8 @@ const CLUES: Partial<Record<Cat, string[]>> = {
   ],
   Home: ["sofa", "armchair", "cushion", "throw", "duvet", "bedding", "rug", "lamp", "candle", "vase", "ceramic", "stoneware", "tableware", "glassware", "homeware", "interior", "furniture"],
   Kids: ["baby", "babies", "toddler", "newborn", "kids", "children", "nursery", "months", "years old"],
-  Wellness: ["supplement", "vitamin", "magnesium", "protein", "electrolyte", "gut", "sleep", "sauna", "massage", "meditation", "pilates", "yoga"],
-  Art: ["artist", "artwork", "edition of", "giclée", "giclee", "canvas", "oil on", "acrylic on", "gallery", "exhibition", "print run", "signed and numbered"],
+  Wellness: ["supplement", "vitamin", "magnesium", "protein", "electrolyte", "gut", "sleep", "sauna", "massage", "meditation", "pilates", "yoga", "therapy", "recovery"],
+  Art: ["artist", "artwork", "edition of", "giclée", "giclee", "on canvas", "oil on", "acrylic on", "gallery", "exhibition", "print run", "signed and numbered"],
   Stays: ["rooms", "suites", "check-in", "check in", "guests", "bedroom", "boutique hotel", "hotel", "villa", "retreat", "book your stay", "your stay", "stay with us", "nights", "accommodation", "resort", "lodge", "surf camp", "guesthouse", "guest house", "pool", "breakfast", "bed and breakfast"],
   Restaurants: ["menu", "reservations", "reserve a table", "book a table", "dinner", "lunch", "brunch", "chef", "tasting menu", "wine list", "cocktails"],
   Books: ["paperback", "hardcover", "hardback", "isbn", "novel", "memoir", "author of", "pages", "publisher"],
@@ -322,7 +326,7 @@ const HINTS: Partial<Record<Cat, string[]>> = {
   Perfume: ["notes of", "top notes", "base notes", "heart notes", "eau de", "fragrances", "perfumery", "parfums"],
   Jewelry: ["jewelry", "jewellery", "fine jewelry", "fine jewellery", "diamond", "18k", "14k", "gold vermeil", "sterling silver", "carat", "pearl", "sapphire", "emerald"],
   Home: ["furniture", "homeware", "homewares", "interiors", "home decor", "home décor", "living room", "bedroom", "kitchen"],
-  Art: ["artist", "gallery", "exhibition", "edition of", "signed", "canvas", "curated", "artwork"],
+  Art: ["artist", "gallery", "exhibition", "edition of", "signed", "on canvas", "curated", "artwork"],
   Podcasts: ["podcast", "episode", "listen", "hosted by", "subscribe"],
   Wellness: ["wellness", "wellbeing", "well-being", "supplement", "nutrition", "gut health", "sleep", "stress", "mindfulness", "recovery", "holistic"],
   Wine: ["wine", "vineyard", "winery", "tasting notes", "grape", "abv", "domaine", "appellation", "natural wine"],
@@ -372,6 +376,11 @@ function score(s: PageSignals): RawResult {
   const desc = s.description ?? "";
   const body = [desc, s.keywords, crumbs, path, s.site].filter(Boolean).join(" \n ");
 
+  // "Ruched Chiffon Dress (Chocolate Brown)", "Field Jacket in Olive": a colour named after a food isn't food.
+  // Food and drink lists read the name without its colour.
+  const FOOD_CATS: Cat[] = ["Pantry", "Wine", "Restaurants"];
+  const plainTitle = title.replace(/\([^)]*\)/g, " ").replace(/\s+in\s+[\p{L} /&-]{2,30}$/u, " ").replace(/\s+[-–—|/]\s*(chocolate|coffee|espresso|mocha|caramel|cream|olive|honey|butter|cocoa|wine|burgundy|cherry|lemon|mint|sage|oat|vanilla|cinnamon|chestnut|truffle|plum|berry|peach|apricot)(\s+\p{L}+)?\s*$/iu, " ");
+  const titleFor = (c: Cat) => (FOOD_CATS.includes(c) ? plainTitle : title);
   const score = new Map<Cat, number>();
   const add = (c: Cat, n: number) => score.set(c, (score.get(c) ?? 0) + n);
   let forcedKind: string | null = null;
@@ -397,9 +406,10 @@ function score(s: PageSignals): RawResult {
   const isProduct = s.ldTypes.includes("Product") || s.ogType === "product" || s.ogType === "og:product";
 
   for (const [cat, kinds] of Object.entries(KINDS) as [Cat, [string, string[]][]][]) {
+    const t = titleFor(cat);
     for (const [, words] of kinds) {
       for (const w of words) {
-        if (has(title, w)) add(cat, 4);
+        if (has(t, w)) add(cat, 4);
         if (crumbs && has(crumbs, w)) add(cat, 3);
         else if (has(desc, w)) add(cat, 2);
         else if (has(body, w)) add(cat, 1);
@@ -408,7 +418,7 @@ function score(s: PageSignals): RawResult {
   }
   for (const [cat, words] of Object.entries(CLUES) as [Cat, string[]][]) {
     let n = 0;
-    for (const w of words) if (has(title, w) || has(desc, w)) n += 3;
+    for (const w of words) if (has(titleFor(cat), w) || has(desc, w)) n += 3;
     else if (has(body, w)) n += 1;
     // Up to 4 points: enough to decide when nothing else does, never enough to overrule a shop or a page type.
     if (n) add(cat, Math.min(4, n));
@@ -430,7 +440,9 @@ function score(s: PageSignals): RawResult {
 
   // A place you go to be looked after: hairdressers, barbers, nail salons, spas (not a product sold "for salons").
   // A hotel's page (even one with a spa, a restaurant or a vineyard): rooms, suites, stays.
-  const hotelish = !isProduct && /\b(hotel|resort|rooms and suites|guest rooms|our rooms|book a room|suites|book your stay|your stay|stay with us|bungalows|villas|guest ?house|boutique hotel|accommodation|retreat|surf camp|manor house|country house)\b/i.test(`${title} \n ${desc}`);
+  // Clothes named after holidays: "Retreat Suit", "Resort Dress", "Villa Kaftan". (Not "swim" or "sleep": hotels say those too.)
+  const garment = /\b(swimsuits?|suits?|bikinis?|dress(es)?|skirts?|trousers|pants|jackets?|coats?|shirts?|blouses?|sweaters?|jumpers?|cardigans?|shorts|kaftans?|sandals?|shoes?|bags?|totes?)\b/i.test(title);
+  const hotelish = !isProduct && !garment && /\b(hotel|resort|rooms and suites|guest rooms|our rooms|book a room|suites|book your stay|your stay|stay with us|bungalows|villas|guest ?house|boutique hotel|accommodation|retreat|surf camp|manor house|country house)\b/i.test(`${title} \n ${desc}`);
   if (hotelish) add("Stays", 10);
   if (!isProduct && !hotelish && /\b(hairdressers?|hairdressing|hair salon|salon|barbers?|barbershop|nail salon|manicures?|pedicures?|blow ?dry|spa|bathhouse|hammam|massage)\b/i.test(`${title} \n ${s.site ?? ""} \n ${desc}`)) add("Wellness", 12);
   // A coffee shop's own page, not a bag of coffee.

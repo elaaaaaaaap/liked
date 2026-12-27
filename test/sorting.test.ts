@@ -50,6 +50,14 @@ const CASES: [string, string, string, string | null, string | null, string, stri
   // Things that must NOT become classes
   ["britishairways.com", "/first", "First Class lounges at Heathrow", "Relax before your flight.", "British Airways", "Other", null],
   ["masterclass.com", "/classes/x", "Gordon Ramsay Teaches Cooking", null, "MasterClass", "Other", null],
+  // Names that look like something else
+  ["leftonfriday.com", "/products/retreat-suit", "Retreat Suit", null, "Left On Friday", "Closet", null],
+  ["samelosangeles.com", "/products/ruched-chiffon-dress", "Ruched Chiffon Dress (Chocolate Brown)", null, "SAME", "Closet", "Dresses & skirts"],
+  ["ruadh.com", "/products/henderson", "The Henderson Workwear Jacket in Tan Cotton Canvas", null, "Ruadh", "Closet", "Coats & jackets"],
+  ["etsy.com", "/listing/1/custom-leather-journal", "Custom leather journal", null, "Etsy", "Gifts", null],
+  ["saunabox.com", "/products/red-light", "Red Light Therapy Shower Panel, IP65, 660/850nm", null, "SaunaBox", "Wellness", null],
+  ["sixsenses.com", "/en/resorts/ibiza", "Six Senses Ibiza — swim-up suites and spa", "Book your stay.", null, "Places", "Stays"],
+  ["risingstarcoffee.com", "/shop/coffee", "Buy Coffee Online", "Freshly roasted coffee beans delivered.", null, "Pantry", "Coffee"],
 ];
 
 for (const [host, path, title, description, site, list, section] of CASES) {
