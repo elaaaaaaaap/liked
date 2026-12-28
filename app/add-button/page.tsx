@@ -72,8 +72,9 @@ export default async function AddButtonPage() {
             </li>
           </ol>
           <p className="muted">
-            Places from Google Maps not saving (“There was no link in what you shared”)? Open the Shortcuts app, tap ⋯ on Liked,
-            tap the blue types next to <em>Receive</em> at the top, choose <strong>Select All</strong>, and tap Done.
+            Google Maps lately passes nothing to shortcuts, so Liked says “Nothing arrived”. For places, tap <em>Copy</em> in Google
+            Maps’ Share menu instead, open Liked and paste it into the box at the top, or share to Liked anyway and tap{" "}
+            <strong>Paste link</strong>.
           </p>
           <p className="muted">
             Links save straight away. Photos open Liked so you can say what they are. Don’t see Liked in the Share menu? Scroll to
@@ -92,10 +93,6 @@ export default async function AddButtonPage() {
             <li>
               Tap the name again, choose <em>Details</em> (or tap ⓘ at the bottom), turn on <strong>Show in Share Sheet</strong>,
               then tap Done.
-            </li>
-            <li>
-              At the top it says <em>Receive … from Share Sheet</em>: tap the blue word(s) and choose <strong>Select All</strong>{" "}
-              (Google Maps sends places as a location, not a link, and they arrive empty otherwise).
             </li>
             <li>
               Tap <em>Search Actions</em>, find <strong>URL Encode</strong> and tap it. It should say <em>URL Encode Shortcut Input</em>
