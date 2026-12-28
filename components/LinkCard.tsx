@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FitImage } from "./FitImage";
 import { useRef, useState } from "react";
 import { DONE_LABEL, hasTick, type Like } from "@/lib/types";
 import { uncropped } from "@/lib/imageUrl";
@@ -71,7 +72,6 @@ export function LinkCard({
   const [source, setSource] = useState<"direct" | "proxy" | "none">(
     like.image ? "direct" : "none",
   );
-  const [wide, setWide] = useState(false);
   const meta = subtitle(like);
   const tick = DONE_LABEL[like.category] ?? DONE_LABEL.Other;
   const done = !!like.doneAt;
@@ -131,18 +131,10 @@ export function LinkCard({
           {like.photos?.length ? (
             <Slides ids={like.photos} />
           ) : like.image && source !== "none" ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <FitImage
+              key={source}
               src={source === "direct" ? uncropped(like.image)! : proxied(uncropped(like.image)!)}
-              alt=""
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              className={WHOLE.has(like.category) && !/^(styling|workout)$/i.test(like.kind ?? "") ? "is-whole" : undefined}
-              onLoad={(e) => {
-                // A wide picture (a banner, a room shot) shows whole rather than cut down to a sliver.
-                const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-                setWide(w / Math.max(1, h) > 1.25);
-              }}
+              whole={WHOLE.has(like.category) && !/^(styling|workout)$/i.test(like.kind ?? "")}
               onError={() => setSource(source === "direct" ? "proxy" : "none")}
             />
           ) : (
@@ -331,8 +323,7 @@ function Slides({ ids }: { ids: string[] }) {
         }}
       >
         {ids.map((id, i) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img key={id} src={`/api/photo/${id}`} alt="" loading={i === 0 ? "eager" : "lazy"} draggable={false} />
+          <FitImage key={id} src={`/api/photo/${id}`} eager={i === 0} className="slide" />
         ))}
       </div>
       {ids.length > 1 && (

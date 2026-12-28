@@ -1,5 +1,6 @@
 "use client";
 
+import { FitImage } from "./FitImage";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import type { FeedPost } from "@/lib/feed";
@@ -350,13 +351,10 @@ function PostImage({ src, title, whole }: { src: string | null | undefined; titl
   const clean = uncropped(src);
   if (!clean || source === "none") return <span className="card-initial">{title.charAt(0)}</span>;
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <FitImage
+      key={source}
       src={source === "direct" || clean.startsWith("/") ? clean : proxied(clean)}
-      alt=""
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      className={whole ? "is-whole" : undefined}
+      whole={whole}
       onError={() => setSource(source === "direct" && !clean.startsWith("/") ? "proxy" : "none")}
     />
   );

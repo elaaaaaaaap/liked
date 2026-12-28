@@ -2889,3 +2889,44 @@ html { touch-action: manipulation; }
 .post-credit { color: var(--ink); font-weight: 600; }
 .post-from { margin-top: 2px; }
 .post-name { color: inherit; text-decoration: none; }
+
+/* Fitted pictures: fill the frame when the shape is close, otherwise whole over a soft blur of themselves */
+.fit {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+}
+.card-image .slides .fit.slide {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+  scroll-snap-align: start;
+}
+.card-image .slides .fit img,
+.fit img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fit img.is-fit,
+.fit img.is-whole {
+  object-fit: contain;
+}
+.fit img.is-whole {
+  mix-blend-mode: multiply;
+}
+.fit img.fit-blur {
+  filter: blur(22px) saturate(1.15);
+  transform: scale(1.2);
+  opacity: 0.6;
+}
+.card-link:hover .card-image .fit img.fit-blur {
+  transform: scale(1.2);
+}
+.card-image .slides .fit img.is-fit,
+.card-image .slides .fit img.is-whole {
+  object-fit: contain;
+}
