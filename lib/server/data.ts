@@ -586,8 +586,17 @@ export async function saveFromFeed(viewerId: string, likeId: string): Promise<Li
     location: l.location,
     price: l.price,
   });
-  // "From @ela": the credit goes to whoever found it first, through saves of saves (never to yourself).
-  const finder = (row.saved_from as string | null) ?? owner;
+  // "From @ela": the credit goes to whoever found it first, through saves of saves (never to yourself). Their copy may
+  // not say (they pasted the link in): then it's the earliest person they follow who had it before them.
+  const before = await one<{ user_id: string }>(
+    `select o.user_id from likes o
+      where o.url = $1 and o.user_id <> $2 and o.user_id <> $3 and o.deleted_at is null and o.saved_from is null
+        and o.created_at < (select created_at from likes where id = $4)
+        and o.user_id in (select following_id from follows where follower_id = $2 and status = 'accepted')
+      order by o.created_at asc limit 1`,
+    [l.url, owner, viewerId, likeId],
+  );
+  const finder = (row.saved_from as string | null) ?? before?.user_id ?? owner;
   const credited =
     !hadIt && finder !== viewerId
       ? await one(

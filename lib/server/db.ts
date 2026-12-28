@@ -213,6 +213,32 @@ const MIGRATIONS: [string, string][] = [
       where n.type = 'saved' and mine.user_id = n.actor_id and mine.url = src.url and mine.saved_from is null
         and mine.user_id <> n.user_id and mine.created_at >= n.created_at - interval '5 minutes';
     update likes set saved_from_username = u.username from users u where u.id = likes.saved_from and likes.saved_from_username is null;`],
+  // The credit goes to whoever found it first, not just whose copy it was saved from (a save of a save, or one
+  // pasted in rather than saved with the heart): the earliest person who had the same thing before you, among people
+  // you follow. Only for things you got after them.
+  ["2026-12-28-saved-from-first-finder", `
+    update likes mine set saved_from = (
+        select o.user_id from likes o
+         where o.url = mine.url and o.user_id <> mine.user_id and o.deleted_at is null and o.created_at < mine.created_at
+           and o.saved_from is null
+           and (o.user_id = mine.saved_from or o.user_id in (select following_id from follows where follower_id = mine.user_id and status = 'accepted'))
+         order by o.created_at asc limit 1)
+      where mine.deleted_at is null
+        and exists (
+          select 1 from likes o
+           where o.url = mine.url and o.user_id <> mine.user_id and o.deleted_at is null and o.created_at < mine.created_at
+             and o.saved_from is null
+             and (o.user_id = mine.saved_from or o.user_id in (select following_id from follows where follower_id = mine.user_id and status = 'accepted')));
+    -- Saves of saves: follow the chain back to its start (a few links deep is plenty in a family).
+    update likes mine set saved_from = src.saved_from from likes src
+      where src.user_id = mine.saved_from and src.url = mine.url and src.saved_from is not null and src.saved_from <> mine.user_id;
+    update likes mine set saved_from = src.saved_from from likes src
+      where src.user_id = mine.saved_from and src.url = mine.url and src.saved_from is not null and src.saved_from <> mine.user_id;
+    update likes mine set saved_from = src.saved_from from likes src
+      where src.user_id = mine.saved_from and src.url = mine.url and src.saved_from is not null and src.saved_from <> mine.user_id;
+    update likes mine set saved_from = src.saved_from from likes src
+      where src.user_id = mine.saved_from and src.url = mine.url and src.saved_from is not null and src.saved_from <> mine.user_id;
+    update likes set saved_from_username = u.username from users u where u.id = likes.saved_from;`],
 ];
 
 /** Runs the data changes that haven't run yet. */
