@@ -997,7 +997,8 @@ function EditDialog({
   const ownPhotoLink = /\/api\/photo\//.test(like.url);
   const [link, setLink] = useState(ownPhotoLink ? "" : like.url);
   // Who sees this one thing: same as its list, or its own setting. "Hidden" things count as private.
-  const [who, setWho] = useState<"list" | Visibility>(like.hidden ? "private" : (like.visibility ?? "list"));
+  // Starts on its own setting, or what its list or section gives it. Left untouched, it keeps following the list.
+  const [who, setWho] = useState<Visibility>(like.hidden ? "private" : (like.visibility ?? listVisibility));
   const photoOnly = ownPhotoLink && !link.trim() && !photosPublic;
   const [photos, setPhotos] = useState(like.photos ?? []);
   const [uploading, setUploading] = useState(0);
@@ -1073,7 +1074,7 @@ function EditDialog({
           e.preventDefault();
           const l = link.trim();
           const url = /^https?:\/\/\S+$/i.test(l) ? l : l && !/\s/.test(l) && l.includes(".") ? `https://${l}` : like.url;
-          onSave({ ...draft, title: draft.title || like.title, url, hidden: false, visibility: who === "list" ? null : who });
+          onSave({ ...draft, title: draft.title || like.title, url, hidden: false, visibility: !like.hidden && !like.visibility && who === listVisibility ? null : who });
         }}
       >
         <h2 className="dialog-title">Edit</h2>
@@ -1278,7 +1279,7 @@ function EditDialog({
         <div className="field">
           <span>Who can see this</span>
           <div className="seg" role="radiogroup" aria-label="Who can see this">
-            {(["list", "private", "family", "public"] as const).map((o) => (
+            {(["private", "family", "public"] as const).map((o) => (
               <button
                 key={o}
                 type="button"
@@ -1287,16 +1288,14 @@ function EditDialog({
                 className={`seg-item ${who === o ? "is-active" : ""}`}
                 onClick={() => setWho(o)}
               >
-                {o === "list" ? "Same as list" : VISIBILITY_LABEL[o].label}
+                {VISIBILITY_LABEL[o].label}
               </button>
             ))}
           </div>
           <small className="muted">
             {photoOnly && who !== "private"
               ? "Photos without a link stay private. Add a link above to share it."
-              : who === "list"
-                ? `${VISIBILITY_LABEL[listVisibility].label}, like the rest of where it’s filed: ${VISIBILITY_LABEL[listVisibility].hint.toLowerCase()}.`
-                : VISIBILITY_LABEL[who].hint}
+              : VISIBILITY_LABEL[who].hint}
           </small>
         </div>
         <div className="dialog-actions">
