@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { DONE_LABEL, hasTick, type Like } from "@/lib/types";
 import { uncropped } from "@/lib/imageUrl";
@@ -162,6 +163,12 @@ export function LinkCard({
           {like.addedAt > 0 && <p className="card-date">Added {addedOn(like.addedAt)}</p>}
         </div>
       </a>
+      {/* Saved from someone: tag whoever found it first (outside the card's link, so it opens their profile). */}
+      {like.savedFrom && !selectable && (
+        <Link href={`/${like.savedFrom}`} className="card-from">
+          from @{like.savedFrom}
+        </Link>
+      )}
       {/* Your own things only show comments when there are some; other people's can always be commented on. */}
       {onComments && !selectable && (commentCount > 0 || !onEdit) && (
         <button type="button" className={`card-comments ${commentCount ? "has-comments" : ""}`} onClick={onComments}>

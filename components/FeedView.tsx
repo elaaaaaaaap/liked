@@ -37,6 +37,31 @@ const NOUN: Record<string, [string, string]> = {
   Pantry: ["pantry find", "pantry finds"],
 };
 
+/** "@ela" as a link to them, or "you" when it's you. */
+function Credit({ username, me, possessive }: { username: string; me: string; possessive?: boolean }) {
+  if (username === me) return <>{possessive ? "your" : "you"}</>;
+  return (
+    <>
+      <Link href={`/${username}`} className="post-credit">
+        @{username}
+      </Link>
+      {possessive ? "’s" : ""}
+    </>
+  );
+}
+
+/** One thing liked from someone else: "liked @ela’s Noble Rot". Everything else reads as before. */
+function Headline({ post, me }: { post: FeedPost; me: string }) {
+  const first = post.likes[0];
+  if (post.likes.length === 1 && post.action !== "ticked" && first.savedFrom)
+    return (
+      <>
+        liked <Credit username={first.savedFrom} me={me} possessive /> {first.title}
+      </>
+    );
+  return <>{headline(post)}</>;
+}
+
 function headline(p: FeedPost): string {
   const first = p.likes[0];
   // A post shows up to 10 things, and says so: "went to 10 places", never the bigger total.
@@ -158,7 +183,7 @@ export function FeedView({ initial, me, savedUrls }: { initial: { posts: FeedPos
         </div>
       )}
       {posts.map((p) => (
-        <Post key={p.key} post={p} mine={p.user.username === me} saved={saved} onSave={save} />
+        <Post key={p.key} post={p} me={me} mine={p.user.username === me} saved={saved} onSave={save} />
       ))}
       {next && (
         <button className="text-button feed-more" onClick={more} disabled={loading}>
@@ -169,7 +194,7 @@ export function FeedView({ initial, me, savedUrls }: { initial: { posts: FeedPos
   );
 }
 
-function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; saved: Set<string>; onSave: (id: string, url: string) => void }) {
+function Post({ post, me, mine, saved, onSave }: { post: FeedPost; me: string; mine: boolean; saved: Set<string>; onSave: (id: string, url: string) => void }) {
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const shown = post.likes.slice(0, 10);
@@ -189,12 +214,17 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
         <PhotoViewer src={viewing.photos?.length ? `/api/photo/${viewing.photos[0]}` : viewing.url} title={viewing.title} onClose={() => setViewing(null)} />
       )}
       <header className="post-head">
-        <Link href={mine ? "/" : `/${post.user.username}`} className="post-who">
-          <Avatar username={post.user.username} name={post.user.name} v={post.user.avatarV} size={34} />
+        <div className="post-who">
+          <Link href={mine ? "/" : `/${post.user.username}`} aria-hidden tabIndex={-1}>
+            <Avatar username={post.user.username} name={post.user.name} v={post.user.avatarV} size={34} />
+          </Link>
           <span>
-            <strong>{mine ? "You" : post.user.name}</strong> {headline(post)}
+            <Link href={mine ? "/" : `/${post.user.username}`} className="post-name">
+              <strong>{mine ? "You" : post.user.name}</strong>
+            </Link>{" "}
+            <Headline post={post} me={me} />
           </span>
-        </Link>
+        </div>
         <time className="post-time" dateTime={new Date(post.at).toISOString()}>
           {ago(post.at)}
         </time>
@@ -273,6 +303,12 @@ function Post({ post, mine, saved, onSave }: { post: FeedPost; mine: boolean; sa
               {current.title}
             </a>
             {sub && <p className="post-sub">{sub}</p>}
+            {/* In a post of several things (or a ticked one), each saved-from thing says who found it. */}
+            {current.savedFrom && (post.likes.length > 1 || post.action === "ticked") && (
+              <p className="post-sub post-from">
+                from <Credit username={current.savedFrom} me={me} />
+              </p>
+            )}
           </div>
           {!mine && (
             <button

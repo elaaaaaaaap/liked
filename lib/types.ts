@@ -60,6 +60,8 @@ export interface Like extends LinkPreview {
   visibility?: Visibility | null;
   /** Your own photos (ids), shown instead of the shop's picture; swipe through them. */
   photos?: string[];
+  /** Saved from someone: the username of whoever found it first. */
+  savedFrom?: string | null;
   /** Its place in the category's ranking; higher is better. */
   rankPos?: number | null;
   /** Only sent when ticking or unticking. */

@@ -213,6 +213,8 @@ export async function changeUsername(userId: string, raw: string) {
   const taken = await one<{ id: string }>("select id from users where username = $1", [u]);
   if (taken && taken.id !== userId) throw new AuthError("That username is taken.");
   await query("update users set username = $2 where id = $1", [userId, u]);
+  // "From @…" tags on other people's saves follow the new name.
+  await query("update likes set saved_from_username = $2 where saved_from = $1", [userId, u]);
   return u;
 }
 
@@ -220,6 +222,7 @@ export async function changeUsername(userId: string, raw: string) {
 export async function deleteAccount(userId: string, password: string) {
   const row = await one<{ password_hash: string }>("select password_hash from users where id = $1", [userId]);
   if (!row || !(await verifyPassword(password, row.password_hash))) throw new AuthError("That password isn’t right.");
+  await query("update likes set saved_from = null, saved_from_username = null where saved_from = $1", [userId]);
   await query("delete from users where id = $1", [userId]);
 }
 

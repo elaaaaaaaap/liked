@@ -19,7 +19,7 @@ export interface Person extends User {
   inFamily: boolean;
 }
 
-const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at, also_in, note, rank_pos, hidden, own_photos, visibility";
+const LIKE_COLUMNS = "id, url, title, image, images, description, site, category, kind, brand, location, price, created_at, deleted_at, done_at, also_in, note, rank_pos, hidden, own_photos, visibility, saved_from_username";
 
 function toLike(r: Record<string, unknown>): Like {
   return {
@@ -44,6 +44,7 @@ function toLike(r: Record<string, unknown>): Like {
     hidden: !!r.hidden,
     visibility: r.visibility === "private" || r.visibility === "family" || r.visibility === "public" ? (r.visibility as Visibility) : null,
     photos: parsePhotoIds(r.own_photos),
+    savedFrom: (r.saved_from_username as string) || null,
   };
 }
 
@@ -561,7 +562,7 @@ export async function feedFor(viewerId: string, before?: number): Promise<{ post
 /** Saves a copy of something from the feed into your own Liked. */
 export async function saveFromFeed(viewerId: string, likeId: string): Promise<Like | null> {
   const row = await one<Record<string, unknown>>(
-    `select ${LIKE_COLUMNS}, user_id from likes where id = $1 and deleted_at is null and not hidden`,
+    `select ${LIKE_COLUMNS}, user_id, saved_from from likes where id = $1 and deleted_at is null and not hidden`,
     [likeId],
   );
   if (!row) return null;
@@ -570,7 +571,9 @@ export async function saveFromFeed(viewerId: string, likeId: string): Promise<Li
   if (owner !== viewerId && !canSeeItem(row as { category: string; url: string; visibility?: unknown }, await audienceOf(owner, viewerId))) return null;
   const l = toLike(row);
   if (owner !== viewerId) await notify(owner, viewerId, "saved", likeId);
-  const saved = await addLike(viewerId, {
+  // Already yours (you found it yourself)? Then nobody else gets the credit.
+  const hadIt = await one("select 1 from likes where user_id = $1 and url = $2 and deleted_at is null", [viewerId, l.url]);
+  const added = await addLike(viewerId, {
     url: l.url,
     title: l.title,
     image: l.image,
@@ -583,6 +586,17 @@ export async function saveFromFeed(viewerId: string, likeId: string): Promise<Li
     location: l.location,
     price: l.price,
   });
+  // "From @ela": the credit goes to whoever found it first, through saves of saves (never to yourself).
+  const finder = (row.saved_from as string | null) ?? owner;
+  const credited =
+    !hadIt && finder !== viewerId
+      ? await one(
+          `update likes set saved_from = $3, saved_from_username = (select username from users where id = $3)
+            where id = $1 and user_id = $2 returning ${LIKE_COLUMNS}`,
+          [added.id, viewerId, finder],
+        )
+      : null;
+  const saved = credited ? toLike(credited) : added;
   // Their own photos come too: copied into your account, so they stay if they delete theirs.
   const theirs = parsePhotoIds(row.own_photos as string | null);
   if (!saved || !theirs.length || (saved.photos?.length ?? 0) > 0) return saved;

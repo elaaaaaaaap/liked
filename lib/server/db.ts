@@ -100,6 +100,9 @@ create index if not exists follows_following on follows (following_id, status);
 alter table users add column if not exists welcome_pending boolean not null default false;
 -- Who can see one thing, overriding its list ("private" / "family" / "public"; null = same as the list).
 alter table likes add column if not exists visibility text;
+-- Saved from someone's feed or list: who found it first (kept through saves of saves), and their username for showing.
+alter table likes add column if not exists saved_from text;
+alter table likes add column if not exists saved_from_username text;
 -- People whose photo-only posts are shared anyway (Ela's dad only posts photos).
 alter table users add column if not exists photos_public boolean not null default false;
 -- A photo sent by the iPhone shortcut, waiting for whoever opens its link (signed in) to claim it.
@@ -203,6 +206,13 @@ const MIGRATIONS: [string, string][] = [
       where deleted_at is null and category = 'Other' and title ~* 'cushion|pillow ?case';
     update likes set category = 'People', kind = null, rank_pos = null
       where deleted_at is null and category = 'Other' and title ~* '\\(@[a-z0-9_.]+\\) *(on|•|·|\\|) *(tiktok|instagram)';`],
+  // "Saved from @ela": things saved before Liked kept track, worked out from the "saved your like" notifications.
+  ["2026-12-28-saved-from", `
+    update likes mine set saved_from = n.user_id
+      from notifications n join likes src on src.id = n.like_id
+      where n.type = 'saved' and mine.user_id = n.actor_id and mine.url = src.url and mine.saved_from is null
+        and mine.user_id <> n.user_id and mine.created_at >= n.created_at - interval '5 minutes';
+    update likes set saved_from_username = u.username from users u where u.id = likes.saved_from and likes.saved_from_username is null;`],
 ];
 
 /** Runs the data changes that haven't run yet. */
