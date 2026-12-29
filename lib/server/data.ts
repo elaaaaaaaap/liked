@@ -522,22 +522,14 @@ export async function feedFor(viewerId: string, before?: number): Promise<{ post
     b.items.push({ like, at });
   }
 
-  // 2. Split a bucket by kind of thing when it's a few clear groups (15 closet + 15 films → two posts);
-  //    a big mix stays one post. Small leftovers go together.
-  const all: FeedPost[] = [];
-  for (const b of buckets) {
-    const byCat = new Map<string, Item[]>();
-    for (const it of b.items) byCat.set(it.like.category, [...(byCat.get(it.like.category) ?? []), it]);
-    const groups: Item[][] = [];
-    if (byCat.size <= 3) groups.push(...byCat.values());
-    else {
-      const rest: Item[] = [];
-      for (const g of byCat.values()) (g.length >= 5 ? groups.push(g) : rest.push(...g));
-      if (rest.length) groups.push(rest.sort((x, y) => y.at - x.at));
-    }
-    for (const g of groups)
-      all.push({ key: `${b.userId}-${g[0].like.id}-${b.action}`, user: b.user, action: b.action, at: g[0].at, likes: g.map((i) => i.like) });
-  }
+  // 2. One post per bucket: everything added within the hour, whatever list it's in, to swipe through together.
+  const all: FeedPost[] = buckets.map((b) => ({
+    key: `${b.userId}-${b.items[0].like.id}-${b.action}`,
+    user: b.user,
+    action: b.action,
+    at: b.items[0].at,
+    likes: b.items.map((i) => i.like),
+  }));
   all.sort((a, b) => b.at - a.at);
 
   // 3. A page of 20 posts. The next page starts below the oldest thing shown; posts that
