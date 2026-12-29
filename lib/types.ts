@@ -340,3 +340,13 @@ export function listVisibility(l: { category: string; kind?: unknown; title?: un
   if (own.length) return own.reduce((a, b) => (STRICT[b] < STRICT[a] ? b : a));
   return vis[l.category] ?? DEFAULT_VISIBILITY;
 }
+
+// Picking a section sets the type: Perfume / Podcast / Workout / Café…, or null for the plain list.
+const KIND_OF_SECTION: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar", Countries: "Country", "Cities & towns": "Town", Stays: "Hotel", Culture: "Museum", Nature: "Nature", Stores: "Store", "Salons & spas": "Salon", Coffee: "Coffee", Tea: "Tea", Snacks: "Snack", Appliances: "Appliance", Other: null };
+
+/** The type that puts something in a section ("Closet", "Shoes" → "Shoes"), keeping its own type if it's already there. */
+export function kindForSection(category: Category, section: string, current: string | null): string | null {
+  if (subsectionOf({ category, kind: current }) === section) return current;
+  if (category === "Closet") return section === "Other" ? null : section;
+  return section in KIND_OF_SECTION ? KIND_OF_SECTION[section] : null;
+}

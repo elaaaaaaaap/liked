@@ -2930,3 +2930,12 @@ html { touch-action: manipulation; }
 .card-image .slides .fit img.is-whole {
   object-fit: contain;
 }
+
+/* Share: saved, and where it went */
+.share-saved { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; max-width: 320px; margin: 0 auto; }
+.share-saved-image { position: relative; width: 180px; aspect-ratio: 4 / 5; background: var(--tile); overflow: hidden; }
+.share-where { margin: 0; font-size: 14px; color: var(--muted); text-align: center; }
+.share-where strong { color: var(--ink); font-weight: 500; }
+.share-change { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.share-change .field { text-align: left; }
+.share-saved .share-title { margin: 0; text-align: center; }

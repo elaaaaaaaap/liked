@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { Like } from "@/lib/types";
+import { uncropped } from "@/lib/imageUrl";
+import { CATEGORIES, kindForSection, sectionsOf, subsectionOf, type Category, type Like } from "@/lib/types";
+import { FitImage } from "./FitImage";
 
 export function ShareSaver({ link: shared }: { link: string | null }) {
   const [link, setLink] = useState<string | null>(shared);
@@ -59,13 +61,86 @@ export function ShareSaver({ link: shared }: { link: string | null }) {
         </Link>
       </>
     );
+  return <Saved like={state.like!} />;
+}
+
+/** Saved: what it is and where it went, with a quick way to put it somewhere else if Liked guessed wrong. */
+function Saved({ like: first }: { like: Like }) {
+  const [like, setLike] = useState(first);
+  const [changing, setChanging] = useState(false);
+  const [category, setCategory] = useState<Category>(first.category);
+  const [section, setSection] = useState<string | null>(subsectionOf(first));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const sections = sectionsOf(category);
+  const [imageOk, setImageOk] = useState(true);
+  const sectionNow = subsectionOf(like);
+  const where = sectionNow ? `${like.category} › ${sectionNow}` : like.category;
+
+  function pickCategory(c: Category) {
+    setCategory(c);
+    // The section it would land in by its own type, or the list's first.
+    const own = subsectionOf({ ...like, category: c });
+    setSection(own ?? sectionsOf(c)?.[0] ?? null);
+  }
+
+  async function save() {
+    const kind = section ? kindForSection(category, section, category === like.category ? like.kind : null) : category === like.category ? like.kind : null;
+    if (category === like.category && kind === like.kind) return setChanging(false);
+    setSaving(true);
+    setError(null);
+    const res = await fetch(`/api/likes/${like.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...like, category, kind }) }).catch(() => null);
+    setSaving(false);
+    if (!res?.ok) return setError("Couldn’t change it. Try again, or change it later with Edit.");
+    setLike(await res.json());
+    setChanging(false);
+  }
+
   return (
-    <>
+    <div className="share-saved">
       <p className="welcome-tagline">Saved to Liked ♥</p>
-      <p className="share-title">{state.like!.title}</p>
-      <Link className="solid-button" href="/">
+      {like.image && imageOk && (
+        <div className="share-saved-image">
+          <FitImage src={uncropped(like.image) ?? like.image} whole={!["Places", "Dining", "People", "Photos"].includes(like.category)} eager onError={() => setImageOk(false)} />
+        </div>
+      )}
+      <p className="share-title">{like.title}</p>
+      {!changing ? (
+        <p className="share-where">
+          In <strong>{where}</strong>{" "}
+          <button type="button" className="text-button" onClick={() => setChanging(true)}>
+            Change
+          </button>
+        </p>
+      ) : (
+        <div className="share-change">
+          <label className="field">
+            <span>List</span>
+            <select value={category} onChange={(e) => pickCategory(e.target.value as Category)}>
+              {CATEGORIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          {sections && (
+            <label className="field">
+              <span>Section</span>
+              <select value={section ?? ""} onChange={(e) => setSection(e.target.value)}>
+                {sections.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button type="button" className="solid-button" disabled={saving} onClick={save}>
+            {saving ? "Saving…" : "Save"}
+          </button>
+          {error && <p className="share-title">{error}</p>}
+        </div>
+      )}
+      <Link className={changing ? "text-button" : "solid-button"} href="/">
         Open Liked
       </Link>
-    </>
+    </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   hasTick,
   rankGroup,
   rankGroupLabel,
+  kindForSection,
   listVisibility as listVisibilityOf,
   rankedIn,
   scoreAt,
@@ -1192,15 +1193,13 @@ function EditDialog({
           </label>
         )}
         {(["Places", "Dining", "Pantry", "Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
-          // Picking a section sets the type: Perfume / Podcast / Workout / Café…, or back to the plain list.
-          const KIND: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar", Countries: "Country", "Cities & towns": "Town", Stays: "Hotel", Culture: "Museum", Nature: "Nature", Stores: "Store", "Salons & spas": "Salon", Coffee: "Coffee", Tea: "Tea", Snacks: "Snack", Appliances: "Appliance", Other: null };
           const current = subsectionOf(draft, c);
           return (
             <label className="field" key={c}>
               <span>{c} section</span>
               <select
                 value={current ?? ""}
-                onChange={(e) => e.target.value !== current && setDraft({ ...draft, kind: KIND[e.target.value] ?? null })}
+                onChange={(e) => e.target.value !== current && setDraft({ ...draft, kind: kindForSection(c, e.target.value, draft.kind) })}
               >
                 {(sectionsOf(c) ?? []).map((s) => (
                   <option key={s}>{s}</option>
