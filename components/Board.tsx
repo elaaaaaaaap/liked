@@ -1192,7 +1192,7 @@ function EditDialog({
             </select>
           </label>
         )}
-        {(["Places", "Dining", "Pantry", "Beauty", "Audio", "Wellness"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
+        {(["Places", "Dining", "Pantry", "Beauty", "Audio", "Wellness", "Art"] as const).filter((c) => cats(draft).includes(c)).map((c) => {
           const current = subsectionOf(draft, c);
           return (
             <label className="field" key={c}>

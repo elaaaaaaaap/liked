@@ -58,6 +58,10 @@ const CASES: [string, string, string, string | null, string | null, string, stri
   ["saunabox.com", "/products/red-light", "Red Light Therapy Shower Panel, IP65, 660/850nm", null, "SaunaBox", "Wellness", null],
   ["sixsenses.com", "/en/resorts/ibiza", "Six Senses Ibiza — swim-up suites and spa", "Book your stay.", null, "Places", "Stays"],
   ["risingstarcoffee.com", "/shop/coffee", "Buy Coffee Online", "Freshly roasted coffee beans delivered.", null, "Pantry", "Coffee"],
+  // Art classes vs workout classes
+  ["claystudio.co", "/classes/wheel", "Beginners Wheel Throwing — 6 week pottery course", "Learn to throw on the wheel at our East London pottery studio.", null, "Art", "Classes"],
+  ["eventbrite.com", "/e/life-drawing", "Life Drawing at The Old Church", "A relaxed life drawing class with live model.", "Eventbrite", "Art", "Classes"],
+  ["triyoga.co.uk", "/classes", "Yoga Classes in London", "Vinyasa, yin and hot yoga classes. Intro offer.", "triyoga", "Wellness", "Workouts"],
 ];
 
 for (const [host, path, title, description, site, list, section] of CASES) {

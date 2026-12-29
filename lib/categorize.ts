@@ -210,6 +210,7 @@ const KINDS: Partial<Record<Cat, [string, string[]][]>> = {
     ["Painting", ["painting", "oil on canvas", "acrylic on canvas", "watercolour", "watercolor"]],
     ["Photograph", ["photograph", "photography"]],
     ["Sculpture", ["sculpture", "ceramic sculpture"]],
+    ["Class", ["pottery class", "ceramics class", "pottery course", "ceramics course", "wheel throwing", "life drawing", "drawing class", "painting class", "art class", "art workshop", "pottery workshop", "ceramics workshop", "printmaking workshop", "watercolour class", "watercolor class"]],
     ["Artwork", ["artwork", "artist", "on canvas", "canvas print"]],
   ],
   Music: [

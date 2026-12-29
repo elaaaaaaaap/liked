@@ -241,6 +241,14 @@ const MIGRATIONS: [string, string][] = [
     update likes mine set saved_from = src.saved_from from likes src
       where src.user_id = mine.saved_from and src.url = mine.url and src.saved_from is not null and src.saved_from <> mine.user_id;
     update likes set saved_from_username = u.username from users u where u.id = likes.saved_from;`],
+  // Art now has a Classes section: Ela asked for her latest (a class) to go there.
+  ["2026-12-29-art-classes-ela-latest", `
+    update likes set category = 'Art', kind = 'Class', rank_pos = null
+      where id = (
+        select l.id from likes l join users u on u.id = l.user_id
+         where u.username = 'ela' and l.deleted_at is null and l.created_at > now() - interval '3 days'
+           and (l.title || ' ' || l.url || ' ' || coalesce(l.description, '')) ~* '(class|course|workshop|lesson|pottery|ceramic|wheel|life drawing|atelier)'
+         order by l.created_at desc limit 1);`],
 ];
 
 /** Runs the data changes that haven't run yet. */

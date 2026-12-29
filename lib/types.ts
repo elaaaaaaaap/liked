@@ -224,8 +224,9 @@ export function sectionsOf(category: Category | string): readonly string[] | nul
               : null;
 }
 
-/** Art splits into artists (people) and artworks (pieces, prints, shows). */
-export const ART_SECTIONS = ["Artworks", "Artists"] as const;
+/** Art splits into artworks (pieces, prints, shows), artists (people) and classes (pottery, life drawing, workshops). */
+export const ART_SECTIONS = ["Artworks", "Artists", "Classes"] as const;
+export const isArtClass = (kind: string | null) => /class|course|workshop|lesson/i.test(kind ?? "");
 export const ARTIST_TYPES = ["Artist", "Painter", "Ceramicist", "Sculptor", "Photographer", "Illustrator", "Printmaker", "Textile artist", "Muralist", "Filmmaker", "Designer"];
 export const isArtist = (kind: string | null) => !!kind && ARTIST_TYPES.some((t) => t.toLowerCase() === kind.toLowerCase());
 
@@ -300,7 +301,7 @@ export const isWorkout = (kind: string | null) => /workout|exercise|training|cla
 export function subsectionOf(l: Pick<Like, "category" | "kind"> & { title?: string; description?: string | null }, category: Category | string = l.category): string | null {
   if (category === "Closet") return fashionSection(l.kind);
   if (category === "Film & TV") return isTv(l.kind) ? "TV" : "Films";
-  if (category === "Art") return isArtist(l.kind) ? "Artists" : "Artworks";
+  if (category === "Art") return isArtist(l.kind) ? "Artists" : isArtClass(l.kind) ? "Classes" : "Artworks";
   if (category === "Places") return placeSection(l.kind, `${l.title ?? ""} ${l.description ?? ""}`);
   if (category === "Dining") return diningSection(l.kind);
   if (category === "Pantry") return pantrySection(l.kind);
@@ -342,7 +343,7 @@ export function listVisibility(l: { category: string; kind?: unknown; title?: un
 }
 
 // Picking a section sets the type: Perfume / Podcast / Workout / Café…, or null for the plain list.
-const KIND_OF_SECTION: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar", Countries: "Country", "Cities & towns": "Town", Stays: "Hotel", Culture: "Museum", Nature: "Nature", Stores: "Store", "Salons & spas": "Salon", Coffee: "Coffee", Tea: "Tea", Snacks: "Snack", Appliances: "Appliance", Other: null };
+const KIND_OF_SECTION: Record<string, string | null> = { Perfume: "Perfume", Podcasts: "Podcast", Workouts: "Workout", Music: "Music", Beauty: null, Wellness: null, Restaurants: "Restaurant", "Cafés": "Café", Bars: "Bar", Countries: "Country", "Cities & towns": "Town", Stays: "Hotel", Culture: "Museum", Nature: "Nature", Stores: "Store", "Salons & spas": "Salon", Coffee: "Coffee", Tea: "Tea", Snacks: "Snack", Appliances: "Appliance", Artworks: null, Artists: "Artist", Classes: "Class", Other: null };
 
 /** The type that puts something in a section ("Closet", "Shoes" → "Shoes"), keeping its own type if it's already there. */
 export function kindForSection(category: Category, section: string, current: string | null): string | null {
