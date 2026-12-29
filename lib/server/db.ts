@@ -103,6 +103,8 @@ alter table likes add column if not exists visibility text;
 -- Saved from someone's feed or list: who found it first (kept through saves of saves), and their username for showing.
 alter table likes add column if not exists saved_from text;
 alter table likes add column if not exists saved_from_username text;
+-- Instagram posts: already has the full picture (not the square preview crop).
+alter table likes add column if not exists ig_full boolean;
 -- People whose photo-only posts are shared anyway (Ela's dad only posts photos).
 alter table users add column if not exists photos_public boolean not null default false;
 -- A photo sent by the iPhone shortcut, waiting for whoever opens its link (signed in) to claim it.

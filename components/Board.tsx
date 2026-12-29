@@ -136,6 +136,34 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
   );
   // Likes waiting to be ranked, first one is being ranked now.
   const [rankQueue, setRankQueue] = useState<string[]>([]);
+  // Instagram posts saved before Liked kept full pictures: swap the square preview crops for them, in the background.
+  useEffect(() => {
+    if (!editable || !initialLikes.some((l) => /instagram\.com\/(.+\/)?(p|reel|reels|tv)\//i.test(l.url))) return;
+    const key = "liked:instagram-full";
+    try {
+      if (localStorage.getItem(key) === "done") return;
+    } catch {
+      /* no storage: just run it */
+    }
+    (async () => {
+      let total = 0;
+      for (let i = 0; i < 40; i++) {
+        const res = await fetch("/api/me/instagram-photos", { method: "POST" }).catch(() => null);
+        if (!res?.ok) return;
+        const out = (await res.json()) as { updated: number; more: boolean };
+        total += out.updated;
+        if (!out.more) break;
+      }
+      try {
+        localStorage.setItem(key, "done");
+      } catch {}
+      if (!total) return;
+      const fresh = await fetch("/api/likes", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (Array.isArray(fresh)) setLikes(fresh);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editable]);
+
   // Places: quietly swap old Wikipedia pictures for better ones in the background, at most once a day per device.
   useEffect(() => {
     if (!editable || (view !== "Places" && view !== "Dining")) return;
