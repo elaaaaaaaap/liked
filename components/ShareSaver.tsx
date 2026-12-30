@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { uncropped } from "@/lib/imageUrl";
 import { CATEGORIES, kindForSection, sectionsOf, subsectionOf, type Category, type Like } from "@/lib/types";
 import { FitImage } from "./FitImage";
+import { resizeJpeg } from "@/lib/resize";
 
 export function ShareSaver({ link: shared }: { link: string | null }) {
   const [link, setLink] = useState<string | null>(shared);
@@ -74,6 +75,28 @@ function Saved({ like: first }: { like: Like }) {
   const [error, setError] = useState<string | null>(null);
   const sections = sectionsOf(category);
   const [imageOk, setImageOk] = useState(true);
+  // Instagram wouldn't show Liked the post: ask for a name and a screenshot.
+  const needsName = like.title === "Instagram post";
+  const blank = needsName && !like.image && !like.photos?.length;
+  const [title, setTitle] = useState(needsName ? "" : first.title);
+  const [uploading, setUploading] = useState(false);
+
+  async function addScreenshot(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const image = await resizeJpeg(file);
+      const res = await fetch(`/api/likes/${like.id}/photos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setLike(data);
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : "That photo couldn’t be used.");
+    }
+    setUploading(false);
+  }
   const sectionNow = subsectionOf(like);
   const where = sectionNow ? `${like.category} › ${sectionNow}` : like.category;
 
@@ -86,10 +109,11 @@ function Saved({ like: first }: { like: Like }) {
 
   async function save() {
     const kind = section ? kindForSection(category, section, category === like.category ? like.kind : null) : category === like.category ? like.kind : null;
-    if (category === like.category && kind === like.kind) return setChanging(false);
+    const newTitle = title.trim() || like.title;
+    if (category === like.category && kind === like.kind && newTitle === like.title) return setChanging(false);
     setSaving(true);
     setError(null);
-    const res = await fetch(`/api/likes/${like.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...like, category, kind }) }).catch(() => null);
+    const res = await fetch(`/api/likes/${like.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...like, title: newTitle, category, kind }) }).catch(() => null);
     setSaving(false);
     if (!res?.ok) return setError("Couldn’t change it. Try again, or change it later with Edit.");
     setLike(await res.json());
@@ -99,12 +123,33 @@ function Saved({ like: first }: { like: Like }) {
   return (
     <div className="share-saved">
       <p className="welcome-tagline">Saved to Liked ♥</p>
-      {like.image && imageOk && (
+      {blank && !changing && (
+        <p className="share-title">Instagram wouldn’t show Liked this post. Give it a name and a screenshot so it looks right:</p>
+      )}
+      {like.photos?.length ? (
+        <div className="share-saved-image">
+          <FitImage src={`/api/photo/${like.photos[0]}`} eager />
+        </div>
+      ) : null}
+      {(blank || like.site === "Instagram") && !like.photos?.length && !like.image && (
+        <label className="solid-button share-upload">
+          {uploading ? "Adding…" : "Add a screenshot"}
+          <input type="file" accept="image/*" hidden disabled={uploading} onChange={(e) => addScreenshot(e.target.files)} />
+        </label>
+      )}
+      {!like.photos?.length && like.image && imageOk && (
         <div className="share-saved-image">
           <FitImage src={uncropped(like.image) ?? like.image} whole={!["Places", "Dining", "People", "Photos"].includes(like.category)} eager onError={() => setImageOk(false)} />
         </div>
       )}
-      <p className="share-title">{like.title}</p>
+      {needsName || changing ? (
+        <label className="field share-name">
+          <span>Name</span>
+          <input value={title} placeholder="What is it?" onChange={(e) => setTitle(e.target.value)} onFocus={() => setChanging(true)} />
+        </label>
+      ) : (
+        <p className="share-title">{like.title}</p>
+      )}
       {!changing ? (
         <p className="share-where">
           In <strong>{where}</strong>{" "}

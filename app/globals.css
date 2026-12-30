@@ -2939,3 +2939,5 @@ html { touch-action: manipulation; }
 .share-change { display: flex; flex-direction: column; gap: 12px; width: 100%; }
 .share-change .field { text-align: left; }
 .share-saved .share-title { margin: 0; text-align: center; }
+.share-upload { cursor: pointer; }
+.share-name { width: 100%; text-align: left; }

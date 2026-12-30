@@ -88,7 +88,14 @@ export async function previewLink(userId: string, link: string, html?: string): 
   if (isInstagramLink(link)) {
     const post = await instagramLike(userId, link, html || undefined).catch(() => null);
     if (post) return post;
-    if (!html) throw new UnfurlError("Instagram only shows its pages to people who are signed in. Open it in Chrome and press your Add to Liked button instead.");
+    // Instagram wouldn't show Liked this post (some accounts block it). Save the link anyway: the saved screen asks you to
+    // name it, put it in the right list and add a screenshot.
+    if (!html) {
+      const u = new URL(link);
+      const slide = u.searchParams.get("img_index");
+      u.search = slide && slide !== "1" ? `?img_index=${slide}` : "";
+      return { url: u.href, title: "Instagram post", image: null, images: [], description: null, site: "Instagram", category: "Other", kind: null, brand: null, location: null, price: null };
+    }
   }
   if (isPinterestLink(link)) {
     const pin = await pinterestPin(link).catch(() => null);
