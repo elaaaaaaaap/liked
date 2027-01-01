@@ -249,15 +249,6 @@ const MIGRATIONS: [string, string][] = [
          where u.username = 'ela' and l.deleted_at is null and l.created_at > now() - interval '3 days'
            and (l.title || ' ' || l.url || ' ' || coalesce(l.description, '')) ~* '(class|course|workshop|lesson|pottery|ceramic|wheel|life drawing|atelier)'
          order by l.created_at desc limit 1);`],
-  // Max ranked his two books "too close to call" before ties were kept: make them a tie (only if he has exactly two).
-  ["2027-01-01-max-books-tie", `
-    update likes set rank_pos = (
-        select max(b.rank_pos) from likes b where b.user_id = likes.user_id and b.category = 'Books' and b.rank_pos is not null and b.deleted_at is null)
-      where category = 'Books' and rank_pos is not null and deleted_at is null
-        and user_id in (
-          select u.id from users u
-           where (lower(u.username) like 'max%' or lower(u.name) like 'max%')
-             and (select count(*) from likes b where b.user_id = u.id and b.category = 'Books' and b.rank_pos is not null and b.deleted_at is null) = 2);`],
 ];
 
 /** Runs the data changes that haven't run yet. */

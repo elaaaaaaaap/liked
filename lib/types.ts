@@ -187,16 +187,16 @@ export function scoreAt(index: number, count: number): number {
 
 /**
  * Scores and places for a ranked list (best first): 10 at the top down to 5 at the bottom, evenly spaced. Things ranked
- * "too close to call" share one rank position, so they share a score (the average of their places) and a place
- * ("joint #1").
+ * "too close to call" share one rank position, so they share a place ("joint #1") and that place's score: two things
+ * you can't choose between are both 10.
  */
 export function rankScores<T extends { rankPos?: number | null }>(list: T[]): { score: number; place: number }[] {
   const out: { score: number; place: number }[] = [];
   for (let i = 0; i < list.length; ) {
     let j = i;
     while (j + 1 < list.length && list[j + 1].rankPos != null && list[j + 1].rankPos === list[i].rankPos) j++;
-    const avg = Math.round((Array.from({ length: j - i + 1 }, (_, k) => scoreAt(i + k, list.length)).reduce((a, b) => a + b, 0) / (j - i + 1)) * 10) / 10;
-    for (let k = i; k <= j; k++) out.push({ score: avg, place: i + 1 });
+    const shared = scoreAt(i, list.length);
+    for (let k = i; k <= j; k++) out.push({ score: shared, place: i + 1 });
     i = j + 1;
   }
   return out;

@@ -13,7 +13,7 @@ const PRETTY = /view|panorama|beach|coast|sunset|sunrise|skyline|harbou?r|bay|la
 /**
  * A good-looking photo of a town, city, island or spot: the best of Wikimedia Commons'
  * Featured and Quality pictures for that name (wide landscape shots, no maps, flags or museum objects).
- * Null when Commons has no well-rated photo of it.
+ * Without one, the lead photo of its Wikipedia article; null when neither has one.
  */
 export async function prettyPhotoOf(name: string, country: string | null): Promise<string | null> {
   try {
@@ -45,10 +45,26 @@ export async function prettyPhotoOf(name: string, country: string | null): Promi
       if (info.width >= 2500) score += 1;
       if (!best || score > best.score) best = { src: info.thumburl, score };
     }
-    return best?.src ?? null;
+    return best?.src ?? (await wikipediaPhoto(name));
   } catch {
-    return null;
+    return wikipediaPhoto(name).catch(() => null);
   }
+}
+
+/**
+ * The lead photo of the place's Wikipedia article, for places Commons has no rated photos of (a small surf town like
+ * El Zonte). No maps, flags or crests.
+ */
+async function wikipediaPhoto(name: string): Promise<string | null> {
+  const data = await fetch(
+    `https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=1400&redirects=1&titles=${encodeURIComponent(name)}`,
+    { headers: UA, signal: AbortSignal.timeout(6000) },
+  ).then((r) => r.json());
+  const page = Object.values((data?.query?.pages ?? {}) as Record<string, { thumbnail?: { source?: string; width?: number; height?: number } }>)[0];
+  const t = page?.thumbnail;
+  if (!t?.source || !/\.(jpe?g|png|webp)$/i.test(t.source.split("?")[0])) return null;
+  if (/map|flag|coat[_ ]of[_ ]arms|logo|locator|wappen|seal|svg/i.test(decodeURIComponent(t.source))) return null;
+  return t.source;
 }
 
 /** A photo of the place: a well-rated Commons photo when asked for, else the lead photo of its Wikipedia article, else any Commons photo. */

@@ -169,7 +169,8 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
   // Places: quietly swap old Wikipedia pictures for better ones in the background, at most once a day per device.
   useEffect(() => {
     if (!editable || (view !== "Places" && view !== "Dining")) return;
-    const key = "liked:nicer-photos";
+    // (Renamed when the photo finder improves, so everyone gets a fresh pass straight away.)
+    const key = "liked:nicer-photos-2";
     try {
       if (localStorage.getItem(key) === new Date().toDateString()) return;
       localStorage.setItem(key, new Date().toDateString());
