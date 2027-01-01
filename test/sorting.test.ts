@@ -62,6 +62,13 @@ const CASES: [string, string, string, string | null, string | null, string, stri
   ["claystudio.co", "/classes/wheel", "Beginners Wheel Throwing — 6 week pottery course", "Learn to throw on the wheel at our East London pottery studio.", null, "Art", "Classes"],
   ["eventbrite.com", "/e/life-drawing", "Life Drawing at The Old Church", "A relaxed life drawing class with live model.", "Eventbrite", "Art", "Classes"],
   ["triyoga.co.uk", "/classes", "Yoga Classes in London", "Vinyasa, yin and hot yoga classes. Intro offer.", "triyoga", "Wellness", "Workouts"],
+  // Recipes
+  ["cooking.nytimes.com", "/recipes/1024-marcella-hazans-tomato-sauce", "Marcella Hazan's Tomato Sauce Recipe", "Tomatoes, butter and an onion.", "NYT Cooking", "Recipes", null],
+  ["bonappetit.com", "/recipe/crispy-rice-salad", "Crispy Rice Salad", "Serves 4. Prep time 20 minutes.", "Bon Appétit", "Recipes", null],
+  ["ottolenghi.co.uk", "/recipes/roasted-aubergine", "Roasted aubergine with saffron yoghurt", null, "Ottolenghi", "Recipes", null],
+  ["somebakery.com", "/blog/olive-oil-cake", "The best olive oil cake recipe", "Preheat the oven to 180C.", null, "Recipes", null],
+  // …but food to buy stays in Pantry
+  ["graza.co", "/products/sizzle", "Sizzle — olive oil for cooking", "Our everyday cooking oil. Use it in any recipe.", "Graza", "Pantry", null],
 ];
 
 for (const [host, path, title, description, site, list, section] of CASES) {

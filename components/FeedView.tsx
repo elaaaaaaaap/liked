@@ -36,6 +36,7 @@ const NOUN: Record<string, [string, string]> = {
   Dining: ["place to eat or drink", "places to eat and drink"],
   Art: ["artwork", "artworks"],
   Pantry: ["pantry find", "pantry finds"],
+  Recipes: ["recipe", "recipes"],
 };
 
 /** "@ela" as a link to them, or "you" when it's you. */

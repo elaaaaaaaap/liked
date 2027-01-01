@@ -38,6 +38,7 @@ interface Result {
 
 /** Sites that are (almost) always about one thing. Matched against the end of the hostname. */
 const DOMAINS: Partial<Record<Exclude<Cat, "Other">, string[]>> = {
+  Recipes: ["cooking.nytimes.com", "bonappetit.com", "seriouseats.com", "bbcgoodfood.com", "smittenkitchen.com", "allrecipes.com", "epicurious.com", "food52.com", "thekitchn.com", "ottolenghi.co.uk", "deliciousmagazine.co.uk", "halfbakedharvest.com", "minimalistbaker.com", "cookieandkate.com", "budgetbytes.com", "jamieoliver.com", "nigella.com", "foodnetwork.com", "delish.com", "simplyrecipes.com", "recipetineats.com", "davidlebovitz.com", "alisoneroman.com", "nytcooking.com", "olivemagazine.com", "waitrose.com/ecom/recipes"],
   Art: ["artsy.net", "artnet.com", "saatchiart.com", "artfinder.com", "singulart.com", "christies.com", "sothebys.com", "phillips.com", "bonhams.com", "tate.org.uk", "moma.org", "metmuseum.org", "guggenheim.org", "whitney.org", "gagosian.com", "whitecube.com", "hauserwirth.com", "davidzwirner.com", "pacegallery.com", "lissongallery.com", "victoria-miro.com", "serpentinegalleries.org", "royalacademy.org.uk", "nationalgallery.org.uk", "louvre.fr", "centrepompidou.fr", "partnershipeditions.com", "uprisetart.com", "uprise.art", "kingandmcgaw.com", "eyestorm.com", "avantarte.com", "1stdibs.com/art", "wikiart.org"],
   Music: ["open.spotify.com", "spotify.link", "music.apple.com", "soundcloud.com", "bandcamp.com", "tidal.com", "deezer.com", "music.youtube.com", "music.amazon.com"],
   Podcasts: ["podcasts.apple.com", "open.spotify.com/show", "open.spotify.com/episode", "pocketcasts.com", "pca.st", "overcast.fm", "podcasts.google.com", "castbox.fm", "podbean.com", "acast.com", "shows.acast.com", "simplecast.com", "buzzsprout.com", "transistor.fm", "podchaser.com", "listennotes.com"],
@@ -64,6 +65,7 @@ const DOMAINS: Partial<Record<Exclude<Cat, "Other">, string[]>> = {
 
 const LD_TYPES: Record<string, Cat> = {
   Person: "People",
+  Recipe: "Recipes",
   Hotel: "Stays",
   LodgingBusiness: "Stays",
   Resort: "Stays",
@@ -310,8 +312,9 @@ const CLUES: Partial<Record<Cat, string[]>> = {
   Pantry: [
     "dessert", "frozen dessert", "ice cream", "gelato", "sorbet", "plant based", "plant-based", "vegan", "gluten free", "gluten-free", "snack",
     "baked", "bakery", "pastry", "chocolate", "candy", "sweets", "sauce", "condiment", "spice", "coffee", "espresso", "matcha", "tea",
-    "flavour", "flavor", "recipe", "ingredients", "cuisine", "organic", "small batch", "jar", "tin", "pantry", "grocery",
+    "flavour", "flavor", "cuisine", "organic", "small batch", "jar", "tin", "pantry", "grocery",
   ],
+  Recipes: ["recipe", "ingredients", "method", "serves", "prep time", "cook time", "total time", "tablespoon", "teaspoon", "preheat", "oven"],
   Home: ["sofa", "armchair", "cushion", "throw", "duvet", "bedding", "rug", "lamp", "candle", "vase", "ceramic", "stoneware", "tableware", "glassware", "homeware", "interior", "furniture"],
   Kids: ["baby", "babies", "toddler", "newborn", "kids", "children", "nursery", "months", "years old"],
   Wellness: ["supplement", "vitamin", "magnesium", "protein", "electrolyte", "gut", "sleep", "sauna", "massage", "meditation", "pilates", "yoga", "therapy", "recovery"],
@@ -405,6 +408,8 @@ function score(s: PageSignals): RawResult {
   for (const [re, cat] of HOST_WORDS) if (re.test(host)) add(cat, 4);
 
   const isProduct = s.ldTypes.includes("Product") || s.ogType === "product" || s.ogType === "og:product";
+  // A recipe page: the path or name says so ("/recipes/…", "… recipe"), and it isn't something to buy.
+  const recipeish = !isProduct && (/\/recipes?\//i.test(s.path) || /\brecipes?\b/i.test(s.title));
 
   for (const [cat, kinds] of Object.entries(KINDS) as [Cat, [string, string[]][]][]) {
     const t = titleFor(cat);
@@ -444,6 +449,9 @@ function score(s: PageSignals): RawResult {
   // Clothes named after holidays: "Retreat Suit", "Resort Dress", "Villa Kaftan". (Not "swim" or "sleep": hotels say those too.)
   const garment = /\b(swimsuits?|suits?|bikinis?|dress(es)?|skirts?|trousers|pants|jackets?|coats?|shirts?|blouses?|sweaters?|jumpers?|cardigans?|shorts|kaftans?|sandals?|shoes?|bags?|totes?)\b/i.test(title);
   const hotelish = !isProduct && !garment && /\b(hotel|resort|rooms and suites|guest rooms|our rooms|book a room|suites|book your stay|your stay|stay with us|bungalows|villas|guest ?house|boutique hotel|accommodation|retreat|surf camp|manor house|country house)\b/i.test(`${title} \n ${desc}`);
+  // Recipe pages (and pages marked up as a Recipe) go to Recipes, not Pantry or Dining.
+  if (recipeish || s.ldTypes.includes("Recipe")) add("Recipes", 14);
+
   if (hotelish) add("Stays", 10);
   if (!isProduct && !hotelish && /\b(hairdressers?|hairdressing|hair salon|salon|barbers?|barbershop|nail salon|manicures?|pedicures?|blow ?dry|spa|bathhouse|hammam|massage)\b/i.test(`${title} \n ${s.site ?? ""} \n ${desc}`)) add("Wellness", 12);
   // A coffee shop's own page, not a bag of coffee.
@@ -545,7 +553,7 @@ function findBrand(category: Cat, s: PageSignals): string | null {
     const spotify = s.description.match(/·\s*([^·]+?)\s*·/);
     if (spotify) return spotify[1].trim();
   }
-  if (["Fashion", "Beauty", "Perfume", "Jewelry", "Home", "Pantry", "Kids", "Wine", "Wellness", "Gifts"].includes(category)) return cleanSite(s.site);
+  if (["Fashion", "Beauty", "Perfume", "Jewelry", "Home", "Pantry", "Recipes", "Kids", "Wine", "Wellness", "Gifts"].includes(category)) return cleanSite(s.site);
   return null;
 }
 
