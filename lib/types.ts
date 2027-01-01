@@ -185,6 +185,23 @@ export function scoreAt(index: number, count: number): number {
   return Math.round((10 - (5 * index) / (count - 1)) * 10) / 10;
 }
 
+/**
+ * Scores and places for a ranked list (best first): 10 at the top down to 5 at the bottom, evenly spaced. Things ranked
+ * "too close to call" share one rank position, so they share a score (the average of their places) and a place
+ * ("joint #1").
+ */
+export function rankScores<T extends { rankPos?: number | null }>(list: T[]): { score: number; place: number }[] {
+  const out: { score: number; place: number }[] = [];
+  for (let i = 0; i < list.length; ) {
+    let j = i;
+    while (j + 1 < list.length && list[j + 1].rankPos != null && list[j + 1].rankPos === list[i].rankPos) j++;
+    const avg = Math.round((Array.from({ length: j - i + 1 }, (_, k) => scoreAt(i + k, list.length)).reduce((a, b) => a + b, 0) / (j - i + 1)) * 10) / 10;
+    for (let k = i; k <= j; k++) out.push({ score: avg, place: i + 1 });
+    i = j + 1;
+  }
+  return out;
+}
+
 /** A rank position that sits between two neighbours (either may be missing). */
 export function positionBetween(better: number | null, worse: number | null): number {
   if (better == null && worse == null) return 0;

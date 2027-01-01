@@ -13,6 +13,7 @@ import {
   hasTick,
   rankGroup,
   rankGroupLabel,
+  rankScores,
   kindForSection,
   listVisibility as listVisibilityOf,
   rankedIn,
@@ -338,10 +339,10 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
       likes.filter((l) => l.rankPos != null).map(rankGroup),
     )) {
       const list = rankedIn(likes, group);
+      const scores = rankScores(list);
       list.forEach((l, i) =>
         m.set(l.id, {
-          score: scoreAt(i, list.length),
-          place: i + 1,
+          ...scores[i],
           of: list.length,
           group: rankGroupLabel(group, l.kind),
         }),
@@ -496,8 +497,13 @@ export function Board({ initialLikes, viewer, owner, header, viewerSaved, visibi
     setLikes((prev) =>
       prev.map((x) => (x.id === l.id ? { ...x, rankPos } : x)),
     );
+    // Its score among the rest once placed (a tie shares its neighbour's).
+    const placed = rankedIn(likes.map((x) => (x.id === l.id ? { ...x, rankPos } : x)), rankGroup(l));
+    const at = placed.findIndex((x) => x.id === l.id);
+    const mine = rankScores(placed)[at] ?? { score: scoreAt(index, of), place: index + 1 };
+    const tied = placed.some((x, i) => i !== at && x.rankPos === rankPos);
     setToast({
-      text: `${l.title} is #${index + 1} of ${of} · ${scoreAt(index, of).toFixed(1)}`,
+      text: `${l.title} is ${tied ? "joint " : ""}#${mine.place} of ${placed.length} · ${mine.score.toFixed(1)}`,
     });
     const res = await fetch(`/api/likes/${l.id}`, {
       method: "PATCH",

@@ -49,7 +49,8 @@ export function RankDialog({
     onPlace(positionBetween(ranked[index - 1]?.rankPos ?? null, ranked[index]?.rankPos ?? null), index);
 
   const answer = (choice: "subject" | "other" | "tie") => {
-    if (choice === "tie") return place(mid);
+    // Too close to call: the same rank position as the one it's tied with, so they share a score.
+    if (choice === "tie") return other.rankPos != null ? onPlace(other.rankPos, mid) : place(mid);
     const [nextLo, nextHi] = choice === "subject" ? [lo, mid] : [mid + 1, hi];
     if (nextLo >= nextHi) return place(nextLo);
     setHistory([...history, [lo, hi]]);

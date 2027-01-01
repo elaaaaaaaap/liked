@@ -103,3 +103,15 @@ test("a section's privacy overrides its list's; in two sections, the more privat
   assert.equal(listVisibility(machine, { Pantry: "public", "Pantry › Appliances": "private" }), "private");
   assert.equal(listVisibility(machine, { Pantry: "public", "Pantry › Coffee": "family" }), "family");
 });
+
+test("too close to call: tied things share a score and a place", async () => {
+  const { rankScores } = await import("../lib/types");
+  // Two books, tied: both 7.5 and joint #1 (not 10 and 5).
+  assert.deepEqual(rankScores([{ rankPos: 3 }, { rankPos: 3 }]), [{ score: 7.5, place: 1 }, { score: 7.5, place: 1 }]);
+  // Untied, nothing changes: 10, 7.5, 5.
+  assert.deepEqual(rankScores([{ rankPos: 3 }, { rankPos: 2 }, { rankPos: 1 }]).map((s) => s.score), [10, 7.5, 5]);
+  // A tie in the middle of four.
+  assert.deepEqual(rankScores([{ rankPos: 9 }, { rankPos: 5 }, { rankPos: 5 }, { rankPos: 1 }]), [
+    { score: 10, place: 1 }, { score: 7.5, place: 2 }, { score: 7.5, place: 2 }, { score: 5, place: 4 },
+  ]);
+});
