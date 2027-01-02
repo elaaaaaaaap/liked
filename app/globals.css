@@ -2941,3 +2941,11 @@ html { touch-action: manipulation; }
 .share-saved .share-title { margin: 0; text-align: center; }
 .share-upload { cursor: pointer; }
 .share-name { width: 100%; text-align: left; }
+
+/* Hold a book or film: what it's about */
+.summary-sheet .dialog-body { max-width: 460px; }
+.summary-title { font-family: var(--serif); font-weight: 400; font-size: 26px; margin: 0 0 4px; }
+.summary-by { margin: 0 0 14px; font-size: 13px; color: var(--muted); letter-spacing: 0.04em; }
+.summary-text { margin: 0 0 12px; font-size: 15px; line-height: 1.55; }
+.summary-text.muted { color: var(--muted); }
+.holdable, .holdable img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

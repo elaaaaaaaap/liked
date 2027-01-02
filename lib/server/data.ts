@@ -966,3 +966,21 @@ export async function ranksFor(owners: string[], viewerId: string): Promise<Map<
   }
   return out;
 }
+
+/** What a book, film or show is about, for anyone who can see it: kept once found. */
+export async function likeSummary(viewerId: string, likeId: string): Promise<{ title: string; by: string | null; summary: string | null } | null> {
+  if (!(await canSeeLike(viewerId, likeId))) return null;
+  const l = await one<{ category: string; kind: string | null; title: string; brand: string | null; url: string; description: string | null; summary: string | null }>(
+    "select category, kind, title, brand, url, description, summary from likes where id = $1",
+    [likeId],
+  );
+  if (!l || (l.category !== "Books" && l.category !== "Film & TV")) return null;
+  let summary = l.summary;
+  if (!summary) {
+    const { summaryOf } = await import("./summary");
+    summary = await summaryOf(l);
+    // Kept for next time, and for everyone's copy of the same thing.
+    if (summary) await query("update likes set summary = $2 where url = $1 and summary is null", [l.url, summary]);
+  }
+  return { title: l.title, by: l.brand, summary };
+}

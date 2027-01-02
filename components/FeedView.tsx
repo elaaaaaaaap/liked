@@ -1,6 +1,7 @@
 "use client";
 
 import { FitImage } from "./FitImage";
+import { hasSummary, SummarySheet, useHold } from "./Summary";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import type { FeedPost } from "@/lib/feed";
@@ -204,6 +205,9 @@ function Post({ post, me, mine, saved, onSave }: { post: FeedPost; me: string; m
   const [viewing, setViewing] = useState<Like | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>(() => Object.fromEntries(post.likes.map((l) => [l.id, l.comments ?? 0])));
   const current = shown[Math.min(at, shown.length - 1)];
+  // Hold a book or film (the slide showing) to see what it's about.
+  const [summaryOf, setSummaryOf] = useState<Like | null>(null);
+  const hold = useHold(() => hasSummary(current.category) && setSummaryOf(current), shown.some((l) => hasSummary(l.category)));
   const go = (step: number) => {
     const el = track.current;
     if (el) el.scrollTo({ left: Math.max(0, Math.min(shown.length - 1, at + step)) * el.clientWidth, behavior: "smooth" });
@@ -215,6 +219,7 @@ function Post({ post, me, mine, saved, onSave }: { post: FeedPost; me: string; m
       {viewing && (
         <PhotoViewer src={viewing.photos?.length ? `/api/photo/${viewing.photos[0]}` : viewing.url} title={viewing.title} onClose={() => setViewing(null)} />
       )}
+      {summaryOf && <SummarySheet likeId={summaryOf.id} title={summaryOf.title} onClose={() => setSummaryOf(null)} />}
       <header className="post-head">
         <div className="post-who">
           <Link href={mine ? "/" : `/${post.user.username}`} aria-hidden tabIndex={-1}>
@@ -235,7 +240,8 @@ function Post({ post, me, mine, saved, onSave }: { post: FeedPost; me: string; m
       <div className="post-media">
         <div
           ref={track}
-          className="post-track"
+          {...hold}
+          className={`post-track ${shown.some((l) => hasSummary(l.category)) ? "holdable" : ""}`}
           onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
         >
           {shown.map((l) => (

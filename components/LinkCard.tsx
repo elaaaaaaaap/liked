@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FitImage } from "./FitImage";
+import { hasSummary, SummarySheet, useHold } from "./Summary";
 import { useRef, useState } from "react";
 import { DONE_LABEL, hasTick, type Like } from "@/lib/types";
 import { uncropped } from "@/lib/imageUrl";
@@ -69,6 +70,9 @@ export function LinkCard({
   commentCount?: number;
 }) {
   // Try the photo directly; if the shop blocks that, retry through our server, then give up.
+  // Hold a book or film to see what it's about.
+  const [summary, setSummary] = useState(false);
+  const hold = useHold(() => setSummary(true), hasSummary(like.category) && !selectable);
   const [source, setSource] = useState<"direct" | "proxy" | "none">(
     like.image ? "direct" : "none",
   );
@@ -86,12 +90,14 @@ export function LinkCard({
   return (
     <>
     {viewing && <PhotoViewer src={like.photos?.length ? `/api/photo/${like.photos[0]}` : like.url} title={like.title} onClose={() => setViewing(false)} />}
+    {summary && <SummarySheet likeId={like.id} title={like.title} onClose={() => setSummary(false)} />}
     <article
       id={`like-${like.id}`}
       className={`card ${selectable ? "is-selectable" : ""} ${selected ? "is-selected" : ""}`}
     >
       <a
-        className="card-link"
+        {...hold}
+        className={`card-link ${hasSummary(like.category) ? "holdable" : ""}`}
         href={like.url}
         target="_blank"
         rel="noopener noreferrer"
